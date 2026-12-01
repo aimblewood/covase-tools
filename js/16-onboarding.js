@@ -30,15 +30,13 @@ const ONB_DEFAULT_POLICIES=[{
   key:'wt',name:'Woodland Trust',account_id:'acc-s006',sender:'simon.homer@covase.co.uk',cc:'',calendar_name:'Woodland Trust',
   steps:[
     {key:'dynamics',label:'Driver in Dynamics',kind:'auto',when:''},
-    {key:'drivetech_add',label:'Add to Drivetech (Fleet Risk Manager)',kind:'browser',when:''},
     {key:'dfb_email',label:'Driving for Business email',kind:'auto',when:''},
-    {key:'calendar',label:'Woodland Trust calendar entry',kind:'manual',when:''},
+    {key:'calendar',label:'Woodland Trust calendar entry',kind:'auto',when:''},
     {key:'vehicle',label:'Vehicle arranged',kind:'auto',when:''},
     {key:'short_hire_email',label:'Short-hire email',kind:'auto',when:'route=short_hire'},
-    {key:'dynamics_swap',label:'Car updated in Dynamics (driver + note)',kind:'manual',when:'route=existing_vehicle'},
-    {key:'sheet',label:'Starters/leavers sheet updated',kind:'manual',when:''},
+    {key:'dynamics_swap',label:'Car updated in Dynamics (driver + note)',kind:'auto',when:'route=existing_vehicle'},
     {key:'agreement',label:'Signed driver agreement returned',kind:'driver',when:''},
-    {key:'licence',label:'Driving licence check passed',kind:'driver',when:''}
+    {key:'licence',label:'DVLA licence check passed',kind:'auto',when:''}
   ],
   route_paragraphs:{
     short_hire:"In the meantime I'm arranging a temporary hire car for you from {startDate}. I'll email you separately with the delivery details once it's booked.",
@@ -56,18 +54,13 @@ We understand that you will soon be eligible for a company vehicle. Covase is th
 Before you drive on company business, we need two things from you:
 
 1. A signed and returned Woodland Trust Driver Agreement. All Woodland Trust drivers (and nominated spouses/partners) must sign and return this document via email to us as soon as possible.
-2. An online driving licence check. You will shortly receive an email from our partner, DriveTech (part of the AA), to complete your driving licence check. This is a compulsory requirement to verify that you can legally drive in the UK on company business. It will take less than 10 minutes to complete.
+2. An online driving licence check. This is a compulsory requirement to confirm that you can legally drive in the UK on company business. It takes about two minutes: open your personal link below, enter your driving licence number and date of birth, and confirm you agree to the check. The check is carried out with the DVLA straight away.
 
-The DriveTech email entitled "Driving for Work Risk Management" will explain how to complete the driving licence check but in summary:
+Your personal link: {consentLink}
 
-* DriveTech will supply you with a unique 16-digit registration key to register online.
-* Add your driving licence details and consent to DriveTech using those details to complete the check. (This online mandate is sometimes referred to as their Licence Check Document).
-* Typically, the check will be processed within 48 hours.
-* If you need to licence check an additional person e.g. for a spouse driving your company car, please refer to the attached guide for nominee licence checks.
+If someone else needs to drive your company car (for example a spouse or partner), they need their own check. You can ask for a link for them on the same page.
 
-You will be asked to complete a driving licence check at least annually, so please keep your DriveTech log in details on file.
-
-Please note that the email from DriveTech will ask you to complete your registration with them using your work email address. If you do not yet have a company email address, it is ok to use your personal one to complete the sign-up process.
+You will be asked to repeat the check from time to time (at least once a year). We will email you a new link when it is due.
 
 Also attached to this email is the Trust's current insurance certificate, should you need it for reference.
 
@@ -94,7 +87,7 @@ Your vehicle may only be with you for a short period but there are some things y
 
 Your rental vehicle has breakdown cover. In the event of a breakdown, vehicle fault or accident, please contact the number you have been given from your rental supplier for immediate 24/7 assistance.
 
-A reminder that before you drive on company business we need your signed Driver Agreement and your DriveTech licence check (see my earlier email). If you haven't done these yet, please do so as soon as possible.
+A reminder that before you drive on company business we need your signed Driver Agreement and your online licence check (see my earlier email). If you haven't done these yet, please do so as soon as possible.
 
 If you have any questions, please do not hesitate to contact me.`}
   },
@@ -103,10 +96,15 @@ If you have any questions, please do not hesitate to contact me.`}
     'The plan is to keep you in this vehicle until your new car is delivered. I\'ll contact you when that is ready.'
   ],
   // Document rules: vehicle any|car|lcv; routes any|fleet (existing/new lease car)|short_hire. doc_id filled on upload.
-  docs:[]
+  docs:[],
+  // DVLA checks via the Orbis partner API (Simon, 1 Dec 2026). organisation id comes from Alan.
+  orbis_organisation_id:null,consent_wording_version:'orbis-son-2026-12-draft',
+  consent_wording:"I agree to COVASE LTD checking my driving licence record with the DVLA (Driver and Vehicle Licensing Agency), using the details I have entered, to confirm that I am entitled to drive company vehicles. I understand that the result will be held by Covase and by Orbis (operated by COVASE LTD) for that purpose only, and that I may be asked to agree to further checks in future.",
+  recheck_bands:[{max_points:4,months:12},{max_points:8,months:6},{max_points:null,months:3}],
+  licence_check_recharge_pence:1000,client_emails_live:false,client_notify_email:'simon.homer@covase.co.uk'
 }];
 
-let onbPolicies=null,onbCases=[],onbSteps=[],onbNominees=[],onbLoaded=false;
+let onbPolicies=null,onbCases=[],onbSteps=[],onbNominees=[],onbChecks=[],onbInvites=[],onbLoaded=false;
 let onbEditId=null,onbDraft=null,onbPolDraft=null,onbPolIdx=0,onbHireFor=null,onbEmailCtx=null,onbDynResults=[];
 
 // n8n checks this sign-in token on every onboarding web call (Simon, 24 Nov 2026).
@@ -158,11 +156,13 @@ async function loadOnboarding(){
   const el=document.getElementById('onb-kanban');if(!el||needsSetup(el))return;
   try{
     await lsEnsureCrm();await onbLoadPolicies();
-    const [c,s,n]=await Promise.all([
+    const [c,s,n,lc,inv]=await Promise.all([
       sbReq('covase_onboarding_cases?order=start_date.asc.nullslast,created_at.desc&limit=1000'),
       sbReq('covase_onboarding_steps?order=sort_order.asc&limit=10000'),
-      sbReq('covase_onboarding_nominees?limit=5000')]);
-    onbCases=c||[];onbSteps=s||[];onbNominees=n||[];onbLoaded=true;
+      sbReq('covase_onboarding_nominees?limit=5000'),
+      sbReq('covase_licence_checks?select=id,case_id,person,first_names,last_name,status,outcome,outcome_note,penalty_points,next_check_due,checked_at,consent_method,error,created_at&order=created_at.desc&limit=5000').catch(()=>[]),
+      sbReq('covase_check_invites?select=token,case_id,person,nominee_name,nominee_email,created_at,expires_at,used_at&order=created_at.desc&limit=5000').catch(()=>[])]);
+    onbCases=c||[];onbSteps=s||[];onbNominees=n||[];onbChecks=lc||[];onbInvites=inv||[];onbLoaded=true;
     renderOnboarding();
     if(onbEditId&&document.getElementById('onb-modal').classList.contains('open'))onbRenderChecklist();
   }catch(e){el.innerHTML=`<div class="empty-state"><div class="empty-title">Couldn't load onboarding cases</div><div class="empty-sub">${esc(e.message)}</div></div>`;}
@@ -200,7 +200,8 @@ function onbJobs(){
   open.forEach(c=>{
     const st=onbStepsOf(c.id),dt=st.find(s=>s.step_key==='drivetech_add'),lic=st.find(s=>s.step_key==='licence');
     if(dt&&['ready','in_progress'].includes(dt.status))add.push({c,s:dt});
-    if(lic&&!['done','skipped'].includes(lic.status)&&(!dt||['done','skipped'].includes(dt.status)))check.push({c,s:lic});
+    // Only cases still on the old Drivetech route; DVLA checks (Dec 2026) tick the licence step themselves.
+    if(dt&&lic&&!['done','skipped'].includes(lic.status)&&['done','skipped'].includes(dt.status))check.push({c,s:lic});
   });
   return {add,check};
 }
@@ -239,6 +240,7 @@ function renderClaudeTodo(){
         <button class="btn btn-edit" onclick="claudeNominee('${esc(c.id)}','${esc(s.id)}')">Save nominee</button>
       </div></div>`).join('');
   const total=add.length+check.length;
+  if(!total){el.innerHTML='';return;}
   if(window._onbTodoOpen==null)window._onbTodoOpen=location.hash==='#claude-todo';
   el.innerHTML=`<details class="onb-todo-box" ontoggle="window._onbTodoOpen=this.open"${window._onbTodoOpen?' open':''}>
     <summary>🤖 Claude's to-do list <span class="kan-col-count">${total}</span> <span class="onb-hint">· Drivetech jobs for the browser skill</span></summary>
@@ -282,7 +284,7 @@ function onbCard(c){
   const problem=st.some(s=>s.status==='failed');
   return `<div class="mv-kan-wrap"><div class="kan-card onb-card${late?' onb-late':''}" onclick="openEditOnb('${esc(c.id)}')">
     <div class="kan-card-grid">
-      <div class="kan-card-l1">${esc(onbName(c))}</div><div class="kan-card-r">${esc(c.case_ref||'')}</div>
+      <div class="kan-card-l1">${esc(onbName(c))}${c.source==='client_portal'?' <span class="onb-kind" title="Sent by the client through the portal">📨 portal</span>':''}</div><div class="kan-card-r">${esc(c.case_ref||'')}</div>
       <div class="kan-card-l2">${esc(c.client_name||'No client')} · ${esc(onbLbl(ONB_TYPES,c.case_type))}</div><div class="kan-card-r">${esc(onbLbl(ONB_ROUTES,c.vehicle_route))}</div>
       <div class="kan-card-l3">${esc(when)}</div>
       <div class="kan-card-l4"><div class="onb-progress"><span style="width:${st.length?Math.round(done/st.length*100):0}%"></span></div>${done}/${st.length} steps${problem?' · <strong style="color:var(--red,#c0392b)">⚠ problem</strong>':''}</div>
@@ -479,7 +481,7 @@ function onbRenderChecklist(){
   if(!st.length){el.innerHTML='<div class="notes-box">No checklist — this client has no onboarding policy yet. Add one under ⚙ Client policies, then save the case again.</div>';}
   else el.innerHTML=st.map(s=>onbStepRow(c,s)).join('');
   const noms=onbNominees.filter(n=>n.case_id===c.id),nel=document.getElementById('onb-nominees');
-  if(nel)nel.innerHTML=noms.length?'<div class="form-section-label">Nominees (from Drivetech)</div>'+noms.map(n=>`<div class="onb-step"><div class="onb-step-main"><div class="onb-step-label">${esc(n.name)}</div><div class="onb-step-res">${esc(n.check_status||'unknown')}${n.checked_at?' · checked '+esc(fmtUK(String(n.checked_at).slice(0,10))):''}</div></div></div>`).join(''):'';
+  if(nel)nel.innerHTML=onbChecksHtml(c)+(noms.length?'<div class="form-section-label">Nominees</div>'+noms.map(n=>`<div class="onb-step"><div class="onb-step-main"><div class="onb-step-label">${esc(n.name)}</div><div class="onb-step-res">${esc(n.check_status||'unknown')}${n.checked_at?' · checked '+esc(fmtUK(String(n.checked_at).slice(0,10))):''}</div></div></div>`).join(''):'');
 }
 function onbStepRow(c,s){
   const icon={done:'✅',skipped:'—',failed:'⚠️',ready:'🤖',in_progress:'⏳',todo:'⬜'}[s.status]||'⬜';
@@ -499,6 +501,7 @@ function onbStepRow(c,s){
       else act='<span class="onb-hint">Choose how they get a vehicle and save</span>'+doneBtn;
       break;
     case 'calendar':act=s.kind==='auto'?`<button class="btn btn-edit" onclick="onbOpenCalendar()">📅 Add to calendar</button>`+doneBtn:doneBtn;break;
+    case 'licence':act=`<button class="btn btn-edit" title="Copy the driver's personal link (also goes in the Driving for Business email)" onclick="onbCopyConsentLink('${id}')">🔗 Copy driver link</button><button class="btn btn-edit" title="You have the driver's licence details and their go-ahead" onclick="onbOpenDvla('${id}')">🪪 Run DVLA check</button>`+doneBtn;break;
     case 'agreement':act=`<label class="btn btn-edit" style="cursor:pointer">📎 Upload signed copy<input type="file" style="display:none" onchange="onbUploadAgreement(this.files);this.value=''"></label>`+doneBtn;break;
     default:
       if(s.kind==='browser'&&s.status!=='ready')act=`<button class="btn btn-edit" title="Put it on Claude's to-do list" onclick="onbSetStep('${id}','${k}','ready')">🤖 Ready for Claude</button>`+doneBtn;
@@ -641,7 +644,9 @@ async function onbOpenEmail(kind){
   if(!c.email){toast('Add the driver\'s email first','error');return;}
   let hire=null;
   if(kind==='short_hire'){try{const r=await sbReq(`covase_hires?id=eq.${encodeURIComponent(c.hire_id)}`);hire=r&&r[0];}catch(e){}if(!hire){toast('Couldn\'t load the booking','error');return;}}
-  onbEmailCtx={kind,caseId:c.id,hire};
+  let consentLink=null;
+  if(kind==='dfb'){try{consentLink=await onbConsentLink(c.id,'driver');}catch(e){toast('Couldn\'t make the licence check link: '+e.message,'error');}}
+  onbEmailCtx={kind,caseId:c.id,hire,consentLink};
   document.getElementById('onb-em-title').textContent=(kind==='dfb'?'Driving for Business email':'Short-hire email')+' — '+onbName(c);
   document.getElementById('onb-em-from').value=pol.sender||ONB_SENDERS[0];
   document.getElementById('onb-em-to').value=c.email;document.getElementById('onb-em-cc').value=pol.cc||'';
@@ -661,6 +666,7 @@ function onbEmailBuild(){
   const tpl=(pol.emails||{})[ctx.kind]||{subject:'',body:''};
   const vehicle=[c.vehicle_desc,c.vehicle_reg?'('+c.vehicle_reg+')':''].filter(Boolean).join(' ')||'company car';
   const vars={name:onbCallName(c),firstName:c.first_name||'',fullName:onbName(c),client:c.client_name||'',startDate:onbLongDate(c.start_date)||'your start date',vehicle,ref:c.case_ref||''};
+  if(ctx.consentLink)vars.consentLink=ctx.consentLink;
   vars.vehicleParagraph=onbFill1((pol.route_paragraphs||{})[c.vehicle_route]||'',vars);
   if(ctx.hire){const h=ctx.hire;
     vars.deliveryDate=onbLongDate(h.start_date)||'[date]';
@@ -855,6 +861,7 @@ window.EXTRA_VIEW_LOADERS=Object.assign(window.EXTRA_VIEW_LOADERS||{},{onboardin
 RT_TABLES.covase_onboarding_cases=()=>{if(onbLoaded)loadOnboarding();};
 RT_TABLES.covase_onboarding_steps=()=>{if(onbLoaded)loadOnboarding();};
 RT_TABLES.covase_onboarding_nominees=()=>{if(onbLoaded)loadOnboarding();};
+RT_TABLES.covase_licence_checks=()=>{if(onbLoaded)loadOnboarding();if(typeof lcLoaded!=='undefined'&&lcLoaded)loadLicenceChecks();};
 {const prevCfg=RT_TABLES.covase_config;RT_TABLES.covase_config=()=>{prevCfg&&prevCfg();if(onbLoaded)onbLoadPolicies();};}
 // Sidebar badge (open cases) without visiting the screen.
 setTimeout(async()=>{try{const c=getConfig();if(!c.url||!c.key)return;const r=await sbReq('covase_onboarding_cases?status=eq.open&select=id');const b=document.getElementById('badge-onboarding');if(b)b.textContent=(r||[]).length;}catch(e){}},2500);
