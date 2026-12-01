@@ -1,7 +1,7 @@
 // Shared code for the DVLA licence-check Edge Functions (dvla-check, dvla-consent).
 // Orbis partner API v0.3 (Alan, 25 Nov 2026). The signing secret lives ONLY in the
 // Supabase Edge Function secret ORBIS_SIGNING_SECRET — never in the browser or repo.
-// Never log licence numbers, the secret or DVLA results.
+// Never log licence numbers, the secret or DVLA results. The full dvla_data is stored (Simon, 1 Dec 2026) but never returned to drivers or clients.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 export const CORS: Record<string, string> = {
@@ -17,6 +17,8 @@ export function svc() {
 }
 const BASE = Deno.env.get("ORBIS_BASE_URL") || "https://app.orbisio.co.uk";
 const PARTNER = Deno.env.get("ORBIS_PARTNER_ID") || "orbis-son";
+// Key ID: not in spec v0.3, but Orbis rejects the signature without it (tested 1 Dec 2026: 401 without, accepted with).
+const KEY_ID = Deno.env.get("ORBIS_KEY_ID") || "pk_f6c22eddbdb1e663";
 
 async function hmacHex(secret: string, msg: string): Promise<string> {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -26,7 +28,7 @@ async function hmacHex(secret: string, msg: string): Promise<string> {
 
 // Serialise once, sign that exact string, send that exact string (spec §3).
 export async function orbisCall(method: "GET" | "POST", path: string, body?: unknown): Promise<{ status: number; data: any }> {
-  const secret = Deno.env.get("ORBIS_SIGNING_SECRET");
+  const secret = (Deno.env.get("ORBIS_SIGNING_SECRET") || "").trim();
   if (!secret) return { status: 0, data: { error: "no_secret", message: "The Orbis signing secret has not been added to Supabase yet." } };
   const raw = body === undefined ? "" : JSON.stringify(body);
   const ts = Math.floor(Date.now() / 1000).toString();
@@ -36,7 +38,7 @@ export async function orbisCall(method: "GET" | "POST", path: string, body?: unk
   try {
     const r = await fetch(`${BASE}${path}`, {
       method,
-      headers: { "Content-Type": "application/json", "X-Orbis-Partner": PARTNER, "X-Orbis-Timestamp": ts, "X-Orbis-Signature": `sha256=${sig}` },
+      headers: { "Content-Type": "application/json", "X-Orbis-Partner": PARTNER, "X-Orbis-Key-Id": KEY_ID, "X-Orbis-Timestamp": ts, "X-Orbis-Signature": `sha256=${sig}` },
       body: body === undefined ? undefined : raw,
       signal: ctl.signal,
     });
@@ -141,7 +143,7 @@ export async function store(sb: any, rowId: number, res: { status: number; data:
     Object.assign(upd, {
       status: "checked", check_id: d.check_id ?? null, checked_at: checkedAt,
       unit_price_pence: d.charge?.unit_price_pence ?? null, recharge_pence: Number(pol?.licence_check_recharge_pence ?? 1000),
-      summary: s, name_dob_match: match, match_note: matchNote || null, penalty_points: points,
+      summary: s, dvla_data: d.dvla_data ?? null, name_dob_match: match, match_note: matchNote || null, penalty_points: points,
       outcome, outcome_note: notes.join("; ") || null, next_check_due: addMonths(new Date(checkedAt), Number(band.months) || 12),
       error: null, error_message: null,
     });
