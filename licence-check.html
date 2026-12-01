@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Driving licence check · Covase</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--indigo:#242254;--covase:#03d3c6;--covase-l:#d6fbf8;--bg:#f4f5fa;--card:#fff;--n200:#dfe0ea;--n500:#6b6d82;--red:#a81d23;--red-l:#fdeaeb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--indigo);font:16px/1.5 'DM Sans',system-ui,sans-serif}
+.wrap{max-width:560px;margin:0 auto;padding:24px 16px 48px}
+.logo{display:block;height:34px;margin:4px 0 20px}
+.card{background:var(--card);border-radius:14px;padding:22px 20px;box-shadow:0 1px 3px rgba(36,34,84,.05),0 4px 14px rgba(36,34,84,.07)}
+h1{font:700 24px/1.25 'Outfit',sans-serif;margin:0 0 10px}
+p{margin:0 0 12px}
+label{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
+input[type=text],input[type=date],input[type=email]{width:100%;font:16px 'DM Sans',sans-serif;padding:11px 12px;border:1.5px solid var(--n200);border-radius:10px;background:#fff;color:var(--indigo)}
+input:focus{outline:none;border-color:var(--covase)}
+.hint{font-size:13px;color:var(--n500);margin-top:4px}
+.consent{background:var(--covase-l);border-radius:10px;padding:14px;margin-top:18px;font-size:15px}
+.tick{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:15px}
+.tick input{width:22px;height:22px;margin-top:1px;flex:none}
+button{font:600 16px 'DM Sans',sans-serif;border:0;border-radius:10px;padding:13px 18px;cursor:pointer;width:100%;margin-top:18px}
+.go{background:var(--indigo);color:#fff}.go:disabled{opacity:.6;cursor:default}
+.no{background:transparent;color:var(--n500);text-decoration:underline;margin-top:8px;padding:8px}
+.msg{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--red-l);color:var(--red);display:none}
+.done{font-size:17px}
+details{margin-top:18px;border-top:1px solid var(--n200);padding-top:12px}
+summary{cursor:pointer;font-weight:600}
+.foot{font-size:13px;color:var(--n500);margin-top:18px;text-align:center}
+.linkbox{word-break:break-all;background:var(--bg);padding:10px;border-radius:8px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <img class="logo" src="img/covase-logo.png" alt="Covase">
+  <div class="card" id="card"><p>Loading…</p></div>
+  <div class="foot">Questions? Call Covase on 0345 369 7100, Monday to Friday 9:00–17:30.</div>
+</div>
+<script>
+// Driver / nominee consent page for DVLA licence checks (js/18-licence-checks.js, Edge Function dvla-consent).
+// No login: the token in the link is the key. Nothing about the DVLA result is shown here.
+const FN='https://nlvlyfdsvgrdlcqksafb.supabase.co/functions/v1/dvla-consent';
+const T=new URLSearchParams(location.search).get('t')||'';
+const card=document.getElementById('card');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let INFO=null;
+async function start(){
+  if(!T){card.innerHTML='<h1>Link not recognised</h1><p>Please use the link in the email Covase sent you.</p>';return;}
+  try{const r=await fetch(FN+'?t='+encodeURIComponent(T));INFO=await r.json();}catch(e){INFO={ok:false,message:'We couldn\'t load this page. Please check your connection and try again.'};}
+  if(!INFO.ok){card.innerHTML='<h1>Driving licence check</h1><p>'+esc(INFO.message)+'</p>';return;}
+  const nom=INFO.person==='nominee';
+  card.innerHTML=`<h1>Hello ${esc(INFO.first_name||'')}</h1>
+    <p>${nom?`${esc(INFO.driver_name)} has asked for you to be able to drive their ${esc(INFO.client||'')} company vehicle.`:`As part of joining the ${esc(INFO.client||'')} company vehicle scheme,`} we need to check your driving licence with the DVLA. It takes about two minutes.</p>
+    ${nom?`<label for="f1">First name(s), as on your licence</label><input type="text" id="f1" autocomplete="given-name">
+    <label for="f2">Surname</label><input type="text" id="f2" autocomplete="family-name">`:''}
+    <label for="lic">Driving licence number</label><input type="text" id="lic" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform:uppercase;letter-spacing:.05em">
+    <div class="hint">16 characters, in section 5 on the front of your photocard. For example MORGA753116SM9IJ.</div>
+    <label for="dob">Date of birth</label><input type="date" id="dob" autocomplete="bday">
+    <div class="consent">${esc(INFO.wording||'')}</div>
+    <label class="tick"><input type="checkbox" id="agree"> <span>I agree to this check.</span></label>
+    <button class="go" id="go" onclick="send(true)">Agree and check my licence</button>
+    <button class="no" onclick="refuse()">I don't agree</button>
+    <div class="msg" id="msg"></div>
+    ${nom?'':`<details id="nomwrap"><summary>Does someone else need to drive your company vehicle?</summary>
+      <p class="hint" style="margin-top:8px">For example a spouse or partner. They need their own check. Add their name and we'll give you a personal link to pass on to them.</p>
+      <label for="nn">Their full name</label><input type="text" id="nn">
+      <label for="ne">Their email (optional)</label><input type="email" id="ne"></details>`}
+    ${INFO.ready?'':'<p class="hint" style="margin-top:14px">Note: checks for this scheme are still being set up, so this may not go through yet. If so, please try again later.</p>'}`;
+}
+function showMsg(t){const m=document.getElementById('msg');m.textContent=t;m.style.display=t?'block':'none';}
+function refuse(){if(confirm('Are you sure? A licence check is needed before you can drive on company business. We\'ll record that you don\'t agree and Covase will be in touch.'))send(false);}
+async function send(agree){
+  const v=id=>(document.getElementById(id)?.value||'').trim();
+  const body={t:T,agree};
+  if(INFO.person==='nominee'){body.first_names=v('f1');body.last_name=v('f2');if(!body.first_names||!body.last_name)return showMsg('Please enter your first name and surname as on your licence.');}
+  if(agree){
+    body.licence_number=v('lic').replace(/\s+/g,'').toUpperCase();body.date_of_birth=v('dob');
+    if(body.licence_number.length!==16)return showMsg('Your licence number should be 16 characters. Please check it.');
+    if(!body.date_of_birth)return showMsg('Please enter your date of birth.');
+    if(!document.getElementById('agree').checked)return showMsg('Please tick to say you agree to the check.');
+  }
+  if(v('nn'))body.nominee={name:v('nn'),email:v('ne')};
+  showMsg('');const b=document.getElementById('go');b.disabled=true;b.textContent='Checking with the DVLA…';
+  let j;
+  try{const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});j=await r.json();}
+  catch(e){j={ok:false,message:'We couldn\'t reach the check service. Please check your connection and try again.',retry:true};}
+  if(!j.ok){b.disabled=false;b.textContent='Agree and check my licence';return showMsg(j.message||'Something went wrong. Please try again.');}
+  card.innerHTML='<h1>Thank you</h1><p class="done">'+esc(j.message)+'</p>'+(j.nominee_link?`<p style="margin-top:16px"><strong>Link for ${esc(body.nominee.name)}</strong><br>Please send them this personal link. It works for 30 days.</p><div class="linkbox">${esc(j.nominee_link)}</div><button class="go" onclick="navigator.clipboard.writeText('${esc(j.nominee_link)}').then(()=>this.textContent='Copied')">Copy link</button>`:'')+'<p class="hint" style="margin-top:14px">You can close this page.</p>';
+}
+start();
+</script>
+</body>
+</html>

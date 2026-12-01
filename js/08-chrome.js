@@ -241,6 +241,7 @@ const SB_ITEMS={
   'choice-lists':{icon:'📋',label:'Choice lists',view:'choice-lists',home:'orders'},
   'mileage':{icon:'📏',label:'Mileage',view:'mileage',home:'fleet'},
   'onboarding':{icon:'🪪',label:'Driver onboarding',view:'onboarding',badge:'badge-onboarding',home:'contacts'},
+  'licence-checks':{icon:'🚦',label:'Licence checks',view:'licence-checks',home:'contacts'},
   'users':{icon:'🔑',label:'Users',view:'users',home:'sage'},
   'reconciliation':{icon:'⟷',label:'Reconciliation',disabled:true},
   'sage':{icon:'◎',label:'Sage',disabled:true},

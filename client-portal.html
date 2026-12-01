@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Covase client portal</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Client portal (Simon, 1 Dec 2026; design dvla-and-portal-design.md §B). Client logins only
+   (covase_profiles.role='client' + account_id). Data comes ONLY through the DB functions
+   client_my_cases() / client_submit_request(), which are scoped to the login's own company. */
+:root{--indigo:#242254;--covase:#03d3c6;--covase-l:#d6fbf8;--bg:#f4f5fa;--card:#fff;--n100:#eeeff5;--n200:#dfe0ea;--n400:#9294a8;--n500:#6b6d82;--green:#3d7a00;--green-l:#edfcd4;--amber:#8a6d00;--amber-l:#fff9dd;--red:#a81d23;--red-l:#fdeaeb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--indigo);font:15px/1.5 'DM Sans',system-ui,sans-serif}
+header{background:var(--indigo);color:#fff;padding:12px 16px}
+.hwrap{max-width:1000px;margin:0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{font:700 19px 'Outfit',sans-serif}.brand span{color:var(--covase)}
+.who{margin-left:auto;font-size:13px;opacity:.9}.who a{color:var(--covase);cursor:pointer;text-decoration:underline;margin-left:8px}
+main{max-width:1000px;margin:0 auto;padding:18px 16px 48px}
+.tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+.tab{border:0;background:#fff;color:var(--indigo);font:600 14px 'DM Sans',sans-serif;padding:10px 16px;border-radius:10px;cursor:pointer;box-shadow:0 1px 3px rgba(36,34,84,.06)}
+.tab.on{background:var(--indigo);color:#fff}
+.card{background:var(--card);border-radius:14px;padding:20px;box-shadow:0 1px 3px rgba(36,34,84,.05),0 4px 14px rgba(36,34,84,.07)}
+h1{font:700 22px 'Outfit',sans-serif;margin:0 0 6px}
+h2{font:600 15px 'Outfit',sans-serif;margin:20px 0 4px;color:var(--n500);text-transform:uppercase;letter-spacing:.4px}
+p{margin:0 0 10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px}
+.full{grid-column:1/-1}
+label.f{display:block;font-weight:600;font-size:13px;margin:10px 0 4px}
+.req{color:var(--red)}
+input[type=text],input[type=email],input[type=tel],input[type=date],select,textarea{width:100%;font:16px 'DM Sans',sans-serif;padding:10px 12px;border:1.5px solid var(--n200);border-radius:10px;background:#fff;color:var(--indigo)}
+textarea{min-height:80px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--covase)}
+.radios{display:flex;gap:14px;flex-wrap:wrap;padding-top:4px}
+.radios label{display:flex;gap:6px;align-items:center;font-size:15px}
+.go{margin-top:20px;background:var(--indigo);color:#fff;border:0;border-radius:10px;padding:13px 22px;font:600 16px 'DM Sans',sans-serif;cursor:pointer}
+.go:disabled{opacity:.6}
+.msg{margin-top:12px;padding:10px 12px;border-radius:10px;display:none}
+.msg.err{display:block;background:var(--red-l);color:var(--red)}
+.msg.ok{display:block;background:var(--green-l);color:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--n500);padding:8px 10px;border-bottom:2px solid var(--n200);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid var(--n100);vertical-align:top}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.p-ok{background:var(--green-l);color:var(--green)}.p-wait{background:var(--amber-l);color:var(--amber)}.p-no{background:var(--n100);color:var(--n500)}.p-bad{background:var(--red-l);color:var(--red)}
+.hint{font-size:13px;color:var(--n500)}
+.empty{padding:30px;text-align:center;color:var(--n500)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tools input{max-width:260px}
+.tools select{max-width:200px}
+@media (max-width:700px){
+  .grid{grid-template-columns:1fr}
+  table thead{display:none}
+  table,tbody,tr,td{display:block;width:100%}
+  tr{border-bottom:1px solid var(--n200);padding:8px 0}
+  td{border:0;padding:3px 0}
+  td[data-l]::before{content:attr(data-l)': ';color:var(--n500);font-size:12px}
+}
+/* sign-in overlay (from css/platform.css) */
+#auth-overlay{position:fixed;inset:0;z-index:1000;background:rgba(20,16,50,.72);display:none;align-items:center;justify-content:center;padding:16px}
+#auth-overlay.open{display:flex}
+.auth-card{position:relative;background:#fff;border-radius:14px;padding:28px 26px 22px;width:100%;max-width:360px;box-shadow:0 20px 60px rgba(0,0,0,.35);display:flex;flex-direction:column}
+.auth-card label{font-size:11px;font-weight:600;color:var(--n500);margin:10px 0 4px;text-transform:uppercase;letter-spacing:.4px}
+.auth-card input{padding:9px 11px;border:1px solid var(--n200);border-radius:8px;font-size:16px}
+.auth-brand{font:700 20px 'Outfit',sans-serif;margin-bottom:6px}
+.auth-btn{margin-top:16px;padding:10px;border:0;border-radius:8px;background:var(--covase);color:#fff;font-weight:700;font-size:14px;cursor:pointer;width:100%}
+.auth-btn:disabled{opacity:.6}
+.auth-msg{font-size:12px;color:#c0392b;min-height:16px;margin-top:8px}
+.auth-link{display:none}
+.auth-close{display:none}
+#auth-signin,#auth-boot{display:flex;flex-direction:column}
+</style>
+</head>
+<body>
+<header><div class="hwrap"><div class="brand">Covase <span>client portal</span></div><div class="who" id="who"></div></div></header>
+<main id="main"><div class="card"><p>Loading…</p></div></main>
+<script>window.COVASE_PORTAL=true;</script>
+<script src="js/00-auth.js?v=0dc9beb34f"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ukd=d=>d?String(d).slice(8,10)+'/'+String(d).slice(5,7)+'/'+String(d).slice(0,4):'';
+const CONFIRM_HOOK='https://covase.app.n8n.cloud/webhook/covase-portal-confirm';
+const TYPES={new_starter:'New starter',opt_in:'Opting in / role change',returning:'Returning starter'};
+let ME=null,CASES=[],TAB='list';
+
+async function rpc(fn,body){
+  await covaseAuthWait();const {url,key}=covaseAuthBase();
+  const r=await fetch(url+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+covaseAuthToken(),'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+  const t=await r.text();let j=null;try{j=t?JSON.parse(t):null;}catch(e){}
+  if(!r.ok)throw new Error((j&&(j.message||j.hint))||('Error '+r.status));
+  return j;
+}
+function brandLogin(){const b=document.querySelector('#auth-overlay .auth-brand');if(b)b.textContent='Covase client portal';}
+async function boot(){
+  const w=covaseAuthWait();brandLogin();await w;
+  ME=window.covaseMe||await covaseLoadMe().catch(()=>null);
+  if(!ME){covaseShowLogin();brandLogin();return;}
+  $('who').innerHTML=esc(ME.full_name||ME.email)+'<a onclick="covaseSignOut()">Sign out</a>';
+  if(ME.role!=='client'){$('main').innerHTML='<div class="card"><h1>This page is for client logins</h1><p>You are signed in with a Covase staff account. <a href="covase-platform.html">Open Covase Tools</a>.</p></div>';return;}
+  render();await loadCases();
+}
+function render(){
+  $('main').innerHTML=`<div class="tabs"><button class="tab ${TAB==='list'?'on':''}" onclick="TAB='list';render();renderList()">Your drivers</button><button class="tab ${TAB==='form'?'on':''}" onclick="TAB='form';render()">+ Request a driver</button></div><div id="pane"></div>`;
+  if(TAB==='form')renderForm();else renderList();
+}
+async function loadCases(){
+  try{CASES=await rpc('client_my_cases')||[];}catch(e){CASES=[];if($('pane'))$('pane').innerHTML='<div class="card"><p class="msg err" style="display:block">Couldn\'t load your drivers: '+esc(e.message)+'</p></div>';return;}
+  if(TAB==='list')renderList();
+}
+// Client-friendly progress only: no notes, costs or DVLA detail beyond passed / needs attention.
+function pill(cls,t){return `<span class="pill ${cls}">${esc(t)}</span>`;}
+function licPill(v){return v==='passed'?pill('p-ok','Passed'):v==='attention'?pill('p-bad','Covase is looking into it'):v==='waiting_driver'?pill('p-wait','Waiting on driver'):pill('p-no','Not started');}
+function stepPill(v,done){return v==='done'?pill('p-ok',done):v==='skipped'?pill('p-no','Not needed'):pill('p-wait','In progress');}
+function vehPill(c){
+  if(c.vehicle==='done')return pill('p-ok','Arranged')+(c.delivery_date?'<div class="hint">Delivery '+esc(ukd(c.delivery_date))+'</div>':'');
+  if(c.vehicle==='skipped')return pill('p-no','Not needed');
+  return pill('p-wait','Being arranged')+(c.delivery_date?'<div class="hint">Delivery '+esc(ukd(c.delivery_date))+'</div>':'');
+}
+function overall(c){
+  if(c.status==='done')return pill('p-ok','Complete');
+  if(c.licence==null&&c.agreement==null)return pill('p-no','Request received');
+  return pill('p-wait','In progress');
+}
+function renderList(){
+  const p=$('pane');if(!p)return;
+  const q=($('lq')?.value||'').toLowerCase(),show=$('ls')?.value||'open';
+  let rows=CASES.filter(c=>!q||[c.driver,c.ref,c.job_title].join(' ').toLowerCase().includes(q));
+  if(show==='open')rows=rows.filter(c=>c.status!=='done');
+  const body=rows.length?`<table><thead><tr><th>Driver</th><th>Request</th><th>Start date</th><th>Overall</th><th>Licence check</th><th>Driver agreement</th><th>Vehicle</th></tr></thead><tbody>${rows.map(c=>`<tr>
+      <td data-l="Driver"><strong>${esc(c.driver)}</strong>${c.job_title?'<div class="hint">'+esc(c.job_title)+'</div>':''}<div class="hint">${esc(c.ref||'')}</div></td>
+      <td data-l="Request">${esc(TYPES[c.type]||c.type||'')}<div class="hint">Sent ${esc(ukd(c.requested_at))}</div></td>
+      <td data-l="Start date">${esc(ukd(c.start_date))}</td>
+      <td data-l="Overall">${overall(c)}</td>
+      <td data-l="Licence check">${licPill(c.licence)}</td>
+      <td data-l="Driver agreement">${c.agreement==null?pill('p-no','Not started'):stepPill(c.agreement,'Signed')}</td>
+      <td data-l="Vehicle">${c.vehicle==null?pill('p-no','Not started'):vehPill(c)}</td></tr>`).join('')}</tbody></table>`
+    :'<div class="empty">No drivers to show. Use “Request a driver” to send us a new one.</div>';
+  const keepQ=$('lq')?.value||'';
+  p.innerHTML=`<div class="card"><h1>Your drivers</h1><p class="hint">Live progress for each driver joining your company vehicle scheme.</p>
+    <div class="tools"><input type="text" id="lq" placeholder="Search name or reference" value="${esc(keepQ)}" oninput="renderList()"><select id="ls" onchange="renderList()"><option value="open"${show==='open'?' selected':''}>In progress</option><option value="all"${show==='all'?' selected':''}>Everyone (incl. complete)</option></select></div>
+    ${body}</div>`;
+  const i=$('lq');if(keepQ&&i){i.focus();i.setSelectionRange(keepQ.length,keepQ.length);}
+}
+function renderForm(){
+  $('pane').innerHTML=`<div class="card"><h1>Request a driver</h1><p class="hint">Tell us about a driver joining your company vehicle scheme. Fields marked <span class="req">*</span> are needed. You'll get a copy by email.</p>
+  <h2>Request</h2>
+  <div class="radios" id="f-type">${Object.entries(TYPES).map(([k,v],i)=>`<label><input type="radio" name="ty" value="${k}"${i===0?' checked':''}> ${esc(v)}</label>`).join('')}</div>
+  <h2>Driver</h2>
+  <div class="grid">
+    <div><label class="f">First name <span class="req">*</span></label><input type="text" id="f-first" autocomplete="off"></div>
+    <div><label class="f">Surname <span class="req">*</span></label><input type="text" id="f-last" autocomplete="off"></div>
+    <div><label class="f">Preferred name</label><input type="text" id="f-pref" autocomplete="off"></div>
+    <div><label class="f">Job title</label><input type="text" id="f-job" autocomplete="off"></div>
+    <div><label class="f">Work email <span class="req">*</span></label><input type="email" id="f-email" autocomplete="off"><div class="hint">If they don't have one yet, a personal email is fine.</div></div>
+    <div><label class="f">Mobile <span class="req">*</span></label><input type="tel" id="f-mob" autocomplete="off"></div>
+  </div>
+  <h2>Home address</h2>
+  <div class="grid">
+    <div class="full"><label class="f">Address line 1</label><input type="text" id="f-a1" autocomplete="off"></div>
+    <div class="full"><label class="f">Address line 2</label><input type="text" id="f-a2" autocomplete="off"></div>
+    <div><label class="f">Town</label><input type="text" id="f-town" autocomplete="off"></div>
+    <div><label class="f">County</label><input type="text" id="f-county" autocomplete="off"></div>
+    <div><label class="f">Postcode</label><input type="text" id="f-pc" autocomplete="off" style="text-transform:uppercase"></div>
+  </div>
+  <h2>Job and vehicle</h2>
+  <div class="grid">
+    <div><label class="f">Start date (or date eligible) <span class="req">*</span></label><input type="date" id="f-start"></div>
+    <div><label class="f">Employment</label><select id="f-basis"><option value="">Not sure</option><option value="perm">Permanent</option><option value="fixed_term">Fixed term</option></select></div>
+    <div><label class="f">Vehicle</label><select id="f-vt"><option value="car">Car</option><option value="lcv">Van</option></select></div>
+    <div><label class="f">Do they need a temporary car to start with?</label><select id="f-temp"><option value="">Not sure</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+    <div class="full"><label class="f">Anything else we should know</label><textarea id="f-notes"></textarea></div>
+  </div>
+  <button class="go" id="f-go" onclick="submitForm()">Send request</button>
+  <div class="msg" id="f-msg"></div></div>`;
+}
+async function submitForm(){
+  const v=id=>($(id)?.value||'').trim(),m=$('f-msg');
+  const body={case_type:(document.querySelector('input[name=ty]:checked')||{}).value||'new_starter',first_name:v('f-first'),last_name:v('f-last'),preferred_name:v('f-pref'),job_title:v('f-job'),
+    email:v('f-email'),mobile:v('f-mob'),address_line1:v('f-a1'),address_line2:v('f-a2'),town:v('f-town'),county:v('f-county'),postcode:v('f-pc'),
+    start_date:v('f-start'),basis:v('f-basis')||null,vehicle_type:v('f-vt'),needs_temp_car:v('f-temp')==='yes',notes:v('f-notes')};
+  const miss=[['first_name','first name'],['last_name','surname'],['email','email'],['mobile','mobile'],['start_date','start date']].filter(([k])=>!body[k]).map(x=>x[1]);
+  if(miss.length){m.className='msg err';m.textContent='Please fill in: '+miss.join(', ')+'.';return;}
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.email)){m.className='msg err';m.textContent='The email address doesn\'t look right.';return;}
+  const b=$('f-go');b.disabled=true;b.textContent='Sending…';m.className='msg';
+  try{
+    const r=await rpc('client_submit_request',{p:body});
+    // Confirmation email (n8n builds it from the saved case). A failure here doesn't undo the request.
+    try{await fetch(CONFIRM_HOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:covaseAuthToken(),case_id:r.id})});}catch(e){}
+    TAB='list';render();await loadCases();
+    const p=$('pane');if(p)p.insertAdjacentHTML('afterbegin','<div class="msg ok" style="margin:0 0 12px">Thank you. We\'ve received your request for '+esc(body.first_name+' '+body.last_name)+(r.ref?' (reference '+esc(r.ref)+')':'')+'.</div>');
+  }catch(e){m.className='msg err';m.textContent='Couldn\'t send it: '+e.message;b.disabled=false;b.textContent='Send request';}
+}
+boot();
+</script>
+</body>
+</html>

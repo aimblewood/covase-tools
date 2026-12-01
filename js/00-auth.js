@@ -63,6 +63,8 @@ async function covaseLoadMe(){
   const s=covaseSession();if(!s||!s.user||!s.user.id){window.covaseMe=null;return null;}
   const rows=await covaseRest('covase_profiles?user_id=eq.'+encodeURIComponent(s.user.id)+'&select=*');
   window.covaseMe=rows&&rows[0]&&rows[0].active?rows[0]:null;
+  // Client logins (portal users, Simon 1 Dec 2026) belong on the client portal, never the internal screens.
+  if(window.covaseMe&&window.covaseMe.role==='client'&&!window.COVASE_PORTAL){location.replace('client-portal.html');}
   return window.covaseMe;
 }
 // Shared browser keys (ORS, Ideal Postcodes, map tiles): the central copy wins.

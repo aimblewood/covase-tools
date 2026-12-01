@@ -43,7 +43,10 @@ async function saveMyPassword(){
 };}
 
 // ── Users screen ──
-let usrRows=[],usrEdit=null;
+let usrRows=[],usrEdit=null,usrAccounts=[];
+function usrAccName(id){const a=(usrAccounts||[]).find(x=>x.id===id);return a?a.company_name:(id||'no company');}
+// Client logins (Dec 2026): the client portal only, tied to one company; no internal screens.
+function usrRoleChanged(){const cl=document.getElementById('usr-role').value==='client';document.getElementById('usr-acc-wrap').style.display=cl?'':'none';document.getElementById('usr-ticks-wrap').style.display=cl?'none':'';}
 function usrModuleList(){
   // Sidebar items grouped as in the standard layout; buttons/disabled/Users itself left out.
   const used=new Set(),groups=[];
@@ -73,10 +76,10 @@ async function loadUsers(){
   const el=document.getElementById('usr-list');if(!el)return;
   if(!window.covaseMe||window.covaseMe.role!=='admin'){el.innerHTML='<div class="empty-state"><div class="empty-title">Admins only</div><div class="empty-sub">Sign in as an admin to manage users.</div></div>';return;}
   try{
-    usrRows=await sbReq('covase_profiles?select=*&order=full_name.asc.nullslast');
+    [usrRows,usrAccounts]=await Promise.all([sbReq('covase_profiles?select=*&order=full_name.asc.nullslast'),sbReq('covase_accounts?select=id,company_name&order=company_name.asc&limit=5000').catch(()=>[])]);
     el.innerHTML=`<table class="usr-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Can see</th><th></th></tr></thead><tbody>${usrRows.map(u=>`<tr class="${u.active?'':'usr-off'}">
-      <td>${esc(u.full_name||'—')}</td><td>${esc(u.email)}</td><td>${u.role==='admin'?'Admin':'User'}</td>
-      <td>${!Array.isArray(u.modules)?'Everything':esc(u.modules.map(k=>SB_ITEMS[k]?SB_ITEMS[k].label:k).join(', ')||'Nothing')}${u.active?'':' · <strong>switched off</strong>'}</td>
+      <td>${esc(u.full_name||'—')}</td><td>${esc(u.email)}</td><td>${u.role==='admin'?'Admin':u.role==='client'?'Client':'User'}</td>
+      <td>${u.role==='client'?'Client portal only · '+esc(usrAccName(u.account_id)):!Array.isArray(u.modules)?'Everything':esc(u.modules.map(k=>SB_ITEMS[k]?SB_ITEMS[k].label:k).join(', ')||'Nothing')}${u.active?'':' · <strong>switched off</strong>'}</td>
       <td class="usr-acts"><button class="btn btn-edit" onclick="openUserModal('${esc(u.user_id)}')">Edit</button><button class="btn btn-edit" onclick="openUserPw('${esc(u.user_id)}')">Reset password</button>${u.user_id===(window.covaseMe||{}).user_id?'':`<button class="btn ${u.active?'btn-danger':'btn-edit'}" onclick="usrSetActive('${esc(u.user_id)}',${!u.active})">${u.active?'Switch off':'Switch on'}</button>`}</td></tr>`).join('')}</tbody></table>`;
   }catch(e){el.innerHTML=`<div class="empty-state"><div class="empty-title">Couldn't load users</div><div class="empty-sub">${esc(e.message)}</div></div>`;}
 }
@@ -86,9 +89,11 @@ lsInjectModal('usr-modal',`
   <div class="modal-body">
     <div class="form-row"><div class="form-field"><label>Name</label><input id="usr-name"></div><div class="form-field"><label>Work email</label><input id="usr-email" type="email"></div></div>
     <div class="form-row"><div class="form-field" id="usr-pw-wrap"><label>Starting password (tell them; they can change it)</label><div style="display:flex;gap:6px"><input id="usr-pw" style="flex:1"><button class="btn btn-edit" onclick="document.getElementById('usr-pw').value=usrMakePassword()">Make one</button></div></div>
-      <div class="form-field"><label>Role</label><select id="usr-role"><option value="user">User</option><option value="admin">Admin (sees everything, manages users)</option></select></div></div>
-    <div class="form-section-label">Which parts of Covase Tools they can use</div>
-    <div id="usr-ticks"></div>
+      <div class="form-field"><label>Role</label><select id="usr-role" onchange="usrRoleChanged()"><option value="user">User</option><option value="admin">Admin (sees everything, manages users)</option><option value="client">Client (client portal only)</option></select></div></div>
+    <div class="form-row" id="usr-acc-wrap" style="display:none"><div class="form-field"><label>Company (they only ever see this company's drivers)</label><select id="usr-acc"></select></div></div>
+    <div class="notes-box" id="usr-note">Nothing is emailed to the new person. Give them their starting password yourself.</div>
+    <div id="usr-ticks-wrap"><div class="form-section-label">Which parts of Covase Tools they can use</div>
+    <div id="usr-ticks"></div></div>
   </div>
   <div class="modal-footer"><button class="btn-secondary-modal" onclick="document.getElementById('usr-modal').classList.remove('open')">Cancel</button><button class="btn-primary-modal" id="usr-save" onclick="saveUser()">Save</button></div>`,true);
 
@@ -100,7 +105,10 @@ function openUserModal(id){
   const em=document.getElementById('usr-email');em.value=u?u.email:'';em.disabled=!!u;
   document.getElementById('usr-pw-wrap').style.display=u?'none':'';document.getElementById('usr-pw').value=u?'':usrMakePassword();
   document.getElementById('usr-role').value=u?u.role:'user';
-  document.getElementById('usr-ticks').innerHTML=usrModuleTicks(u?u.modules:null);
+  document.getElementById('usr-ticks').innerHTML=usrModuleTicks(u&&u.role!=='client'?u.modules:null);
+  document.getElementById('usr-acc').innerHTML='<option value="">Choose…</option>'+(usrAccounts||[]).map(a=>`<option value="${esc(a.id)}">${esc(a.company_name||a.id)}</option>`).join('');
+  document.getElementById('usr-acc').value=u&&u.account_id?u.account_id:'';
+  usrRoleChanged();
   document.getElementById('usr-modal').classList.add('open');
 }
 async function usrHook(body){
@@ -110,17 +118,18 @@ async function usrHook(body){
   const j=await r.json().catch(()=>({}));if(!j.ok)throw new Error(j.error||('HTTP '+r.status));return j;
 }
 async function saveUser(){
-  const name=document.getElementById('usr-name').value.trim(),role=document.getElementById('usr-role').value,modules=usrReadModules();
-  if(Array.isArray(modules)&&!modules.length&&role!=='admin'&&!confirm('No modules ticked — they will be able to sign in but see nothing. Carry on?'))return;
+  const name=document.getElementById('usr-name').value.trim(),role=document.getElementById('usr-role').value,client=role==='client',modules=client?[]:usrReadModules(),account_id=client?document.getElementById('usr-acc').value:null;
+  if(client&&!account_id){toast('Choose their company','error');return;}
+  if(!client&&Array.isArray(modules)&&!modules.length&&role!=='admin'&&!confirm('No modules ticked — they will be able to sign in but see nothing. Carry on?'))return;
   const b=document.getElementById('usr-save');b.disabled=true;
   try{
     if(usrEdit){
       if(usrEdit===(window.covaseMe||{}).user_id&&role!=='admin'){toast('You can\'t remove your own admin role','error');return;}
-      await sbReq('covase_profiles?user_id=eq.'+encodeURIComponent(usrEdit),{method:'PATCH',body:{full_name:name||null,role,modules,updated_at:new Date().toISOString()},prefer:'return=minimal'});
+      await sbReq('covase_profiles?user_id=eq.'+encodeURIComponent(usrEdit),{method:'PATCH',body:{full_name:name||null,role,modules,account_id,updated_at:new Date().toISOString()},prefer:'return=minimal'});
       toast('Saved — applies next time they open Covase Tools','success');
     }else{
       const email=document.getElementById('usr-email').value.trim(),pw=document.getElementById('usr-pw').value;
-      await usrHook({action:'create',full_name:name,email,password:pw,role,modules});
+      await usrHook({action:'create',full_name:name,email,password:pw,role,modules,account_id});
       toast('Account created for '+email+' — give them their starting password','success');
     }
     document.getElementById('usr-modal').classList.remove('open');loadUsers();

@@ -1,6 +1,6 @@
 # DVLA licence checks via Orbis + client portal — design (draft, 25 Nov 2026)
 
-Status: **draft for Simon**. Replaces Drivetech for licence checks and the WT Teams starters/leavers sheet. Source: `Orbis DVLA Licence Check: Partner API Specification v0.3` (Alan, 25 Nov 2026). ORBIS here = the connected-car platform (Alan), *not* Covase Tools.
+Status: **built 1 Dec 2026** (see CLAUDE.md §5 'DVLA licence checks' and 'Client portal' for what shipped; this file keeps the reasoning). Replaces Drivetech for licence checks and the WT Teams starters/leavers sheet. Source: `Orbis DVLA Licence Check: Partner API Specification v0.3` (Alan, 25 Nov 2026). ORBIS here = the connected-car platform (Alan), *not* Covase Tools.
 
 ## A. DVLA checks through the Orbis partner API
 
@@ -10,7 +10,7 @@ Status: **draft for Simon**. Replaces Drivetech for licence checks and the WT Te
 
 **Table `covase_licence_checks`:** id, request_uid (uuid, unique), case_id, person (driver/nominee), nominee_name, organisation_id, licence_number (**stored masked except last 3**? — decide; needed for annual re-checks, so store full but never log), dob, consent_given, consent_at, consent_method (web_form/in_person/phone/paper), consent_wording_version, consent_reference, http_status, orbis_status / error, check_id, checked_at, unit_price_pence, summary jsonb (licence type/status, can_drive_cars, can_tow, points total, endorsements), name_dob_match (bool + note), decision (pass / refer / fail, from client policy), recharge (pence, for billing), created_at. Members read; writes only via the function (service role). No full `dvla_data` stored unless Simon wants it.
 
-**Decision rules (per client policy, `onboarding_policies`):** licence status must be Valid and Full; category B full (C1 etc. later for heavier vans); points ≥ X → refer, ≥ Y → fail (Simon to set); name + DOB from DVLA must match what the driver gave (spec §6: Orbis doesn't decide this) — mismatch → refer. Result lands on the case's `licence` step: pass → done; refer/fail → flagged for Simon.
+**Decision rules (per client policy, `onboarding_policies`):** licence status must be Valid and Full; category B full (C1 etc. later for heavier vans); points ≥ X → refer, ≥ Y → fail (Simon, 1 Dec 2026: points don't refer/fail — they set the re-check interval: 0–4 annual, 5–8 every 6 months, 9+ quarterly); name + DOB from DVLA must match what the driver gave (spec §6: Orbis doesn't decide this) — mismatch → refer. Result lands on the case's `licence` step: pass → done; refer/fail → flagged for Simon.
 
 **Re-checks:** spec §10 — each check is one request with its own consent. Annual (or per policy) re-check = email the driver a fresh consent link; n8n finds drivers due.
 
