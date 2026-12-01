@@ -98,7 +98,7 @@ If you have any questions, please do not hesitate to contact me.`}
   // Document rules: vehicle any|car|lcv; routes any|fleet (existing/new lease car)|short_hire. doc_id filled on upload.
   docs:[],
   // DVLA checks via the Orbis partner API (Simon, 1 Dec 2026). organisation id comes from Alan.
-  orbis_organisation_id:null,consent_wording_version:'orbis-son-2026-12-draft',
+  orbis_organisation_id:null,consent_wording_version:'orbis-son-2026-12-v1',
   consent_wording:"I agree to COVASE LTD checking my driving licence record with the DVLA (Driver and Vehicle Licensing Agency), using the details I have entered, to confirm that I am entitled to drive company vehicles. I understand that the result will be held by Covase and by Orbis (operated by COVASE LTD) for that purpose only, and that I may be asked to agree to further checks in future.",
   recheck_bands:[{max_points:4,months:12},{max_points:8,months:6},{max_points:null,months:3}],
   licence_check_recharge_pence:1000,client_emails_live:false,client_notify_email:'simon.homer@covase.co.uk'
