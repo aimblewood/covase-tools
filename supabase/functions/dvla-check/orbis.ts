@@ -1,7 +1,7 @@
 // Shared code for the DVLA licence-check Edge Functions (dvla-check, dvla-consent).
 // Orbis partner API v0.3 (Alan, 25 Nov 2026). The signing secret lives ONLY in the
 // Supabase Edge Function secret ORBIS_SIGNING_SECRET — never in the browser or repo.
-// Never log licence numbers, the secret or DVLA results.
+// Never log licence numbers, the secret or DVLA results. The full dvla_data is stored (Simon, 1 Dec 2026) but never returned to drivers or clients.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 export const CORS: Record<string, string> = {
@@ -143,7 +143,7 @@ export async function store(sb: any, rowId: number, res: { status: number; data:
     Object.assign(upd, {
       status: "checked", check_id: d.check_id ?? null, checked_at: checkedAt,
       unit_price_pence: d.charge?.unit_price_pence ?? null, recharge_pence: Number(pol?.licence_check_recharge_pence ?? 1000),
-      summary: s, name_dob_match: match, match_note: matchNote || null, penalty_points: points,
+      summary: s, dvla_data: d.dvla_data ?? null, name_dob_match: match, match_note: matchNote || null, penalty_points: points,
       outcome, outcome_note: notes.join("; ") || null, next_check_due: addMonths(new Date(checkedAt), Number(band.months) || 12),
       error: null, error_message: null,
     });
