@@ -17,6 +17,8 @@ export function svc() {
 }
 const BASE = Deno.env.get("ORBIS_BASE_URL") || "https://app.orbisio.co.uk";
 const PARTNER = Deno.env.get("ORBIS_PARTNER_ID") || "orbis-son";
+// Key ID: not in spec v0.3, but Orbis rejects the signature without it (tested 1 Dec 2026: 401 without, accepted with).
+const KEY_ID = Deno.env.get("ORBIS_KEY_ID") || "pk_f6c22eddbdb1e663";
 
 async function hmacHex(secret: string, msg: string): Promise<string> {
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -26,7 +28,7 @@ async function hmacHex(secret: string, msg: string): Promise<string> {
 
 // Serialise once, sign that exact string, send that exact string (spec §3).
 export async function orbisCall(method: "GET" | "POST", path: string, body?: unknown): Promise<{ status: number; data: any }> {
-  const secret = Deno.env.get("ORBIS_SIGNING_SECRET");
+  const secret = (Deno.env.get("ORBIS_SIGNING_SECRET") || "").trim();
   if (!secret) return { status: 0, data: { error: "no_secret", message: "The Orbis signing secret has not been added to Supabase yet." } };
   const raw = body === undefined ? "" : JSON.stringify(body);
   const ts = Math.floor(Date.now() / 1000).toString();
@@ -36,7 +38,7 @@ export async function orbisCall(method: "GET" | "POST", path: string, body?: unk
   try {
     const r = await fetch(`${BASE}${path}`, {
       method,
-      headers: { "Content-Type": "application/json", "X-Orbis-Partner": PARTNER, "X-Orbis-Timestamp": ts, "X-Orbis-Signature": `sha256=${sig}` },
+      headers: { "Content-Type": "application/json", "X-Orbis-Partner": PARTNER, "X-Orbis-Key-Id": KEY_ID, "X-Orbis-Timestamp": ts, "X-Orbis-Signature": `sha256=${sig}` },
       body: body === undefined ? undefined : raw,
       signal: ctl.signal,
     });
