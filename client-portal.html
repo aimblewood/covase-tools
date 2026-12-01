@@ -13,17 +13,17 @@
 :root{--indigo:#242254;--covase:#03d3c6;--covase-l:#d6fbf8;--bg:#f4f5fa;--card:#fff;--n100:#eeeff5;--n200:#dfe0ea;--n400:#9294a8;--n500:#6b6d82;--green:#3d7a00;--green-l:#edfcd4;--amber:#8a6d00;--amber-l:#fff9dd;--red:#a81d23;--red-l:#fdeaeb}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--indigo);font:15px/1.5 'DM Sans',system-ui,sans-serif}
-header{background:var(--indigo);color:#fff;padding:14px 16px;border-bottom:3px solid var(--covase)}
+header{background:var(--indigo);color:#fff;padding:10px 16px;border-bottom:3px solid var(--covase)}
 .hwrap{max-width:1000px;margin:0 auto;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .logos{display:flex;align-items:center;gap:16px;min-width:0}
 /* Both logos shown in white (Simon, 1 Dec 2026): any transparent PNG/SVG turns white with this filter. */
 .logo-w{display:block;height:28px;width:auto;max-width:200px;object-fit:contain;filter:brightness(0) invert(1)}
-.logo-sep{width:1px;height:40px;background:rgba(255,255,255,.35)}
+.logo-sep{width:1px;height:56px;background:rgba(255,255,255,.35)}
 /* Client logos can be stacked (WT is leaf over words), so they get more height than the Covase wordmark. */
-#client-brand .logo-w{height:48px;max-width:180px}
+#client-brand .logo-w{height:84px;max-width:240px}
 .client-name{font:600 17px 'Outfit',sans-serif;color:#fff;white-space:nowrap}
 .portal-tag{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--covase);font-weight:600}
-@media (max-width:700px){.logo-w{height:22px;max-width:140px}.logo-sep{height:32px}#client-brand .logo-w{height:38px}}
+@media (max-width:700px){.logo-w{height:22px;max-width:140px}.logo-sep{height:44px}#client-brand .logo-w{height:64px;max-width:160px}}
 .who{margin-left:auto;font-size:13px;opacity:.9}.who a{color:var(--covase);cursor:pointer;text-decoration:underline;margin-left:8px}
 main{max-width:1000px;margin:0 auto;padding:18px 16px 48px}
 .tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
