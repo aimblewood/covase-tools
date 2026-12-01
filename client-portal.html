@@ -18,10 +18,12 @@ header{background:var(--indigo);color:#fff;padding:14px 16px;border-bottom:3px s
 .logos{display:flex;align-items:center;gap:16px;min-width:0}
 /* Both logos shown in white (Simon, 1 Dec 2026): any transparent PNG/SVG turns white with this filter. */
 .logo-w{display:block;height:28px;width:auto;max-width:200px;object-fit:contain;filter:brightness(0) invert(1)}
-.logo-sep{width:1px;height:28px;background:rgba(255,255,255,.35)}
+.logo-sep{width:1px;height:40px;background:rgba(255,255,255,.35)}
+/* Client logos can be stacked (WT is leaf over words), so they get more height than the Covase wordmark. */
+#client-brand .logo-w{height:48px;max-width:180px}
 .client-name{font:600 17px 'Outfit',sans-serif;color:#fff;white-space:nowrap}
 .portal-tag{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--covase);font-weight:600}
-@media (max-width:700px){.logo-w{height:22px;max-width:140px}.logo-sep{height:22px}}
+@media (max-width:700px){.logo-w{height:22px;max-width:140px}.logo-sep{height:32px}#client-brand .logo-w{height:38px}}
 .who{margin-left:auto;font-size:13px;opacity:.9}.who a{color:var(--covase);cursor:pointer;text-decoration:underline;margin-left:8px}
 main{max-width:1000px;margin:0 auto;padding:18px 16px 48px}
 .tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
