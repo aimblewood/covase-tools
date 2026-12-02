@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Covase</title>
+<script>
+// Front door (Cloudflare Pages, Dec 2026): portal.covase.co.uk opens the client
+// portal, every other address opens Covase Tools. Query and #hash are kept.
+(function(){
+  var page=/^portal\./i.test(location.hostname)?'client-portal.html':'covase-platform.html';
+  location.replace(page+location.search+location.hash);
+})();
+</script>
+</head>
+<body style="font-family:sans-serif;padding:24px">
+<p><a href="covase-platform.html">Covase Tools</a> · <a href="client-portal.html">Client portal</a></p>
+</body>
+</html>
