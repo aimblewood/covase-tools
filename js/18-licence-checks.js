@@ -7,7 +7,7 @@
 // Results land in covase_licence_checks (members read only) and tick the case's
 // 'licence' step. Re-check due dates come from the policy's recheck_bands
 // (0–4 points 12 months, 5–8 six months, 9+ three months).
-const LC_PAGE='https://aimblewood.github.io/covase-tools/licence-check.html?t=';
+const LC_PAGE='https://portal.covase.co.uk/licence-check.html?t='; // driver-facing, so the portal address (moved off GitHub Pages Dec 2026)
 const LC_METHODS=[['in_person','In person'],['phone','On the phone'],['paper','Signed paper form'],['web_form','Driver\'s own link']];
 const LC_OUTCOMES={passed:'✅ Passed',attention:'⚠️ Needs attention',refused:'⛔ Did not agree'};
 let lcLoaded=false,lcRows=[],lcInvRows=[];

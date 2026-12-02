@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
     let nomineeLink: string | null = null;
     if ((r.ok || r.pending) && !isNom && p.nominee && String(p.nominee.name || "").trim()) {
       const { data: ni } = await sb.from("covase_check_invites").insert({ case_id: L.c.id, person: "nominee", nominee_name: String(p.nominee.name).trim().slice(0, 100), nominee_email: String(p.nominee.email || "").trim().slice(0, 200) || null, created_by: "driver via link" }).select("token").single();
-      if (ni) nomineeLink = "https://aimblewood.github.io/covase-tools/licence-check.html?t=" + ni.token;
+      if (ni) nomineeLink = "https://portal.covase.co.uk/licence-check.html?t=" + ni.token;
     }
     return json({ ok: r.ok || !!r.pending, message: r.message, retry: !r.ok && !r.pending, nominee_link: nomineeLink });
   } catch (_e) {
