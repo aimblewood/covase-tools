@@ -47,6 +47,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--covase)}
 .msg{margin-top:12px;padding:10px 12px;border-radius:10px;display:none}
 .msg.err{display:block;background:var(--red-l);color:var(--red)}
 .msg.ok{display:block;background:var(--green-l);color:var(--green)}
+/* Paste-to-fill (Simon, 2 Dec 2026): same reader as the staff new-case form. */
+.paste{background:var(--covase-l);border-radius:12px;padding:14px;margin:12px 0 4px}
+.paste h3{font:600 15px 'Outfit',sans-serif;margin:0 0 4px}
+.paste textarea{min-height:110px;margin-top:6px;background:#fff}
+.paste .go{margin-top:10px;padding:10px 18px;font-size:15px}
+.filled{border-color:var(--covase)!important;background:#f2fefd!important}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--n500);padding:8px 10px;border-bottom:2px solid var(--n200);white-space:nowrap}
 td{padding:10px;border-bottom:1px solid var(--n100);vertical-align:top}
@@ -89,6 +95,7 @@ td{padding:10px;border-bottom:1px solid var(--n100);vertical-align:top}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ukd=d=>d?String(d).slice(8,10)+'/'+String(d).slice(5,7)+'/'+String(d).slice(0,4):'';
+const READ_HOOK='https://covase.app.n8n.cloud/webhook/covase-onboarding-read';
 const CONFIRM_HOOK='https://covase.app.n8n.cloud/webhook/covase-portal-confirm';
 const TYPES={new_starter:'New starter',opt_in:'Opting in / role change',returning:'Returning starter'};
 let ME=null,CASES=[],TAB='list';
@@ -162,6 +169,9 @@ function renderList(){
 }
 function renderForm(){
   $('pane').innerHTML=`<div class="card"><h1>Request a driver</h1><p class="hint">Tell us about a driver joining your company vehicle scheme. Fields marked <span class="req">*</span> are needed. You'll get a copy by email.</p>
+  <div class="paste"><h3>✨ Fill it in for me</h3><div class="hint">Paste an email, a note or the driver's details below and we'll fill in the form. Check everything before you send it.</div>
+    <textarea id="f-paste" placeholder="Paste here, e.g. the email you'd normally send us about a new driver"></textarea>
+    <button class="go" id="f-read" onclick="readPaste()">Fill in the form</button><div class="msg" id="f-read-msg"></div></div>
   <h2>Request</h2>
   <div class="radios" id="f-type">${Object.entries(TYPES).map(([k,v],i)=>`<label><input type="radio" name="ty" value="${k}"${i===0?' checked':''}> ${esc(v)}</label>`).join('')}</div>
   <h2>Driver</h2>
@@ -191,6 +201,30 @@ function renderForm(){
   </div>
   <button class="go" id="f-go" onclick="submitForm()">Send request</button>
   <div class="msg" id="f-msg"></div></div>`;
+}
+// Paste-to-fill: fills only empty fields, never overwrites what the client typed; filled boxes get a teal edge.
+async function readPaste(){
+  const t=($('f-paste').value||'').trim(),m=$('f-read-msg'),b=$('f-read');
+  if(t.length<20){m.className='msg err';m.textContent='Paste a bit more text first.';return;}
+  b.disabled=true;b.textContent='Reading…';m.className='msg';
+  try{
+    await covaseAuthWait();
+    const r=await fetch(READ_HOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:covaseAuthToken(),text:t})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.ok||!j.data)throw new Error(j.message||'it could not be read');
+    const d=j.data;let n=0;
+    const put=(id,v)=>{const el=$(id);if(!el||v==null||v==='')return;if(String(el.value||'').trim())return;el.value=String(v).trim();el.classList.add('filled');n++;};
+    put('f-first',d.firstName);put('f-last',d.lastName);put('f-pref',d.preferredName);put('f-job',d.jobTitle);put('f-email',d.email);put('f-mob',d.mobile);
+    put('f-a1',d.address1);put('f-a2',d.address2);put('f-town',d.town);put('f-county',d.county);put('f-pc',d.postcode?String(d.postcode).toUpperCase():null);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(String(d.startDate||'')))put('f-start',d.startDate);
+    if(d.basis==='perm'||d.basis==='fixed_term')put('f-basis',d.basis);
+    if(d.vehicleType==='lcv'){const el=$('f-vt');if(el.value==='car'){el.value='lcv';el.classList.add('filled');n++;}}
+    if(d.needsTempCar===true||d.needsTempCar===false)put('f-temp',d.needsTempCar?'yes':'no');
+    if(d.notes)put('f-notes',d.notes);
+    if(['new_starter','opt_in','returning'].includes(d.caseType)){const rb=document.querySelector('input[name=ty][value='+d.caseType+']');if(rb&&!rb.checked){rb.checked=true;n++;}}
+    m.className='msg ok';m.textContent=n?'Filled in '+n+' field'+(n===1?'':'s')+' (marked in teal). Please check them and add anything missing before you send.':'Nothing new found to fill in. Boxes you had already filled were left as they were.';
+  }catch(e){m.className='msg err';m.textContent='Sorry, we couldn\'t read that ('+e.message+'). You can still fill in the form yourself.';}
+  finally{b.disabled=false;b.textContent='Fill in the form';}
 }
 async function submitForm(){
   const v=id=>($(id)?.value||'').trim(),m=$('f-msg');
