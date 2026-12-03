@@ -47,7 +47,7 @@ async function covaseAuthWait(){
     return;
   }
   if(s&&s.refresh_token&&await covaseAuthRefresh())return;
-  if(!COVASE_AUTH.required)return;
+  if(!COVASE_AUTH.required||window.COVASE_NO_AUTO_LOGIN)return;
   covaseShowLogin();
   await new Promise(r=>_covaseWaiters.push(r));
 }
@@ -109,60 +109,98 @@ function covaseCanSee(k){
 }
 
 // ── Sign-in screen ──
+// Real <form>s with username / current-password / new-password fields and submit
+// buttons, so browsers and password managers (1Password, Bitwarden, iCloud Keychain…)
+// recognise them, fill them and offer to save (Simon, 3 Dec 2026). Chrome/Edge are
+// also told directly via the Credential Management API after a good sign-in.
 function covaseShowLogin(){
   let el=document.getElementById('auth-overlay');
   if(!el){
     el=document.createElement('div');el.id='auth-overlay';
     el.innerHTML=`<div class="auth-card">
-      <button class="auth-close" id="auth-close" onclick="covaseHideLogin()" title="Close">✕</button>
+      <button type="button" class="auth-close" id="auth-close" onclick="covaseHideLogin()" title="Close">✕</button>
       <div class="auth-brand">Covase Tools</div>
-      <div id="auth-signin">
-        <label>Email</label><input id="auth-email" type="email" autocomplete="username">
-        <label>Password</label><input id="auth-pw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')covaseLoginSubmit()">
-        <button class="auth-btn" id="auth-go" onclick="covaseLoginSubmit()">Sign in</button>
+      <form id="auth-signin" method="post" action="#" onsubmit="return covaseLoginSubmit(event)" autocomplete="on">
+        <label for="auth-email">Email</label><input id="auth-email" name="username" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+        <label for="auth-pw">Password</label><input id="auth-pw" name="password" type="password" autocomplete="current-password" required>
+        <button class="auth-btn" id="auth-go" type="submit">Sign in</button>
         <div class="auth-msg" id="auth-msg"></div>
-        <a class="auth-link" onclick="covaseShowBootstrap(true)">Setting up the first account?</a>
-      </div>
-      <div id="auth-boot" style="display:none">
-        <div class="auth-note">Only for the very first (admin) account. Everyone else is added from the Users screen.</div>
-        <label>Your name</label><input id="auth-b-name">
-        <label>Email</label><input id="auth-b-email" type="email" autocomplete="username">
-        <label>Choose a password (10+ characters)</label><input id="auth-b-pw" type="password" autocomplete="new-password">
-        <label>Password again</label><input id="auth-b-pw2" type="password" autocomplete="new-password">
-        <button class="auth-btn" id="auth-b-go" onclick="covaseBootstrapSubmit()">Create admin account</button>
+        <a class="auth-link auth-forgot" onclick="covaseShowPanel('forgot')">Forgotten your password?</a>
+      </form>
+      <form id="auth-forgot" method="post" action="#" onsubmit="return covaseForgotSubmit(event)" style="display:none">
+        <div class="auth-note">Enter your email and we'll send you a link to choose a new password.</div>
+        <label for="auth-f-email">Email</label><input id="auth-f-email" name="username" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+        <button class="auth-btn" id="auth-f-go" type="submit">Email me a link</button>
+        <div class="auth-msg" id="auth-f-msg"></div>
+        <a class="auth-link" onclick="covaseShowPanel('signin')">Back to sign in</a>
+      </form>
+      <form id="auth-boot" method="post" action="#" onsubmit="return covaseBootstrapSubmit(event)" style="display:none">
+        <div class="auth-note">Only for the very first (admin) account. Everyone else is invited from the Users screen.</div>
+        <label for="auth-b-name">Your name</label><input id="auth-b-name" name="name" autocomplete="name">
+        <label for="auth-b-email">Email</label><input id="auth-b-email" name="username" type="email" autocomplete="username">
+        <label for="auth-b-pw">Choose a password (10+ characters)</label><input id="auth-b-pw" name="new-password" type="password" autocomplete="new-password">
+        <label for="auth-b-pw2">Password again</label><input id="auth-b-pw2" name="confirm-password" type="password" autocomplete="new-password">
+        <button class="auth-btn" id="auth-b-go" type="submit">Create admin account</button>
         <div class="auth-msg" id="auth-b-msg"></div>
-        <a class="auth-link" onclick="covaseShowBootstrap(false)">Back to sign in</a>
-      </div>
+        <a class="auth-link" onclick="covaseShowPanel('signin')">Back to sign in</a>
+      </form>
     </div>`;
     document.body.appendChild(el);
   }
   document.getElementById('auth-close').style.display=COVASE_AUTH.required?'none':'';
+  covaseShowPanel('signin');
   el.classList.add('open');setTimeout(()=>document.getElementById('auth-email')?.focus(),50);
 }
 function covaseHideLogin(){const el=document.getElementById('auth-overlay');if(el)el.classList.remove('open');}
-function covaseShowBootstrap(on){document.getElementById('auth-signin').style.display=on?'none':'';document.getElementById('auth-boot').style.display=on?'':'none';}
-async function covaseLoginSubmit(){
+function covaseShowPanel(which){
+  ['signin','forgot','boot'].forEach(k=>{const f=document.getElementById('auth-'+k);if(f)f.style.display=k===which?'':'none';});
+  if(which==='forgot'){const a=document.getElementById('auth-email'),b=document.getElementById('auth-f-email');if(a&&b&&!b.value)b.value=a.value;setTimeout(()=>b&&b.focus(),30);}
+}
+function covaseShowBootstrap(on){covaseShowPanel(on?'boot':'signin');} // old name, kept for safety
+// Hand a good email + password to the browser's password manager where it supports it.
+async function covaseRememberLogin(email,password,name){
+  try{if(window.PasswordCredential&&navigator.credentials)await navigator.credentials.store(new PasswordCredential({id:String(email).trim().toLowerCase(),password,name:name||email}));}catch(e){}
+}
+async function covaseLoginSubmit(ev){
+  if(ev&&ev.preventDefault)ev.preventDefault();
   const b=document.getElementById('auth-go'),m=document.getElementById('auth-msg');
+  const email=document.getElementById('auth-email').value,pw=document.getElementById('auth-pw').value;
   b.disabled=true;m.textContent='Signing in…';
-  try{const me=await covaseSignIn(document.getElementById('auth-email').value,document.getElementById('auth-pw').value);
+  try{const me=await covaseSignIn(email,pw);
+    await covaseRememberLogin(email,pw,me.full_name);
     document.getElementById('auth-pw').value='';m.textContent='';
     if(typeof toast==='function')toast('Signed in as '+(me.full_name||me.email),'success');}
   catch(e){m.textContent=e.message;}
   finally{b.disabled=false;}
+  return false;
 }
-async function covaseBootstrapSubmit(){
+async function covaseForgotSubmit(ev){
+  if(ev&&ev.preventDefault)ev.preventDefault();
+  const b=document.getElementById('auth-f-go'),m=document.getElementById('auth-f-msg'),email=document.getElementById('auth-f-email').value.trim();
+  if(!email){m.textContent='Enter your email';return false;}
+  b.disabled=true;m.textContent='Sending…';
+  try{await fetch(COVASE_USER_ADMIN_HOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'forgot',email})});
+    m.style.color='inherit';m.textContent='If that email has a login, a link is on its way. It lasts an hour — check your junk folder too.';}
+  catch(e){m.textContent='Couldn\'t reach Covase — check your connection and try again.';}
+  finally{b.disabled=false;}
+  return false;
+}
+async function covaseBootstrapSubmit(ev){
+  if(ev&&ev.preventDefault)ev.preventDefault();
   const g=id=>document.getElementById(id).value,m=document.getElementById('auth-b-msg'),b=document.getElementById('auth-b-go');
-  if(g('auth-b-pw')!==g('auth-b-pw2')){m.textContent='The two passwords don\'t match';return;}
+  if(g('auth-b-pw')!==g('auth-b-pw2')){m.textContent='The two passwords don\'t match';return false;}
   b.disabled=true;m.textContent='Creating…';
   try{
     const r=await fetch(COVASE_USER_ADMIN_HOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'bootstrap',full_name:g('auth-b-name'),email:g('auth-b-email'),password:g('auth-b-pw')})});
     if(r.status===404)throw new Error('The user admin workflow is not switched on in n8n yet');
     const j=await r.json().catch(()=>({}));if(!j.ok)throw new Error(j.error||('HTTP '+r.status));
     await covaseSignIn(g('auth-b-email'),g('auth-b-pw'));
-    ['auth-b-pw','auth-b-pw2'].forEach(id=>document.getElementById(id).value='');covaseShowBootstrap(false);
+    await covaseRememberLogin(g('auth-b-email'),g('auth-b-pw'),g('auth-b-name'));
+    ['auth-b-pw','auth-b-pw2'].forEach(id=>document.getElementById(id).value='');covaseShowPanel('signin');
     if(typeof toast==='function')toast('Admin account created — you are signed in','success');
   }catch(e){m.textContent=e.message;}
   finally{b.disabled=false;}
+  return false;
 }
 // Refresh who-I-am on load (modules can change).
-if(covaseSession())setTimeout(()=>{covaseAuthWait().then(()=>covaseLoadMe()).then(()=>{covaseLoadSharedKeys();covaseAfterAuthChange();}).catch(()=>{});},0);
+if(covaseSession()&&!window.COVASE_NO_AUTO_LOGIN)setTimeout(()=>{covaseAuthWait().then(()=>covaseLoadMe()).then(()=>{covaseLoadSharedKeys();covaseAfterAuthChange();}).catch(()=>{});},0);

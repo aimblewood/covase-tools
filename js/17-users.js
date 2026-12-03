@@ -1,46 +1,71 @@
-// ─── USERS + ACCOUNT (logins-plan.md step 2) ───
-// Account chip at the top of ⚙ Settings (sign in / out, change password).
-// Users screen (admins only): add people, choose their modules, reset
-// passwords, switch accounts off. Accounts are created and passwords set by the
-// n8n "Covase — User Admin" workflow (service key, checks the caller is an
-// admin); modules and role are plain profile updates allowed to admins by RLS.
-// Module ticks hide sidebar items and block opening those screens — screen
-// level, not data level (per-module data rules can come later).
+// ─── USERS + ACCOUNT (logins-plan.md step 2; invites 3 Dec 2026) ───
+// Account strip at the foot of the sidebar (name, change password, sign out).
+// Users screen (admins only): invite people, choose what they can use, send
+// reset links, switch accounts off. Nobody is ever given a password: the n8n
+// "Covase — User Admin" workflow emails a one-off link (welcome.html) and the
+// person chooses their own. Modules and role are plain profile updates allowed
+// to admins by RLS. Ticks hide sidebar items and block opening those screens —
+// screen level, not data level. Two ticks aren't screens in the sidebar:
+//   settings  = ⚙ Settings (email templates, reply agents, set-up lists)
+//   customise = 🎨 Customise look (organise sidebar, fonts, edit mode, card designers)
+// Admins and "Everything" logins get both.
+const USR_EXTRA_PERMS=[['settings','⚙','Settings — email templates, reply agents and other set-up'],['customise','🎨','Customise look — sidebar, fonts, edit mode, card designs (changes apply for everyone)']];
+function usrPermLabel(k){const x=USR_EXTRA_PERMS.find(e=>e[0]===k);return x?x[2].split(' — ')[0]:(SB_ITEMS[k]?SB_ITEMS[k].label:k);}
 
-// ── Account chip ──
+// ── Account strip + what this person may change ──
 function covaseRenderAccountChip(){
-  const panel=document.getElementById('config-panel');if(!panel)return;
-  let el=document.getElementById('auth-chip');
-  if(!el){el=document.createElement('div');el.id='auth-chip';el.className='auth-chip';panel.insertBefore(el,panel.firstChild);}
-  const me=window.covaseMe;
+  const me=window.covaseMe,can=k=>typeof covaseCanSee==='function'&&covaseCanSee(k);
+  const cust=!!me&&can('customise'),sett=!!me&&can('settings');
+  document.body.classList.toggle('no-customise',!cust);
+  const ct=document.getElementById('sb-customise-toggle'),st=document.getElementById('sb-settings-toggle'),cp=document.getElementById('config-panel');
+  if(ct)ct.style.display=cust?'':'none';
+  if(cp&&!cust)cp.classList.remove('open');
+  if(st)st.style.display=sett?'':'none';
+  const el=document.getElementById('auth-chip');if(!el)return;
+  const initials=me?String(me.full_name||me.email).split(/[\s@.]+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join(''):'?';
   el.innerHTML=me
-    ?`<div>Signed in as <strong>${esc(me.full_name||me.email)}</strong>${me.role==='admin'?' · admin':''}</div><div class="auth-chip-links"><a onclick="openChangePassword()">Change password</a> · <a onclick="covaseSignOut()">Sign out</a></div>`
-    :`<div>Not signed in</div><div class="auth-chip-links"><a onclick="covaseShowLogin()">Sign in</a></div>`;
+    ?`<div class="sb-acc-row" title="Signed in as ${esc(me.full_name||me.email)}"><span class="sb-acc-av">${esc(initials)}</span><span class="sb-label sb-acc-name">${esc(me.full_name||me.email)}${me.role==='admin'?' <span class="sb-acc-role">admin</span>':''}</span></div><div class="sb-label sb-acc-links"><a onclick="openChangePassword()">Change password</a> · <a onclick="covaseSignOut()">Sign out</a></div>`
+    :`<div class="sb-acc-row"><span class="sb-acc-av">?</span><span class="sb-label sb-acc-links"><a onclick="covaseShowLogin()">Sign in</a></span></div>`;
 }
 
 lsInjectModal('pw-modal',`
   <div class="modal-header"><div class="modal-title">Change your password</div><button class="modal-close" onclick="document.getElementById('pw-modal').classList.remove('open')">✕</button></div>
+  <form id="pw-form" method="post" action="#" onsubmit="saveMyPassword(event);return false" autocomplete="on">
   <div class="modal-body">
-    <div class="form-field"><label>New password (10+ characters)</label><input type="password" id="pw-new" autocomplete="new-password"></div>
-    <div class="form-field"><label>New password again</label><input type="password" id="pw-new2" autocomplete="new-password"></div>
+    <input type="email" id="pw-user" name="username" autocomplete="username" readonly style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
+    <div class="form-field"><label for="pw-new">New password (10+ characters)</label><input type="password" id="pw-new" name="new-password" autocomplete="new-password" minlength="10" required></div>
+    <div class="form-field"><label for="pw-new2">New password again</label><input type="password" id="pw-new2" name="confirm-password" autocomplete="new-password" minlength="10" required></div>
   </div>
-  <div class="modal-footer"><button class="btn-secondary-modal" onclick="document.getElementById('pw-modal').classList.remove('open')">Cancel</button><button class="btn-primary-modal" onclick="saveMyPassword()">Change password</button></div>`);
-function openChangePassword(){['pw-new','pw-new2'].forEach(id=>document.getElementById(id).value='');document.getElementById('pw-modal').classList.add('open');}
-async function saveMyPassword(){
+  <div class="modal-footer"><button type="button" class="btn-secondary-modal" onclick="document.getElementById('pw-modal').classList.remove('open')">Cancel</button><button type="submit" class="btn-primary-modal">Change password</button></div>
+  </form>`);
+function openChangePassword(){['pw-new','pw-new2'].forEach(id=>document.getElementById(id).value='');document.getElementById('pw-user').value=(window.covaseMe||{}).email||'';document.getElementById('pw-modal').classList.add('open');setTimeout(()=>document.getElementById('pw-new').focus(),50);}
+async function saveMyPassword(ev){
+  if(ev&&ev.preventDefault)ev.preventDefault();
   const a=document.getElementById('pw-new').value,b=document.getElementById('pw-new2').value;
   if(a.length<10){toast('At least 10 characters','error');return;}if(a!==b){toast('The two passwords don\'t match','error');return;}
   try{await covaseAuthWait();const {url,key}=covaseAuthBase();
     const r=await fetch(url+'/auth/v1/user',{method:'PUT',headers:{apikey:key,Authorization:'Bearer '+covaseAuthToken(),'Content-Type':'application/json'},body:JSON.stringify({password:a})});
     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.msg||j.error_description||j.error||('HTTP '+r.status));
+    await covaseRememberLogin((window.covaseMe||{}).email||'',a,(window.covaseMe||{}).full_name);
     document.getElementById('pw-modal').classList.remove('open');toast('Password changed','success');}
   catch(e){toast('Couldn\'t change it: '+e.message,'error');}
 }
 
 // ── Screen gating ──
 {const _showView=showView;showView=function(id,el){
-  if(typeof SB_ITEMS!=='undefined'&&SB_ITEMS[id]&&!covaseCanSee(id)){toast('You don\'t have access to that part of Covase Tools','error');return;}
+  if(((typeof SB_ITEMS!=='undefined'&&SB_ITEMS[id])||id==='settings')&&!covaseCanSee(id)){toast('You don\'t have access to that part of Covase Tools','error');return;}
+  if(id!=='settings'){const st=document.getElementById('sb-settings-toggle');if(st)st.classList.remove('active');}
   return _showView.apply(this,arguments);
 };}
+// Visual changes are shared by everyone, so only people given 🎨 Customise look may open them.
+['openSbOrganiser','openFontEditor','openHireCardDesigner','openMvCardDesigner','openFineCardDesigner','toggleEditMode'].forEach(fn=>{
+  const orig=window[fn];if(typeof orig!=='function')return;
+  window[fn]=function(){
+    if(fn==='toggleEditMode'&&typeof feMode!=='undefined'&&feMode)return orig.apply(this,arguments); // always allow switching it off
+    if(!covaseCanSee('customise')){toast('Customising the look isn\'t switched on for your login — ask Simon','error');return;}
+    return orig.apply(this,arguments);
+  };
+});
 
 // ── Users screen ──
 let usrRows=[],usrEdit=null,usrAccounts=[];
@@ -56,20 +81,20 @@ function usrModuleList(){
   });
   const rest=Object.keys(SB_ITEMS).filter(k=>!used.has(k)&&!SB_ITEMS[k].button&&!SB_ITEMS[k].disabled&&k!=='users');
   if(rest.length)groups.push(['Other',rest]);
+  groups.push(['Settings and look',USR_EXTRA_PERMS.map(e=>e[0])]);
   return groups;
 }
 function usrModuleTicks(sel){
   const all=!Array.isArray(sel);
   return `<label class="usr-all"><input type="checkbox" id="usr-all" ${all?'checked':''} onchange="document.getElementById('usr-mods').style.display=this.checked?'none':''"> Everything (including new modules as they're added)</label>
-  <div id="usr-mods" class="usr-mods" style="${all?'display:none':''}">${usrModuleList().map(([g,items])=>`<div class="usr-group"><div class="usr-group-label">${esc(g)}</div>${items.map(k=>`<label><input type="checkbox" class="usr-mod" value="${esc(k)}" ${!all&&sel.includes(k)?'checked':''}> ${SB_ITEMS[k].icon||''} ${esc(SB_ITEMS[k].label)}</label>`).join('')}</div>`).join('')}</div>`;
+  <div id="usr-mods" class="usr-mods" style="${all?'display:none':''}">${usrModuleList().map(([g,items])=>`<div class="usr-group"><div class="usr-group-label">${esc(g)}</div>${items.map(k=>{const x=USR_EXTRA_PERMS.find(e=>e[0]===k);return `<label${x?' class="usr-wide"':''}><input type="checkbox" class="usr-mod" value="${esc(k)}" ${!all&&sel.includes(k)?'checked':''}> ${x?x[1]:(SB_ITEMS[k].icon||'')} ${esc(x?x[2]:SB_ITEMS[k].label)}</label>`;}).join('')}</div>`).join('')}</div>`;
 }
 function usrReadModules(){if(document.getElementById('usr-all').checked)return null;return [...document.querySelectorAll('.usr-mod:checked')].map(x=>x.value);}
 
 lsInjectView('view-users',`
   <div class="topbar"><h1>Users</h1>
-    <button class="topbar-btn" onclick="usrShareKeys()" title="Copy this computer's map, mileage and address-lookup keys to everyone">🔑 Share this computer's keys</button>
     <button class="topbar-btn" onclick="loadUsers()">↻ Refresh</button>
-    <button class="topbar-btn primary" onclick="openUserModal()">+ Add user</button></div>
+    <button class="topbar-btn primary" onclick="openUserModal()">+ Invite someone</button></div>
   <div class="content" style="max-width:1000px"><div id="usr-list"><div class="loading">Loading…</div></div></div>`);
 
 async function loadUsers(){
@@ -79,8 +104,8 @@ async function loadUsers(){
     [usrRows,usrAccounts]=await Promise.all([sbReq('covase_profiles?select=*&order=full_name.asc.nullslast'),sbReq('covase_accounts?select=id,company_name&order=company_name.asc&limit=5000').catch(()=>[])]);
     el.innerHTML=`<table class="usr-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Can see</th><th></th></tr></thead><tbody>${usrRows.map(u=>`<tr class="${u.active?'':'usr-off'}">
       <td>${esc(u.full_name||'—')}</td><td>${esc(u.email)}</td><td>${u.role==='admin'?'Admin':u.role==='client'?'Client':'User'}</td>
-      <td>${u.role==='client'?'Client portal only · '+esc(usrAccName(u.account_id)):!Array.isArray(u.modules)?'Everything':esc(u.modules.map(k=>SB_ITEMS[k]?SB_ITEMS[k].label:k).join(', ')||'Nothing')}${u.active?'':' · <strong>switched off</strong>'}</td>
-      <td class="usr-acts"><button class="btn btn-edit" onclick="openUserModal('${esc(u.user_id)}')">Edit</button><button class="btn btn-edit" onclick="openUserPw('${esc(u.user_id)}')">Reset password</button>${u.user_id===(window.covaseMe||{}).user_id?'':`<button class="btn ${u.active?'btn-danger':'btn-edit'}" onclick="usrSetActive('${esc(u.user_id)}',${!u.active})">${u.active?'Switch off':'Switch on'}</button>`}</td></tr>`).join('')}</tbody></table>`;
+      <td>${u.role==='client'?'Client portal only · '+esc(usrAccName(u.account_id)):u.role==='admin'||!Array.isArray(u.modules)?'Everything':esc(u.modules.map(usrPermLabel).join(', ')||'Nothing')}${u.active?'':' · <strong>switched off</strong>'}${u.active&&!u.password_set_at?' · <span class="usr-pending">invited — hasn\'t chosen a password yet</span>':''}</td>
+      <td class="usr-acts"><button class="btn btn-edit" onclick="openUserModal('${esc(u.user_id)}')">Edit</button>${!u.active?'':!u.password_set_at?`<button class="btn btn-edit" onclick="usrSendLink('${esc(u.user_id)}','resend_invite')">Resend invite</button>`:`<button class="btn btn-edit" onclick="usrSendLink('${esc(u.user_id)}','send_reset')">Send reset link</button>`}${u.user_id===(window.covaseMe||{}).user_id?'':`<button class="btn ${u.active?'btn-danger':'btn-edit'}" onclick="usrSetActive('${esc(u.user_id)}',${!u.active})">${u.active?'Switch off':'Switch on'}</button>`}</td></tr>`).join('')}</tbody></table>`;
   }catch(e){el.innerHTML=`<div class="empty-state"><div class="empty-title">Couldn't load users</div><div class="empty-sub">${esc(e.message)}</div></div>`;}
 }
 
@@ -88,22 +113,20 @@ lsInjectModal('usr-modal',`
   <div class="modal-header"><div class="modal-title" id="usr-title">Add user</div><button class="modal-close" onclick="document.getElementById('usr-modal').classList.remove('open')">✕</button></div>
   <div class="modal-body">
     <div class="form-row"><div class="form-field"><label>Name</label><input id="usr-name"></div><div class="form-field"><label>Work email</label><input id="usr-email" type="email"></div></div>
-    <div class="form-row"><div class="form-field" id="usr-pw-wrap"><label>Starting password (tell them; they can change it)</label><div style="display:flex;gap:6px"><input id="usr-pw" style="flex:1"><button class="btn btn-edit" onclick="document.getElementById('usr-pw').value=usrMakePassword()">Make one</button></div></div>
-      <div class="form-field"><label>Role</label><select id="usr-role" onchange="usrRoleChanged()"><option value="user">User</option><option value="admin">Admin (sees everything, manages users)</option><option value="client">Client (client portal only)</option></select></div></div>
+    <div class="form-row"><div class="form-field"><label>Role</label><select id="usr-role" onchange="usrRoleChanged()"><option value="user">User</option><option value="admin">Admin (sees everything, manages users)</option><option value="client">Client (client portal only)</option></select></div></div>
     <div class="form-row" id="usr-acc-wrap" style="display:none"><div class="form-field"><label>Company (they only ever see this company's drivers)</label><select id="usr-acc"></select></div></div>
-    <div class="notes-box" id="usr-note">Nothing is emailed to the new person. Give them their starting password yourself.</div>
+    <div class="notes-box" id="usr-note">They'll get an email from you with a link to choose their own password (the link lasts 7 days). Staff links open Covase Tools; client links open the client portal.</div>
     <div id="usr-ticks-wrap"><div class="form-section-label">Which parts of Covase Tools they can use</div>
     <div id="usr-ticks"></div></div>
   </div>
   <div class="modal-footer"><button class="btn-secondary-modal" onclick="document.getElementById('usr-modal').classList.remove('open')">Cancel</button><button class="btn-primary-modal" id="usr-save" onclick="saveUser()">Save</button></div>`,true);
 
-function usrMakePassword(){const c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';const a=new Uint32Array(14);crypto.getRandomValues(a);return [...a].map(n=>c[n%c.length]).join('');}
 function openUserModal(id){
   const u=id?usrRows.find(x=>x.user_id===id):null;usrEdit=u?u.user_id:null;
-  document.getElementById('usr-title').textContent=u?'Edit '+(u.full_name||u.email):'Add user';
+  document.getElementById('usr-title').textContent=u?'Edit '+(u.full_name||u.email):'Invite someone';
+  document.getElementById('usr-note').style.display=u?'none':'';document.getElementById('usr-save').textContent=u?'Save':'Send invite';
   document.getElementById('usr-name').value=u?u.full_name||'':'';
   const em=document.getElementById('usr-email');em.value=u?u.email:'';em.disabled=!!u;
-  document.getElementById('usr-pw-wrap').style.display=u?'none':'';document.getElementById('usr-pw').value=u?'':usrMakePassword();
   document.getElementById('usr-role').value=u?u.role:'user';
   document.getElementById('usr-ticks').innerHTML=usrModuleTicks(u&&u.role!=='client'?u.modules:null);
   document.getElementById('usr-acc').innerHTML='<option value="">Choose…</option>'+(usrAccounts||[]).map(a=>`<option value="${esc(a.id)}">${esc(a.company_name||a.id)}</option>`).join('');
@@ -128,22 +151,32 @@ async function saveUser(){
       await sbReq('covase_profiles?user_id=eq.'+encodeURIComponent(usrEdit),{method:'PATCH',body:{full_name:name||null,role,modules,account_id,updated_at:new Date().toISOString()},prefer:'return=minimal'});
       toast('Saved — applies next time they open Covase Tools','success');
     }else{
-      const email=document.getElementById('usr-email').value.trim(),pw=document.getElementById('usr-pw').value;
-      await usrHook({action:'create',full_name:name,email,password:pw,role,modules,account_id});
-      toast('Account created for '+email+' — give them their starting password','success');
+      const email=document.getElementById('usr-email').value.trim();
+      if(!name){toast('Add their name — it goes in the invite email','error');return;}
+      const j=await usrHook({action:'invite',full_name:name,email,role,modules,account_id});
+      if(j.emailed===false)usrShowLink(email,j.link,'invite');
+      else toast('Invite sent to '+email,'success');
     }
     document.getElementById('usr-modal').classList.remove('open');loadUsers();
   }catch(e){toast('Couldn\'t save: '+e.message,'error');}
   finally{b.disabled=false;}
 }
-lsInjectModal('usr-pw-modal',`
-  <div class="modal-header"><div class="modal-title" id="usr-pw-title">Reset password</div><button class="modal-close" onclick="document.getElementById('usr-pw-modal').classList.remove('open')">✕</button></div>
-  <div class="modal-body"><div class="form-field"><label>New password (tell them; they can change it)</label><div style="display:flex;gap:6px"><input id="usr-pw2" style="flex:1"><button class="btn btn-edit" onclick="document.getElementById('usr-pw2').value=usrMakePassword()">Make one</button></div></div></div>
-  <div class="modal-footer"><button class="btn-secondary-modal" onclick="document.getElementById('usr-pw-modal').classList.remove('open')">Cancel</button><button class="btn-primary-modal" onclick="saveUserPw()">Set password</button></div>`);
-function openUserPw(id){usrEdit=id;const u=usrRows.find(x=>x.user_id===id)||{};document.getElementById('usr-pw-title').textContent='Reset password — '+(u.full_name||u.email||'');document.getElementById('usr-pw2').value=usrMakePassword();document.getElementById('usr-pw-modal').classList.add('open');}
-async function saveUserPw(){
-  try{await usrHook({action:'set_password',user_id:usrEdit,password:document.getElementById('usr-pw2').value});document.getElementById('usr-pw-modal').classList.remove('open');toast('Password set — let them know','success');}
-  catch(e){toast('Couldn\'t set it: '+e.message,'error');}
+// If the email couldn't be sent, show the link so Simon can pass it on another way.
+lsInjectModal('usr-link-modal',`
+  <div class="modal-header"><div class="modal-title">Email didn't go — send them this link</div><button class="modal-close" onclick="document.getElementById('usr-link-modal').classList.remove('open')">✕</button></div>
+  <div class="modal-body"><div class="notes-box" id="usr-link-note"></div><div class="form-field"><label>Their link (works once)</label><input id="usr-link" readonly onclick="this.select()"></div></div>
+  <div class="modal-footer"><button class="btn-secondary-modal" onclick="document.getElementById('usr-link-modal').classList.remove('open')">Close</button><button class="btn-primary-modal" onclick="navigator.clipboard.writeText(document.getElementById('usr-link').value).then(()=>toast('Link copied','success'))">Copy link</button></div>`);
+function usrShowLink(email,link,kind){
+  document.getElementById('usr-link-note').textContent=`The login for ${email} is ready, but the email to them didn't send. Copy this link and send it to them yourself (Teams, text, your own email). ${kind==='invite'?'It lasts 7 days.':'It lasts 24 hours.'}`;
+  document.getElementById('usr-link').value=link||'';document.getElementById('usr-link-modal').classList.add('open');
+}
+async function usrSendLink(id,action){
+  const u=usrRows.find(x=>x.user_id===id)||{},who=u.full_name||u.email;
+  if(!confirm(action==='resend_invite'?`Send ${who} a new invite email? Any earlier link stops working.`:`Email ${who} a link to choose a new password? Their current password keeps working until they use it.`))return;
+  try{const j=await usrHook({action,user_id:id});
+    if(j.emailed===false)usrShowLink(u.email,j.link,action==='resend_invite'?'invite':'reset');
+    else toast((action==='resend_invite'?'Invite':'Reset link')+' sent to '+u.email,'success');}
+  catch(e){toast('Couldn\'t send it: '+e.message,'error');}
 }
 async function usrSetActive(id,active){
   const u=usrRows.find(x=>x.user_id===id)||{};
@@ -151,13 +184,5 @@ async function usrSetActive(id,active){
   try{await usrHook({action:'set_active',user_id:id,active});toast(active?'Switched on':'Switched off','success');loadUsers();}
   catch(e){toast('Failed: '+e.message,'error');}
 }
-async function usrShareKeys(){
-  const v={};Object.entries(COVASE_KEY_MAP).forEach(([k,ls])=>{const x=localStorage.getItem(ls);if(x)v[k]=x;});
-  if(!Object.keys(v).length){toast('This computer has no map/mileage/address keys set','error');return;}
-  if(!confirm('Share this computer\'s keys ('+Object.keys(v).join(', ')+') with everyone who signs in?'))return;
-  try{await sbReq('covase_app_settings',{method:'POST',body:{key:'browser_keys',value:v,updated_at:new Date().toISOString()},prefer:'resolution=merge-duplicates,return=minimal'});toast('Shared — other computers pick them up when they sign in','success');}
-  catch(e){toast('Couldn\'t share: '+e.message,'error');}
-}
-
 window.EXTRA_VIEW_LOADERS=Object.assign(window.EXTRA_VIEW_LOADERS||{},{users:loadUsers});
 covaseRenderAccountChip();

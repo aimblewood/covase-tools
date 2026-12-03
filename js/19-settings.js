@@ -1,0 +1,78 @@
+// ─── SETTINGS SCREEN (Simon, 3 Dec 2026) ───
+// One place for the non-visual set-up: email templates, the reply agents'
+// instructions, links to each area's own set-up lists, your account, and (admins
+// only) the shared map / mileage / address-lookup keys. Opened from ⚙ Settings at
+// the foot of the sidebar. Needs the 'settings' permission (Users → Settings and
+// look); admins and "Everything" logins have it. Visual changes (sidebar, fonts,
+// edit mode, card designs) are separate: 🎨 Customise look, permission 'customise'.
+// Shared keys live in covase_app_settings 'browser_keys' (admin-write RLS); every
+// computer copies them on sign-in (covaseLoadSharedKeys in 00-auth.js). This replaces
+// the old per-computer key boxes and Users → "Share this computer's keys".
+
+lsInjectView('view-settings',`
+  <div class="topbar"><h1>Settings</h1></div>
+  <div class="content set-page" id="set-body"></div>`);
+
+const SET_KEY_FIELDS=[
+  ['idealpc_key','Ideal Postcodes key','Finds addresses from a postcode (📮 Find addresses). Starts ak_…','password'],
+  ['ors_api_key','OpenRouteService key','Works out mileage and draws the journey map route.','password'],
+  ['tile_url','Map style address','Leave blank for the standard OpenStreetMap map. Only change this if you\'ve signed up to another map provider.','text'],
+  ['tile_attribution','Map credit line','Shown in the corner of the map. Most providers require it.','text']
+];
+let setKeys=null;
+
+function setCard(title,sub,inner){return `<section class="set-card"><h2>${title}</h2>${sub?`<p class="set-sub">${sub}</p>`:''}${inner}</section>`;}
+function setBtn(icon,label,desc,action){return `<button type="button" class="set-row" onclick="${action}"><span class="set-ic">${icon}</span><span class="set-txt"><strong>${esc(label)}</strong><span>${esc(desc)}</span></span><span class="set-go">›</span></button>`;}
+
+async function loadSettings(){
+  const el=document.getElementById('set-body');if(!el)return;
+  const me=window.covaseMe;
+  if(!me||!covaseCanSee('settings')){el.innerHTML='<div class="empty-state"><div class="empty-title">Settings aren\'t switched on for your login</div><div class="empty-sub">Ask Simon if you need them.</div></div>';return;}
+  document.getElementById('sb-settings-toggle')?.classList.add('active');
+  const admin=me.role==='admin';
+  const setup=[
+    covaseCanSee('onboarding')?setBtn('🪪','Client onboarding policies','Steps, emails, documents and signature for each client\'s driver onboarding.','openOnbPolicies()'):'',
+    covaseCanSee('crm-dashboard')||covaseCanSee('orders')?setBtn('📄','Funder rules','What each funder\'s worksheet wording means when a quote is read in.','openFunderRules()'):'',
+    covaseCanSee('choice-lists')?setBtn('🧮','Tax tables, fuel and energy prices','Used for choice lists and whole-life costs.','clOpenSettings()'):''
+  ].join('');
+  el.innerHTML=
+    setCard('Email templates','The wording Covase Tools starts from when it writes to suppliers and drivers. You can still change any email before it goes.',
+      setBtn('✉','Hire booking request','Sent to the hire supplier from rentals@.','openEmailTemplate()')
+     +setBtn('📦','Offhire request','Asks the supplier to collect a hire car, from rentals@.','openOffhireTemplate()')
+     +setBtn('🚚','Movement request','Sent to the transport supplier from logistics@.','openMovementTemplate()')
+     +setBtn('🚨','Fines driver emails','What drivers are told about a fine or penalty.','openFineTemplates()'))
+   +setCard('Reply agents','How the email assistants read and sort supplier replies.',
+      setBtn('🤖','Hire reply agent','Reads replies to rentals@.',"openAgentInstructions('hire')")
+     +setBtn('🤖','Movement reply agent','Reads replies to logistics@.',"openAgentInstructions('movement')"))
+   +(setup?setCard('Set-up lists','',setup):'')
+   +(admin?setCard('Shared service keys','Keys for the outside services Covase Tools uses. Saved once here, they reach every computer the next time someone signs in. Only admins can see or change these.',
+      `<form id="set-keys" onsubmit="saveSettingsKeys(event);return false" autocomplete="off">${SET_KEY_FIELDS.map(([k,label,hint,type])=>`<div class="form-field"><label for="set-k-${k}">${esc(label)}</label><div class="set-keyrow"><input id="set-k-${k}" type="${type}" autocomplete="off" spellcheck="false" placeholder="Loading…">${type==='password'?`<button type="button" class="btn btn-edit" onclick="const i=document.getElementById('set-k-${k}');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'Show':'Hide'">Show</button>`:''}</div><div class="set-hint">${esc(hint)}</div></div>`).join('')}
+      <button type="submit" class="btn-primary-modal" id="set-keys-save">Save keys</button></form>`):'')
+   +setCard('Your account',`Signed in as <strong>${esc(me.full_name||me.email)}</strong> (${esc(me.email)})${admin?' · admin':''}.`,
+      setBtn('🔒','Change your password','Choose a new password for your login.','openChangePassword()')
+     +(admin?setBtn('👥','Users','Invite people and choose what they can use.',"showView('users')"):'')
+     +setBtn('↩','Sign out','Sign out on this computer.','covaseSignOut()'));
+  if(admin)loadSettingsKeys();
+}
+
+async function loadSettingsKeys(){
+  try{const r=await sbReq('covase_app_settings?key=eq.browser_keys&select=value');setKeys=(r&&r[0]&&r[0].value)||{};}
+  catch(e){setKeys={};toast('Couldn\'t load the shared keys: '+e.message,'error');}
+  SET_KEY_FIELDS.forEach(([k])=>{const i=document.getElementById('set-k-'+k);if(i){i.value=setKeys[k]||'';i.placeholder=k==='tile_url'?'Blank = OpenStreetMap':k==='tile_attribution'?'&copy; OpenStreetMap contributors':'Not set';}});
+}
+async function saveSettingsKeys(ev){
+  if(ev&&ev.preventDefault)ev.preventDefault();
+  const v=Object.assign({},setKeys||{});
+  SET_KEY_FIELDS.forEach(([k])=>{const x=(document.getElementById('set-k-'+k).value||'').trim();if(x)v[k]=x;else delete v[k];});
+  const b=document.getElementById('set-keys-save');b.disabled=true;
+  try{
+    await sbReq('covase_app_settings',{method:'POST',body:{key:'browser_keys',value:v,updated_at:new Date().toISOString()},prefer:'resolution=merge-duplicates,return=minimal'});
+    setKeys=v;
+    // Use them on this computer straight away (a cleared key clears here too).
+    Object.entries(COVASE_KEY_MAP).forEach(([k,ls])=>{if(v[k])localStorage.setItem(ls,v[k]);else localStorage.removeItem(ls);});
+    toast('Keys saved — other computers pick them up next time they sign in','success');
+  }catch(e){toast('Couldn\'t save: '+e.message,'error');}
+  finally{b.disabled=false;}
+}
+
+window.EXTRA_VIEW_LOADERS=Object.assign(window.EXTRA_VIEW_LOADERS||{},{settings:loadSettings});
