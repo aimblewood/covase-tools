@@ -44,6 +44,7 @@ const CSS=`
 #auth-overlay.orbis{background:#1b1944;justify-content:flex-start;padding:24px max(7vw,16px);overflow:hidden}
 #orbis-bg,#orbis-sky{position:absolute;inset:0;width:100%;height:100%;display:block}
 #orbis-sky{cursor:crosshair;touch-action:none}
+#auth-overlay.orbis{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#auth-overlay.orbis input,#auth-overlay.orbis textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 #auth-overlay.orbis .auth-card{z-index:1;max-width:400px;max-height:calc(100dvh - 32px);overflow:auto;padding:32px 30px 26px;border-radius:22px;background:rgba(20,18,56,.62);border:1px solid rgba(255,255,255,.16);box-shadow:none;color:#fff;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font-family:'DM Sans',system-ui,sans-serif}
 #auth-overlay.orbis .auth-card label{color:#fff;text-transform:none;letter-spacing:0;font-size:14px;font-weight:500;margin:14px 0 6px}
 #auth-overlay.orbis .auth-card input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);color:#fff;font-size:16px;padding:12px 14px;border-radius:12px}
@@ -98,7 +99,12 @@ function build(el){
   const word=el.querySelector('.orbis-word');if(word){word.addEventListener('pointerenter',()=>oFast=1);word.addEventListener('pointerleave',()=>oFast=0);}
   el.addEventListener('pointermove',point);el.addEventListener('pointerdown',point);
   el.addEventListener('pointerleave',()=>well.on=false);addEventListener('blur',()=>well.on=false);
-  el.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')well.on=false;});
+  el.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')well.on=false;});el.addEventListener('pointercancel',()=>well.on=false);
+  // A long press on the sky must not start the phone's text selection, magnifier or menu.
+  const sky=e=>e.target===cv||e.target===bgc||e.target===el;
+  el.addEventListener('touchstart',e=>{if(sky(e)){e.preventDefault();const a=document.activeElement;if(a&&a.blur&&/INPUT|TEXTAREA/.test(a.tagName))a.blur();}},{passive:false});
+  el.addEventListener('contextmenu',e=>{if(sky(e))e.preventDefault();});
+  el.addEventListener('selectstart',e=>{if(!e.target.closest||!e.target.closest('input,textarea'))e.preventDefault();});
   addEventListener('resize',()=>{if(running)resize();});
 }
 
@@ -151,33 +157,45 @@ function bang(px,py){
 function crunch(){let i=0;for(const s of SYS)if(s.state!=='dying'){s.state='dying';s.die=-(i++)*.12;s.crunch=true;}charge=0;cool=2.5;auto=null;idle=0;btn.classList.remove('show');}
 
 // ---- the gravity well ----
-const well={x:0,y:0,on:false,sp:0,lx:0,ly:0,lt:0};let charge=0,cool=0,idle=0,auto=null,autoN=0;
+// Same feel in every browser (Simon, 3 Dec 2026): 'still' = the pointer has stayed within a
+// small circle (bigger for a finger), timed in real seconds — browsers report pointer moves
+// at very different rates, so the old speed estimate charged at different paces. The charge
+// then fills at a fixed rate, so a bang always comes ~STILL+CHARGE_T after the hand stops.
+const STILL=.25,CHARGE_T=2.6,STEP=1/60;
+const well={x:0,y:0,on:false,ax:0,ay:0,still:0,touch:false};let charge=0,cool=0,idle=0,auto=null,autoN=0;
 // The card and the hint / Big crunch strip are quiet ground: no gathering there.
 function overCard(x,y){return (x>CR.l-8&&x<CR.r+8&&y>CR.t-8&&y<CR.b+8)||(x>FR.l-30&&x<FR.r+20&&y>FR.t-24&&y<FR.b+20);}
-function point(e){const o=ov.getBoundingClientRect(),x=e.clientX-o.left,y=e.clientY-o.top,t=performance.now(),dt=Math.max(.008,(t-well.lt)/1000),d=Math.hypot(x-well.lx,y-well.ly);
-  well.sp=well.sp*.7+(d/dt)*.3;well.lx=well.x=x;well.ly=well.y=y;well.lt=t;well.on=true;auto=null;idle=0;}
+function point(e){const o=ov.getBoundingClientRect(),x=e.clientX-o.left,y=e.clientY-o.top;well.touch=e.pointerType!=='mouse';
+  if(!well.on||e.type==='pointerdown'||Math.hypot(x-well.ax,y-well.ay)>(well.touch?22:12)){well.ax=x;well.ay=y;well.still=0;}
+  well.x=x;well.y=y;well.on=true;auto=null;idle=0;}
 function stepWell(dt){
-  cool=Math.max(0,cool-dt);well.sp*=Math.pow(.02,dt);
+  cool=Math.max(0,cool-dt);if(well.on)well.still+=dt;
   if(!well.on){idle+=dt;if(!auto&&idle>9&&autoN<2&&liveN()<2){for(let i=0;i<40;i++){const x=rnd(.15,.9)*W,y=rnd(.12,.88)*H;if(fits(x,y,baseR(),baseR()*.7)){auto={x,y,t:0};break;}}}}
   if(auto){auto.t+=dt;if(auto.t>12)auto=null;}
   const src=well.on&&!overCard(well.x,well.y)?well:auto;
-  let captured=0;if(src)for(const d of dust)if(Math.hypot(d.x-src.x,d.y-src.y)<60)captured++;
-  if(src&&(src===auto||well.sp<550)&&!cool)charge+=dt*(captured>=6?.4+captured*.03:-.5);else charge-=dt*1.2;
+  if(src&&(src===auto||well.still>=STILL)&&!cool)charge+=dt/CHARGE_T;else charge-=dt*1.2;
   charge=Math.max(0,Math.min(1,charge));
   if(charge>=1&&src){bang(src.x,src.y);charge=0;cool=1.2;if(src===auto){auto=null;autoN++;idle=0;}}
   return src;
 }
 
-function drawDust(dt,src){
-  const G=(phone?2.4e6:3.4e6)*(1+charge*1.6),eps=900,B=[];
+// Dust moves in fixed 1/60 s steps whatever the screen's frame rate, so trails cover the same
+// time and the gathering looks the same at 30, 60 or 144 frames a second.
+function stepDust(dt,src){
+  const G=(phone?2.4e6:3.4e6)*(1+charge*1.6),eps=900;
   for(const d of dust){
     if(src){const dx=src.x-d.x,dy=src.y-d.y,r2=dx*dx+dy*dy+eps;if(r2<2.6e5){const inv=G/(r2*Math.sqrt(r2));d.vx+=dx*inv*dt;d.vy+=dy*inv*dt;}}
     const k=Math.min(1,dt*.35);d.vx+=(d.bx-d.vx)*k;d.vy+=(d.by-d.vy)*k;
     const sp=Math.hypot(d.vx,d.vy);if(sp>900){d.vx*=900/sp;d.vy*=900/sp;}
     d.x+=d.vx*dt;d.y+=d.vy*dt;
     if(d.x<-20||d.x>W+20||d.y<-20||d.y>H+20){d.x=(d.x+W+40)%(W+40)-20;d.y=(d.y+H+40)%(H+40)-20;d.t=[];}
-    d.t.push(d.x,d.y);if(d.t.length>28)d.t.splice(0,2);
-    const fast=Math.min(1,sp/240),key=(d.c===0?0:3)+(fast<.2?0:fast<.6?1:2);(B[key]||(B[key]=[])).push(d);}
+    d.t.push(d.x,d.y);if(d.t.length>28)d.t.splice(0,2);d.sp=sp;}
+}
+let simAcc=0,simSrc=null;
+function simulate(dt){simAcc=Math.min(simAcc+dt,.25);while(simAcc>=STEP){simAcc-=STEP;simSrc=stepWell(STEP);stepDust(STEP,simSrc);}return simSrc;}
+function drawDust(dt,src){
+  const B=[];
+  for(const d of dust){const fast=Math.min(1,(d.sp||0)/240),key=(d.c===0?0:3)+(fast<.2?0:fast<.6?1:2);(B[key]||(B[key]=[])).push(d);}
   // One trail path and one dot path per colour and speed band.
   for(let key=0;key<6;key++){const L=B[key];if(!L)continue;const c=key<3?COLS[0]:TINT,f=[.1,.4,.85][key%3];
     ctx.beginPath();for(const d of L)if(d.t.length>4){ctx.moveTo(d.t[0],d.t[1]);for(let i=2;i<d.t.length;i+=2)ctx.lineTo(d.t[i],d.t[i+1]);}
@@ -234,7 +252,7 @@ function drawO(dt){if(!ox)return;const OS=oc.clientWidth;if(!OS)return;oSpeed+=(
 function render(dt){
   if(++frameN%30===0)cardRect();
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.lineJoin='round';
-  const src=reduce?null:stepWell(dt);let best=null;
+  const src=reduce?null:simulate(dt);let best=null;
   for(const s of SYS){const g=drawSystem(s,dt);if(s.hl>.5&&s.state==='live'&&(!best||s.hl>best.s.hl))best={s,...g};}
   SYS=SYS.filter(s=>{if(s.state==='dying'&&s.die>=1){if(s.crunch)flashes.push({x:s.cx,y:s.cy,t:0,R:s.R*.3,small:true});return false;}return true;});
   drawFlashes(dt);drawDust(dt,src);ctx.globalCompositeOperation='source-over';
@@ -248,7 +266,7 @@ function staticSky(){SYS=[];for(const [x,y] of phone?[[.3,.14],[.72,.3]]:[[.62,.
   if(p)SYS.push({...p,cx:p.x,cy:p.y,fx:p.x,fy:p.y,ord:[0,1,2],ph:rnd(0,p.o.T),hist:9,age:9,state:'live',die:0,hl:0,tr:trailOf(p.o)});}
   hint.style.display='none';render(0);}
 function loop(t){if(!running)return;if(!ov.classList.contains('open')||!document.body.contains(ov)){running=false;return;}
-  const raw=t-last,dt=Math.min(.05,raw/1000);last=t;render(dt);
+  const raw=t-last,dt=Math.min(.1,raw/1000);last=t;render(dt);
   // Judge only while there is real work on screen and the tab is visible.
   if(liveN()>=2&&raw<500&&tier<TIERS.length-1){perf.push(raw);if(perf.length>=90){perf.sort((a,b)=>a-b);if(perf[45]>21){tier++;setCanvas();}perf=[];}}
   requestAnimationFrame(loop);}
@@ -276,5 +294,5 @@ function setColours(arr,keep){if(!Array.isArray(arr)||arr.length!==3||!arr.every
   applyMarks();return true;}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',applyMarks);else applyMarks();
 return {start,stop,crunch,setColours,markSvg,get colours(){return HEX.slice();},defaults:DEFCOLS.slice(),bang:(x,y)=>bang(x,y),get count(){return liveN();},
-  get tier(){return tier;},setTier(n){tier=Math.max(0,Math.min(TIERS.length-1,n));setCanvas();},boxes:()=>SYS.map(s=>({k:s.o.k,state:s.state,l:Math.round(s.cx-s.ex),t:Math.round(s.cy-s.ey),r:Math.round(s.cx+s.ex),b:Math.round(s.cy+s.ey)}))};
+  get tier(){return tier;},near:(x,y,r)=>dust.filter(d=>Math.hypot(d.x-x,d.y-y)<r).length,setTier(n){tier=Math.max(0,Math.min(TIERS.length-1,n));setCanvas();},boxes:()=>SYS.map(s=>({k:s.o.k,state:s.state,l:Math.round(s.cx-s.ex),t:Math.round(s.cy-s.ey),r:Math.round(s.cx+s.ex),b:Math.round(s.cy+s.ey)}))};
 })();
