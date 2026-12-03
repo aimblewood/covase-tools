@@ -28,49 +28,14 @@ function getConfig(){return{
   n8nReplyCheck:localStorage.getItem('covase_n8n_replycheck_webhook')||DEFAULT_N8N_REPLY_CHECK
 };}
 function d365Url(entity,id){if(!id)return null;return `${D365_HOST}/main.aspx?pagetype=entityrecord&etn=${entity}&id=${encodeURIComponent(id)}`;}
-function saveConfig(){
-  const url=document.getElementById('sb-url').value.trim(),key=document.getElementById('sb-key').value.trim();
-  if(!url||!key){toast('Enter Supabase URL and key','error');return;}
-  localStorage.setItem('covase_sb_url',url);localStorage.setItem('covase_sb_key',key);
-  const nc=document.getElementById('n8n-client-url').value.trim();
-  const nt=document.getElementById('n8n-contact-url').value.trim();
-  const nv=document.getElementById('n8n-vehicle-url').value.trim();
-  const nsb=document.getElementById('n8n-supplier-url').value.trim();
-  if(nc)localStorage.setItem('covase_n8n_webhook',nc);else localStorage.removeItem('covase_n8n_webhook');
-  if(nt)localStorage.setItem('covase_n8n_contact_webhook',nt);else localStorage.removeItem('covase_n8n_contact_webhook');
-  if(nv)localStorage.setItem('covase_n8n_vehicle_webhook',nv);else localStorage.removeItem('covase_n8n_vehicle_webhook');
-  if(nsb)localStorage.setItem('covase_n8n_supplier_webhook',nsb);else localStorage.removeItem('covase_n8n_supplier_webhook');
-  const nmr=document.getElementById('n8n-manual-url').value.trim();
-  if(nmr)localStorage.setItem('covase_n8n_manual_webhook',nmr);else localStorage.removeItem('covase_n8n_manual_webhook');
-  const nrc=document.getElementById('n8n-replycheck-url').value.trim();
-  if(nrc)localStorage.setItem('covase_n8n_replycheck_webhook',nrc);else localStorage.removeItem('covase_n8n_replycheck_webhook');
-  const orsKey=document.getElementById('ors-key')?.value?.trim();
-  if(orsKey)localStorage.setItem('covase_ors_api_key',orsKey);else localStorage.removeItem('covase_ors_api_key');
-  const ipcKey=(document.getElementById('idealpc-key')?.value||'').trim();
-  if(ipcKey)localStorage.setItem('covase_idealpc_key',ipcKey);else localStorage.removeItem('covase_idealpc_key');
-  const tileUrl=(document.getElementById('tile-url')?.value||'').trim();
-  if(tileUrl)localStorage.setItem('covase_tile_url',tileUrl);else localStorage.removeItem('covase_tile_url');
-  const tileAttr=(document.getElementById('tile-attr')?.value||'').trim();
-  if(tileAttr)localStorage.setItem('covase_tile_attribution',tileAttr);else localStorage.removeItem('covase_tile_attribution');
-  document.getElementById('config-panel').classList.remove('open');
-  toast('Saved — reloading…','success');setTimeout(()=>location.reload(),400);
-}
+// The old ⚙ panel of per-computer keys and webhook addresses is gone (Simon, 3 Dec 2026):
+// the database address and key are built in (00-auth.js), webhooks use the defaults above,
+// and the map / mileage / address keys are shared centrally (Settings → Shared service keys).
+// The sidebar panel that remains is 🎨 Customise look.
 function toggleConfig(){
-  const p=document.getElementById('config-panel');
+  const p=document.getElementById('config-panel');if(!p)return;
   const opening=!p.classList.contains('open');
   p.classList.toggle('open');
-  const c=getConfig();
-  document.getElementById('sb-url').value=c.url;document.getElementById('sb-key').value=c.key;
-  document.getElementById('n8n-client-url').value=c.n8nClient===DEFAULT_N8N_CLIENT?'':c.n8nClient;
-  document.getElementById('n8n-contact-url').value=c.n8nContact===DEFAULT_N8N_CONTACT?'':c.n8nContact;
-  document.getElementById('n8n-vehicle-url').value=c.n8nVehicle===DEFAULT_N8N_VEHICLE?'':c.n8nVehicle;
-  document.getElementById('n8n-supplier-url').value=c.n8nSupplierBooking===DEFAULT_N8N_SUPPLIER?'':c.n8nSupplierBooking;
-  document.getElementById('n8n-manual-url').value=c.n8nManualReply===DEFAULT_N8N_MANUAL_REPLY?'':c.n8nManualReply;
-  document.getElementById('n8n-replycheck-url').value=c.n8nReplyCheck===DEFAULT_N8N_REPLY_CHECK?'':c.n8nReplyCheck;
-  const orsField=document.getElementById('ors-key');if(orsField)orsField.value=localStorage.getItem('covase_ors_api_key')||'';
-  const ipcField=document.getElementById('idealpc-key');if(ipcField)ipcField.value=localStorage.getItem('covase_idealpc_key')||'';
-  const tileField=document.getElementById('tile-url');if(tileField)tileField.value=localStorage.getItem('covase_tile_url')||'';
-  const tileAttrField=document.getElementById('tile-attr');if(tileAttrField)tileAttrField.value=localStorage.getItem('covase_tile_attribution')||'';
   if(opening)setTimeout(()=>p.scrollIntoView({block:'end',behavior:'smooth'}),0);
 }
 

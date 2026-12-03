@@ -81,7 +81,9 @@ td{padding:10px;border-bottom:1px solid var(--n100);vertical-align:top}
 .auth-btn{margin-top:16px;padding:10px;border:0;border-radius:8px;background:var(--covase);color:#fff;font-weight:700;font-size:14px;cursor:pointer;width:100%}
 .auth-btn:disabled{opacity:.6}
 .auth-msg{font-size:12px;color:#c0392b;min-height:16px;margin-top:8px}
-.auth-link{display:none}
+.auth-link{font-size:13px;color:var(--n500);cursor:pointer;text-decoration:underline;margin-top:8px;align-self:flex-start}
+.auth-card form{display:flex;flex-direction:column}
+.auth-note{font-size:13px;color:var(--n500);margin-bottom:4px}
 .auth-close{display:none}
 #auth-signin,#auth-boot{display:flex;flex-direction:column}
 </style>
@@ -90,7 +92,7 @@ td{padding:10px;border-bottom:1px solid var(--n100);vertical-align:top}
 <header><div class="hwrap"><div class="logos"><img class="logo-w" src="img/covase-logo.png" alt="Covase"><span class="logo-sep" id="logo-sep" style="display:none"></span><span id="client-brand"></span></div><div class="portal-tag">Client portal</div><div class="who" id="who"></div></div></header>
 <main id="main"><div class="card"><p>Loading…</p></div></main>
 <script>window.COVASE_PORTAL=true;</script>
-<script src="js/00-auth.js?v=e4db6d6597"></script>
+<script src="js/00-auth.js?v=366846cf68"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

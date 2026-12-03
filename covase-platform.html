@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ORBIS-SON — Covase</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/platform.css?v=2a38fdd705">
+<link rel="stylesheet" href="css/platform.css?v=514ed51d1c">
 </head>
 <body>
 
@@ -102,49 +102,15 @@
     </div>
   </nav>
   <div id="rt-live" style="padding:6px 20px;font-size:10px;color:rgba(255,255,255,.35)">○ Live updates: connecting…</div>
-  <div class="sb-config-toggle" onclick="sbExpand();openSbOrganiser()"><span class="icon">⇅</span><span class="sb-label">Organise sidebar</span></div>
-  <div class="sb-config-toggle" onclick="sbExpand();toggleConfig()"><span class="icon">⚙</span><span class="sb-label">Settings</span></div>
+  <div class="sb-config-toggle" id="sb-customise-toggle" onclick="sbExpand();toggleConfig()" title="Customise look"><span class="icon">🎨</span><span class="sb-label">Customise look</span></div>
   <div class="sb-config-panel" id="config-panel">
-    <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.4);font-weight:700;margin-bottom:2px">Supabase</div>
-    <label>Project URL</label>
-    <input type="text" id="sb-url" placeholder="https://xxx.supabase.co">
-    <label>Anon Key</label>
-    <input type="password" id="sb-key" placeholder="eyJ...">
-    <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.4);font-weight:700;margin:16px 0 2px">Dynamics 365 (via n8n)</div>
-    <label>Client lookup webhook</label>
-    <input type="text" id="n8n-client-url" placeholder="https://covase.app.n8n.cloud/webhook/covase-client-lookup">
-    <label>Contact lookup webhook</label>
-    <input type="text" id="n8n-contact-url" placeholder="https://covase.app.n8n.cloud/webhook/covase-contact-lookup">
-    <label>Vehicle lookup webhook</label>
-    <input type="text" id="n8n-vehicle-url" placeholder="https://covase.app.n8n.cloud/webhook/covase-vehicle-lookup">
-    <label>Supplier booking webhook</label>
-    <input type="text" id="n8n-supplier-url" placeholder="https://covase.app.n8n.cloud/webhook/covase-supplier-booking-request">
-    <label>Manual reply webhook</label>
-    <input type="text" id="n8n-manual-url" placeholder="https://covase.app.n8n.cloud/webhook/covase-supplier-manual-reply">
-    <label>Reply check-now webhook</label>
-    <input type="text" id="n8n-replycheck-url" placeholder="https://covase.app.n8n.cloud/webhook/covase-supplier-reply-check">
-    <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.4);font-weight:700;margin:16px 0 2px">OpenRouteService</div>
-    <label>API key (for mileage lookup)</label>
-    <input type="password" id="ors-key" placeholder="eyJ...">
-    <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.4);font-weight:700;margin:16px 0 2px">Journey map basemap</div>
-    <label>Tile URL template (blank = OpenStreetMap, no key needed)</label>
-    <input type="text" id="tile-url" placeholder="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png?api_key=...">
-    <label>Attribution (required by most providers)</label>
-    <input type="text" id="tile-attr" placeholder="&copy; OpenStreetMap contributors">
-    <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.4);font-weight:700;margin:16px 0 2px">Ideal Postcodes (PAF address lookup)</div>
-    <label>API key (postcode → full address list)</label>
-    <input type="password" id="idealpc-key" placeholder="ak_...">
-    <div style="font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:rgba(255,255,255,.4);font-weight:700;margin:16px 0 6px">Email templates</div>
-    <button type="button" class="save-btn" style="background:rgba(255,255,255,.12);color:#fff" onclick="openEmailTemplate()">✉ Hire booking request (rentals@)</button>
-    <button type="button" class="save-btn" style="background:rgba(255,255,255,.12);color:#fff;margin-top:6px" onclick="openOffhireTemplate()">📦 Offhire request (rentals@)</button>
-    <button type="button" class="save-btn" style="background:rgba(255,255,255,.12);color:#fff;margin-top:6px" onclick="openMovementTemplate()">🚚 Movement request (logistics@)</button>
-    <button type="button" class="save-btn" style="background:rgba(255,255,255,.12);color:#fff;margin-top:6px" onclick="openFineTemplates()">🚨 Fines driver emails</button>
-    <button type="button" class="save-btn" style="background:rgba(255,255,255,.12);color:#fff;margin-top:6px" onclick="openAgentInstructions('hire')">🤖 Hire reply agent (rentals@)</button>
-    <button type="button" class="save-btn" style="background:rgba(255,255,255,.12);color:#fff;margin-top:6px" onclick="openAgentInstructions('movement')">🤖 Movement reply agent (logistics@)</button>
-    <button type="button" class="save-btn" style="background:rgba(255,255,255,.12);color:#fff;margin-top:6px" onclick="openFontEditor()">🔤 Fonts &amp; appearance</button>
-    <button type="button" class="save-btn" style="background:rgba(255,255,255,.12);color:#fff;margin-top:6px" onclick="toggleEditMode()">🖋 Edit mode — click anything to style it</button>
-    <button class="save-btn" onclick="saveConfig()">Save & reload</button>
+    <div class="sb-panel-note">Changes here apply for everyone.</div>
+    <button type="button" class="save-btn sb-panel-btn" onclick="openSbOrganiser()">⇅ Organise sidebar</button>
+    <button type="button" class="save-btn sb-panel-btn" onclick="openFontEditor()">🔤 Fonts &amp; appearance</button>
+    <button type="button" class="save-btn sb-panel-btn" onclick="toggleEditMode()">🖋 Edit mode — click anything to style it</button>
   </div>
+  <div class="sb-config-toggle" id="sb-settings-toggle" onclick="showView('settings')" title="Settings"><span class="icon">⚙</span><span class="sb-label">Settings</span></div>
+  <div class="sb-account" id="auth-chip"></div>
 </aside>
 
 <!-- ─── MAIN ─── -->
@@ -190,7 +156,7 @@
   <div class="view active" id="view-hires-pipeline">
     <div class="topbar">
       <h1>Bookings</h1>
-      <button class="topbar-btn" onclick="openHireCardDesigner()" style="margin-left:10px">🎨 Design cards</button>
+      <button class="topbar-btn cust-only" onclick="openHireCardDesigner()" style="margin-left:10px">🎨 Design cards</button>
       <div style="display:flex;align-items:center;gap:10px;margin-right:auto;margin-left:14px;font-size:12px;color:var(--n500);">
         <div style="position:relative;display:flex;align-items:center">
           <span style="position:absolute;left:8px;color:var(--n400);font-size:12px;pointer-events:none">⌕</span>
@@ -284,7 +250,7 @@
         <button class="filter-pill" onclick="setMovementFilter('invoiced',this)">Invoiced</button>
         <button class="filter-pill" onclick="setMovementFilter('paid',this)">Paid</button>
       </div>
-      <button class="topbar-btn" onclick="openMvCardDesigner()">🎨 Design card</button>
+      <button class="topbar-btn cust-only" onclick="openMvCardDesigner()">🎨 Design card</button>
       <button class="topbar-btn" onclick="loadMovements()">↻ Refresh</button>
       <button class="topbar-btn primary" onclick="openNewMovement()">+ New Movement</button>
     </div>
@@ -305,7 +271,7 @@
   <div class="view" id="view-fines">
     <div class="topbar">
       <h1>Fines &amp; penalties</h1>
-      <button class="topbar-btn" onclick="openFineCardDesigner()">🎨 Design card</button>
+      <button class="topbar-btn cust-only" onclick="openFineCardDesigner()">🎨 Design card</button>
       <input class="search-box" type="text" id="fine-search" placeholder="Search driver, reg, issuer, ref, COIN…" oninput="renderFinesView()">
       <select id="fine-sort" onchange="localStorage.setItem('covase_fine_sort',this.value);renderFinesView()" title="Sort order" style="font-size:12px;padding:6px 8px;border:1px solid var(--n200);border-radius:8px;background:#fff">
         <option value="received_desc">Received — newest first</option>
@@ -1822,8 +1788,8 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/00-auth.js?v=e4db6d6597"></script>
-<script src="js/01-core.js?v=1f64e2eb70"></script>
+<script src="js/00-auth.js?v=366846cf68"></script>
+<script src="js/01-core.js?v=4a210e3b21"></script>
 <script src="js/02-invoices.js?v=69553f6e76"></script>
 <script src="js/03-hires.js?v=1cfa11d399"></script>
 <script src="js/04-movements.js?v=0a0659e95a"></script>
@@ -1839,7 +1805,8 @@
 <script src="js/14-hire-dashboard.js?v=49346fd165"></script>
 <script src="js/15-mileage.js?v=f7c96d6a81"></script>
 <script src="js/16-onboarding.js?v=657a304f7f"></script>
-<script src="js/17-users.js?v=71e680bd7c"></script>
+<script src="js/17-users.js?v=f0b2f02aef"></script>
 <script src="js/18-licence-checks.js?v=a1237c2932"></script>
+<script src="js/19-settings.js?v=f9090ca55b"></script>
 </body>
 </html>

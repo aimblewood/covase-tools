@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Choose your password · Covase</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--indigo:#242254;--covase:#03d3c6;--covase-l:#d6fbf8;--bg:#f4f5fa;--card:#fff;--n200:#dfe0ea;--n500:#6b6d82;--red:#a81d23;--red-l:#fdeaeb;--green:#1e7a4c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--indigo);font:16px/1.5 'DM Sans',system-ui,sans-serif}
+.wrap{max-width:460px;margin:0 auto;padding:24px 16px 48px}
+.logo{display:block;height:34px;margin:4px 0 20px}
+.card{background:var(--card);border-radius:14px;padding:22px 20px;box-shadow:0 1px 3px rgba(36,34,84,.05),0 4px 14px rgba(36,34,84,.07)}
+h1{font:700 24px/1.25 'Outfit',sans-serif;margin:0 0 10px}
+p{margin:0 0 12px}
+label{display:block;font-weight:600;font-size:14px;margin:16px 0 6px}
+input{width:100%;font:16px 'DM Sans',sans-serif;padding:11px 12px;border:1.5px solid var(--n200);border-radius:10px;background:#fff;color:var(--indigo)}
+input:focus{outline:none;border-color:var(--covase)}
+input[readonly]{background:var(--bg);color:var(--n500)}
+.hint{font-size:13px;color:var(--n500);margin-top:4px}
+.hint.ok{color:var(--green)}
+.show{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--n500);margin-top:10px;font-weight:400}
+.show input{width:18px;height:18px;margin:0}
+button{font:600 16px 'DM Sans',sans-serif;border:0;border-radius:10px;padding:13px 18px;cursor:pointer;width:100%;margin-top:20px;background:var(--indigo);color:#fff}
+button:disabled{opacity:.6;cursor:default}
+.msg{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--red-l);color:var(--red);display:none}
+.foot{font-size:13px;color:var(--n500);margin-top:18px;text-align:center}
+a{color:var(--indigo)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <img class="logo" src="img/covase-logo.png" alt="Covase">
+  <div class="card" id="card"><p>Loading…</p></div>
+  <div class="foot">Questions? Call Covase on 0345 369 7100, Monday to Friday 9:00–17:30.</div>
+</div>
+<script>
+// Choose-your-password page (Simon, 3 Dec 2026). Reached from the invite or reset
+// email sent by n8n "Covase — User Admin": welcome.html?t=<one-off token>.
+// Opening the page only READS the link (invite_info) so mail link-scanners can't
+// use it up; the token is spent when the form is submitted (accept).
+// A real <form> with username + new-password fields, so browsers and password
+// managers offer to generate and save the password.
+window.COVASE_PORTAL=true;          // don't bounce client logins mid-way; we redirect ourselves
+window.COVASE_NO_AUTO_LOGIN=true;   // never pop the sign-in box on this page
+</script>
+<script src="js/00-auth.js?v=366846cf68"></script>
+<script>
+// The token is moved out of the address bar; keep it for this tab so a reload still works.
+const T=(()=>{const q=new URLSearchParams(location.search).get('t');try{if(q)sessionStorage.setItem('covase_welcome_t',q);return q||sessionStorage.getItem('covase_welcome_t')||'';}catch(e){return q||'';}})();
+const card=document.getElementById('card');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hook=body=>fetch(COVASE_USER_ADMIN_HOOK,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).catch(()=>({ok:false,error:'We couldn\'t reach Covase. Check your connection and try again.'}));
+// Drop the token from the address bar (and so from history and any shared screenshot).
+if(T)try{history.replaceState(null,'',location.pathname);}catch(e){}
+let INFO=null;
+function home(client){return client?(/^portal\./i.test(location.hostname)?'/':'client-portal.html'):(/^portal\./i.test(location.hostname)?'https://orbis.covase.co.uk/':'covase-platform.html');}
+function deadLink(msg){
+  card.innerHTML=`<h1>This link can't be used</h1><p>${esc(msg)}</p>
+  <form id="fg" onsubmit="return forgot(event)"><label for="fe">Your email address</label><input type="email" id="fe" name="email" autocomplete="username" required>
+  <button id="fb">Email me a new link</button></form><div class="msg" id="msg"></div>`;
+}
+async function forgot(e){
+  e.preventDefault();const b=document.getElementById('fb');b.disabled=true;
+  await hook({action:'forgot',email:document.getElementById('fe').value});
+  card.innerHTML='<h1>Check your email</h1><p>If that address has a Covase login, a new link is on its way. It can take a minute or two to arrive — check your junk folder too.</p>';
+  return false;
+}
+async function start(){
+  if(!T){deadLink('The link is incomplete. Use the button in the email, or ask for a new link below.');return;}
+  INFO=await hook({action:'invite_info',t:T});
+  if(!INFO.ok){deadLink(INFO.error||'This link has expired or has already been used.');return;}
+  const invite=INFO.purpose==='invite',first=String(INFO.full_name||'').trim().split(/\s+/)[0];
+  const product=INFO.client?'the Covase client portal':'Covase Tools';
+  card.innerHTML=`<h1>${invite?`Welcome${first?', '+esc(first):''}`:'Choose a new password'}</h1>
+    <p>${invite?`Choose a password for ${product}. You'll use your email address and this password to sign in.`:`Choose a new password for ${product}.`}</p>
+    <form id="f" method="post" action="#" onsubmit="return save(event)">
+      <label for="email">Email (your username)</label>
+      <input type="email" id="email" name="username" autocomplete="username" value="${esc(INFO.email)}" readonly>
+      <label for="pw">New password</label>
+      <input type="password" id="pw" name="new-password" autocomplete="new-password" minlength="10" required oninput="check()">
+      <div class="hint" id="pwh">At least 10 characters. A long phrase is easiest to remember — or let your browser suggest one.</div>
+      <label for="pw2">New password again</label>
+      <input type="password" id="pw2" name="confirm-password" autocomplete="new-password" minlength="10" required oninput="check()">
+      <div class="hint" id="pw2h">&nbsp;</div>
+      <label class="show"><input type="checkbox" onchange="['pw','pw2'].forEach(id=>document.getElementById(id).type=this.checked?'text':'password')"> Show passwords</label>
+      <button id="go" type="submit">${invite?'Save password and sign in':'Save new password and sign in'}</button>
+    </form><div class="msg" id="msg"></div>`;
+  setTimeout(()=>document.getElementById('pw').focus(),50);
+}
+function check(){
+  const a=document.getElementById('pw').value,b=document.getElementById('pw2').value,h=document.getElementById('pwh'),h2=document.getElementById('pw2h');
+  h.className='hint'+(a.length>=10?' ok':'');h.textContent=a.length>=10?'✓ Long enough':'At least 10 characters ('+a.length+' so far).';
+  h2.className='hint'+(b&&a===b?' ok':'');h2.innerHTML=!b?'&nbsp;':a===b?'✓ They match':'They don\'t match yet';
+}
+async function save(e){
+  e.preventDefault();
+  const pw=document.getElementById('pw').value,pw2=document.getElementById('pw2').value,m=document.getElementById('msg'),b=document.getElementById('go');
+  const show=t=>{m.textContent=t;m.style.display='block';};
+  m.style.display='none';
+  if(pw.length<10)return show('Your password needs at least 10 characters.'),false;
+  if(pw!==pw2)return show('The two passwords don\'t match.'),false;
+  b.disabled=true;b.textContent='Saving…';
+  const r=await hook({action:'accept',t:T,password:pw});
+  if(!r.ok){b.disabled=false;b.textContent='Try again';show(r.error||'That didn\'t work. Please try again.');return false;}
+  // Tell the browser's password manager (Chrome/Edge); Safari/Firefox pick it up from the form.
+  try{if(window.PasswordCredential&&navigator.credentials)await navigator.credentials.store(new PasswordCredential({id:INFO.email,password:pw,name:INFO.full_name||INFO.email}));}catch(err){}
+  b.textContent='Signing you in…';
+  try{await covaseSignIn(INFO.email,pw);}
+  catch(err){card.innerHTML=`<h1>Password saved</h1><p>Your password is set. <a href="${home(r.client)}">Go to the sign-in page</a> and sign in with your email and new password.</p>`;return false;}
+  location.replace(home(r.client));
+  return false;
+}
+start();
+</script>
+</body>
+</html>
