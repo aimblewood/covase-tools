@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ORBIS — Covase</title>
+<script>
+// No saved sign-in on this browser? Start dark so the system never flashes up
+// before the ORBIS sign-in sky (Simon, 3 Dec 2026). Lifted once the sign-in box is up.
+try{if(!localStorage.getItem('covase_session'))document.documentElement.className+=' covase-locked';}catch(e){document.documentElement.className+=' covase-locked';}
+// Safety net: never leave the page dark if something stops the sign-in box appearing.
+setTimeout(function(){document.documentElement.classList.remove('covase-locked');},15000);
+</script>
+<style>html.covase-locked,html.covase-locked body{background:#1b1944}html.covase-locked body>*:not(#auth-overlay){visibility:hidden}</style>
 <link rel="icon" href="img/orbis-icon.svg" type="image/svg+xml">
 <link rel="icon" href="img/orbis-icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/orbis-icon-180.png">
@@ -1792,7 +1800,7 @@
 <div class="toast" id="toast"></div>
 
 <script src="js/orbis-sky.js?v=2e504080a1"></script>
-<script src="js/00-auth.js?v=83b866e19a"></script>
+<script src="js/00-auth.js?v=025ba7207b"></script>
 <script src="js/01-core.js?v=4a210e3b21"></script>
 <script src="js/02-invoices.js?v=69553f6e76"></script>
 <script src="js/03-hires.js?v=1cfa11d399"></script>

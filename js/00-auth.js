@@ -21,7 +21,7 @@ function covaseSaveSession(s){if(s)localStorage.setItem('covase_session',JSON.st
 function covaseAuthToken(){const s=covaseSession();return s&&s.access_token&&(s.expires_at||0)*1000>Date.now()+15000?s.access_token:null;}
 function covaseStoreTokens(j){
   const s={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600),user:{id:j.user&&j.user.id,email:j.user&&j.user.email}};
-  covaseSaveSession(s);
+  covaseSaveSession(s);document.documentElement.classList.remove('covase-locked');
   try{if(window._rtClient&&window._rtClient.realtime)window._rtClient.realtime.setAuth(s.access_token);}catch(e){}
   return s;
 }
@@ -51,7 +51,7 @@ async function _covaseAuthWaitToken(){
     return;
   }
   if(s&&s.refresh_token&&await covaseAuthRefresh())return;
-  if(!COVASE_AUTH.required||window.COVASE_NO_AUTO_LOGIN)return;
+  if(!COVASE_AUTH.required||window.COVASE_NO_AUTO_LOGIN){document.documentElement.classList.remove('covase-locked');return;}
   covaseShowLogin();
   await new Promise(r=>_covaseWaiters.push(r));
 }
@@ -237,6 +237,8 @@ function covaseShowLogin(){
   // Staff pages that load js/orbis-sky.js get the ORBIS night-sky sign-in; the client
   // portal and welcome page never load it, so clients keep the plain Covase box.
   if(window.orbisSky&&!window.COVASE_PORTAL)try{orbisSky.start(el);}catch(e){console.warn('ORBIS sky',e);}
+  // The page started dark (no saved sign-in); the sign-in box now covers it, so lift that.
+  document.documentElement.classList.remove('covase-locked');
 }
 function covaseHideLogin(){const el=document.getElementById('auth-overlay');if(el)el.classList.remove('open');}
 function covaseShowPanel(which){
