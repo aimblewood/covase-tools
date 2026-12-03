@@ -22,15 +22,15 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--n800);line-he
 .sidebar::-webkit-scrollbar-track{background:transparent}
 .sidebar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:3px}
 .sidebar::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.25)}
-.sb-logo{padding:22px 20px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,.08)}
+.sb-logo{padding:24px 20px 22px;display:flex;align-items:center;gap:14px;border-bottom:1px solid rgba(255,255,255,.08)}
 /* The ORBIS O (Simon, 3 Dec 2026): a still copy of the sign-in wordmark's O; on hover the bodies go round, anticlockwise like the planets. */
-.sb-logo-mark{width:38px;height:38px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.sb-logo-mark{width:58px;height:58px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
 .sb-logo-mark img{width:100%;height:100%;display:block}
 .sb-logo:hover .sb-logo-mark img{animation:orbis-mark-spin 2.4s linear infinite reverse}
 @keyframes orbis-mark-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.sb-logo:hover .sb-logo-mark img{animation:none}}
-.sb-logo-text .name{font-family:var(--font-head);font-size:16px;font-weight:700;color:#fff;letter-spacing:-.3px}
-.sb-logo-text .tag{font-size:10px;color:rgba(255,255,255,.35);font-weight:500;letter-spacing:.5px}
+.sb-logo-text .name{font-family:var(--font-head);font-size:26px;font-weight:700;color:#fff;letter-spacing:.5px;line-height:1.05}
+.sb-logo-text .tag{font-size:11.5px;color:rgba(255,255,255,.45);font-weight:500;letter-spacing:1.2px;margin-top:3px}
 .sb-nav{flex:1;padding:12px 0}
 .sb-section{margin-bottom:4px}
 .sb-section-label{font-family:var(--font-head);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.4px;color:rgba(255,255,255,.22);padding:10px 20px 5px}
@@ -64,6 +64,7 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--n800);line-he
   body.sb-collapsed .sidebar::-webkit-scrollbar{display:none}
   body.sb-collapsed .sb-logo{flex-direction:column;padding:16px 0 10px;gap:6px}
   body.sb-collapsed .sb-logo-text{display:none}
+  body.sb-collapsed .sb-logo-mark{width:40px;height:40px}
   body.sb-collapsed .sb-collapse{position:static;transform:scaleX(-1)}
   body.sb-collapsed .sb-section-label{display:none}
   body.sb-collapsed .sb-section{margin:0}
