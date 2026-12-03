@@ -36,7 +36,8 @@ function loadData(){if(dataAsked)return;dataAsked=true;const s=document.createEl
 
 const CSS=`
 #auth-overlay.orbis{background:#1b1944;justify-content:flex-start;padding:24px max(7vw,16px);overflow:hidden}
-#orbis-sky{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+#orbis-bg,#orbis-sky{position:absolute;inset:0;width:100%;height:100%;display:block}
+#orbis-sky{cursor:crosshair;touch-action:none}
 #auth-overlay.orbis .auth-card{z-index:1;max-width:400px;max-height:calc(100dvh - 32px);overflow:auto;padding:32px 30px 26px;border-radius:22px;background:rgba(20,18,56,.62);border:1px solid rgba(255,255,255,.16);box-shadow:none;color:#fff;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font-family:'DM Sans',system-ui,sans-serif}
 #auth-overlay.orbis .auth-card label{color:#fff;text-transform:none;letter-spacing:0;font-size:14px;font-weight:500;margin:14px 0 6px}
 #auth-overlay.orbis .auth-card input{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);color:#fff;font-size:16px;padding:12px 14px;border-radius:12px}
@@ -63,14 +64,22 @@ const CSS=`
  #auth-overlay.orbis .auth-card{padding:24px 22px 20px}.orbis-word{font-size:52px}
  .orbis-foot{top:calc(14px + env(safe-area-inset-top,0px));bottom:auto;left:16px;right:16px;justify-content:space-between}.orbis-hd{display:none}.orbis-hm{display:inline}}`;
 
-let ov=null,cv,ctx,card,tag,hint,btn,foot,oc,ox,W=0,H=0,DPR=1,phone=false,bg=null,CR={l:0,t:0,r:0,b:0},FR={l:0,t:0,r:0,b:0};
+let ov=null,bgc,cv,ctx,card,tag,hint,btn,foot,oc,ox,W=0,H=0,DPR=1,phone=false,CR={l:0,t:0,r:0,b:0},FR={l:0,t:0,r:0,b:0};
 let SYS=[],dust=[],sparks=[],flashes=[],recent=[],running=false,last=0,frameN=0;
+// Quality steps down by itself if frames run slow (Firefox draws canvas on the main
+// processor and was visibly juddery where Edge/Chrome were smooth, 3 Dec 2026).
+// Tier 0 = full; each step lowers pixel density, trail pieces and glow. Never steps back up.
+const TIERS=[{dpr:1.5,K:12,glow:3,skip:1.6},{dpr:1.25,K:9,glow:2,skip:2.2},{dpr:1,K:7,glow:1,skip:3},{dpr:1,K:5,glow:0,skip:4}];
+// Firefox starts one step down: it was the browser seen juddering at full quality.
+let tier=/firefox/i.test(navigator.userAgent)?1:0,perf=[];
 const MAX=()=>phone?3:7;
 
 function build(el){
   ov=el;el.classList.add('orbis');
   if(!document.getElementById('orbis-sky-css')){const st=document.createElement('style');st.id='orbis-sky-css';st.textContent=CSS;document.head.appendChild(st);}
-  cv=document.createElement('canvas');cv.id='orbis-sky';cv.setAttribute('aria-hidden','true');el.insertBefore(cv,el.firstChild);ctx=cv.getContext('2d');
+  // The starry background is a still layer of its own; only the moving parts are redrawn each frame.
+  bgc=document.createElement('canvas');bgc.id='orbis-bg';bgc.setAttribute('aria-hidden','true');
+  cv=document.createElement('canvas');cv.id='orbis-sky';cv.setAttribute('aria-hidden','true');el.insertBefore(cv,el.firstChild);el.insertBefore(bgc,cv);ctx=cv.getContext('2d');
   card=el.querySelector('.auth-card');
   const brand=el.querySelector('.auth-brand');
   if(brand)brand.innerHTML='<div class="orbis-word" role="img" aria-label="ORBIS"><canvas class="orbis-o" aria-hidden="true"></canvas><span aria-hidden="true">RBIS</span></div><div class="orbis-by">by <img src="img/covase-logo.png" alt="Covase"></div>';
@@ -87,7 +96,7 @@ function build(el){
   addEventListener('resize',()=>{if(running)resize();});
 }
 
-function makeBg(){bg=document.createElement('canvas');bg.width=W*DPR;bg.height=H*DPR;const b=bg.getContext('2d');b.scale(DPR,DPR);
+function makeBg(){const d=Math.min(devicePixelRatio||1,2);bgc.width=W*d;bgc.height=H*d;const b=bgc.getContext('2d');b.scale(d,d);
   const g=b.createRadialGradient(W*.7,H*.45,0,W*.7,H*.45,Math.max(W,H)*.9);g.addColorStop(0,'#2d2a72');g.addColorStop(.55,'#242254');g.addColorStop(1,'#121033');
   b.fillStyle=g;b.fillRect(0,0,W,H);let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;
   for(let i=0;i<W*H/2600;i++){b.fillStyle=`rgba(255,255,255,${.08+r()*.35})`;b.beginPath();b.arc(r()*W,r()*H,r()*1.1+.2,0,7);b.fill();}}
@@ -97,9 +106,11 @@ function makeDust(){const n=phone?55:130;dust=Array.from({length:n},()=>{const a
 function cardRect(){const r=card.getBoundingClientRect(),o=ov.getBoundingClientRect();CR={l:r.left-o.left,t:r.top-o.top,r:r.right-o.left,b:r.bottom-o.top};
   // The hint / Big crunch strip is kept clear like the card (it spans the top edge on phones).
   const f=foot.getBoundingClientRect();FR={l:Math.min(f.left-o.left,phone?0:W-260),t:f.top-o.top-6,r:f.right-o.left+6,b:f.bottom-o.top+6};}
-function resize(){W=ov.clientWidth;H=ov.clientHeight;DPR=Math.min(devicePixelRatio||1,2);cv.width=W*DPR;cv.height=H*DPR;phone=W<700;cardRect();makeBg();makeDust();
+// Canvas size at the current quality tier (a tier change redraws at the new density without disturbing the sky).
+function setCanvas(bgToo){DPR=Math.min(devicePixelRatio||1,TIERS[tier].dpr);cv.width=W*DPR;cv.height=H*DPR;if(bgToo)makeBg();if(oc){const n=oc.clientWidth;oc.width=oc.height=Math.round(n*DPR);}}
+function resize(){W=ov.clientWidth;H=ov.clientHeight;phone=W<700;setCanvas(true);cardRect();makeDust();
   SYS=SYS.filter(s=>s.cx-s.ex>0&&s.cx+s.ex<W&&s.cy-s.ey>0&&s.cy+s.ey<H&&!hitCard(s.cx,s.cy,s.ex,s.ey));
-  if(oc){const n=oc.clientWidth;oc.width=oc.height=Math.round(n*DPR);}if(reduce)staticSky();}
+  if(reduce)staticSky();}
 
 // ---- spacing ----
 const hitBox=(B,x,y,ex,ey)=>x+ex+GAP>B.l&&x-ex-GAP<B.r&&y+ey+GAP>B.t&&y-ey-GAP<B.b;
@@ -152,7 +163,7 @@ function stepWell(dt){
 }
 
 function drawDust(dt,src){
-  const G=(phone?2.4e6:3.4e6)*(1+charge*1.6),eps=900;
+  const G=(phone?2.4e6:3.4e6)*(1+charge*1.6),eps=900,B=[];
   for(const d of dust){
     if(src){const dx=src.x-d.x,dy=src.y-d.y,r2=dx*dx+dy*dy+eps;if(r2<2.6e5){const inv=G/(r2*Math.sqrt(r2));d.vx+=dx*inv*dt;d.vy+=dy*inv*dt;}}
     const k=Math.min(1,dt*.35);d.vx+=(d.bx-d.vx)*k;d.vy+=(d.by-d.vy)*k;
@@ -160,9 +171,13 @@ function drawDust(dt,src){
     d.x+=d.vx*dt;d.y+=d.vy*dt;
     if(d.x<-20||d.x>W+20||d.y<-20||d.y>H+20){d.x=(d.x+W+40)%(W+40)-20;d.y=(d.y+H+40)%(H+40)-20;d.t=[];}
     d.t.push(d.x,d.y);if(d.t.length>28)d.t.splice(0,2);
-    const fast=Math.min(1,sp/240);
-    if(d.t.length>4){ctx.beginPath();ctx.moveTo(d.t[0],d.t[1]);for(let i=2;i<d.t.length;i+=2)ctx.lineTo(d.t[i],d.t[i+1]);ctx.strokeStyle=`rgba(${d.c},${.08+.32*fast})`;ctx.lineWidth=1;ctx.stroke();}
-    ctx.fillStyle=`rgba(${d.c},${.35+.5*fast})`;ctx.beginPath();ctx.arc(d.x,d.y,1.1+.5*fast,0,7);ctx.fill();}
+    const fast=Math.min(1,sp/240),key=(d.c===TEAL?0:3)+(fast<.2?0:fast<.6?1:2);(B[key]||(B[key]=[])).push(d);}
+  // One trail path and one dot path per colour and speed band.
+  for(let key=0;key<6;key++){const L=B[key];if(!L)continue;const c=key<3?TEAL:TINT,f=[.1,.4,.85][key%3];
+    ctx.beginPath();for(const d of L)if(d.t.length>4){ctx.moveTo(d.t[0],d.t[1]);for(let i=2;i<d.t.length;i+=2)ctx.lineTo(d.t[i],d.t[i+1]);}
+    ctx.strokeStyle=`rgba(${c},${.08+.32*f})`;ctx.lineWidth=1;ctx.stroke();
+    ctx.beginPath();const r=1.1+.5*f;for(const d of L){ctx.moveTo(d.x+r,d.y);ctx.arc(d.x,d.y,r,0,7);}
+    ctx.fillStyle=`rgba(${c},${.35+.5*f})`;ctx.fill();}
   if(src){const g=40+90*charge;ctx.globalAlpha=.35+.55*charge;ctx.drawImage(sprite(charge>.6?WHITE:TEAL),src.x-g/2,src.y-g/2,g,g);ctx.globalAlpha=1;
     if(charge>.02){ctx.beginPath();ctx.arc(src.x,src.y,26,-Math.PI/2,-Math.PI/2+charge*2*Math.PI);ctx.strokeStyle=`rgba(${TINT},.7)`;ctx.lineWidth=2;ctx.stroke();}}
 }
@@ -185,16 +200,16 @@ function drawSystem(s,dt){
   const near=well.on&&s.state!=='dying'&&Math.abs(well.x-cx)<s.ex&&Math.abs(well.y-cy)<s.ey;s.hl+=((near?1:0)-s.hl)*Math.min(1,dt*4);
   const spin=s.state==='dying'&&s.crunch?1+3*Math.max(0,s.die):1;
   const adv=dt/SPU*(1+.8*s.hl)*(s.state==='born'?.6+.4*grow:1)*spin;s.ph=(s.ph+adv)%T;s.hist=Math.min(s.tr,s.hist+adv);
-  const R=s.R*grow*(1+.04*s.hl),cs=s.cs,sn=s.sn,u=s.ph/T*S,Ls=Math.max(2,s.hist/T*S),K=18,base=alpha*(.7+.3*s.hl),wid=Math.max(1.3,s.R/62);
+  const R=s.R*grow*(1+.04*s.hl),cs=s.cs,sn=s.sn,u=s.ph/T*S,Ls=Math.max(2,s.hist/T*S),Q=TIERS[tier],K=Q.K,base=alpha*(.7+.3*s.hl),wid=Math.max(1.3,s.R/62);
   if(R<.5)return {cx,cy};
   const X=(i,b)=>{i=((i%S)+S)%S;const x=P[i*6+2*b],y=P[i*6+2*b+1];return [cx+(x*cs-y*sn)*R,cy-(x*sn+y*cs)*R];};
   for(let b=0;b<3;b++){const c=s.cols[b],h0=Math.floor(u),f=u-h0,a0=X(h0,b),a1=X(h0+1,b),hx=a0[0]+(a1[0]-a0[0])*f,hy=a0[1]+(a1[1]-a0[1])*f,st=Math.floor(u-Ls);
     for(let k=0;k<K;k++){const i0=st+Math.floor(Ls*k/K),i1=st+Math.floor(Ls*(k+1)/K),q=(k+1)/K;
       ctx.beginPath();let p=X(i0,b),lx=p[0],ly=p[1];ctx.moveTo(lx,ly);
-      for(let i=i0+1;i<i1;i++){p=X(i,b);if(Math.abs(p[0]-lx)+Math.abs(p[1]-ly)>1.6){ctx.lineTo(p[0],p[1]);lx=p[0];ly=p[1];}}
+      for(let i=i0+1;i<i1;i++){p=X(i,b);if(Math.abs(p[0]-lx)+Math.abs(p[1]-ly)>Q.skip){ctx.lineTo(p[0],p[1]);lx=p[0];ly=p[1];}}
       if(k===K-1)ctx.lineTo(hx,hy);else{p=X(i1,b);ctx.lineTo(p[0],p[1]);}
       ctx.strokeStyle=`rgba(${c},${base*q**1.7*.9})`;ctx.lineWidth=wid*(.3+.7*q);ctx.stroke();
-      if(k>K*.6){ctx.strokeStyle=`rgba(${c},${base*q*q*.1})`;ctx.lineWidth=wid*5;ctx.stroke();}}
+      if(k>=K-Q.glow){ctx.strokeStyle=`rgba(${c},${base*q*q*.14})`;ctx.lineWidth=wid*5;ctx.stroke();}}
     const g=wid*(14+6*s.hl);ctx.globalAlpha=Math.min(1,base);ctx.drawImage(sprite(c),hx-g/2,hy-g/2,g,g);ctx.globalAlpha=1;
     ctx.fillStyle=`rgba(255,255,255,${base})`;ctx.beginPath();ctx.arc(hx,hy,wid*.9,0,7);ctx.fill();}
   return {cx,cy};
@@ -212,7 +227,7 @@ function drawO(dt){if(!ox)return;const OS=oc.clientWidth;if(!OS)return;oSpeed+=(
 
 function render(dt){
   if(++frameN%30===0)cardRect();
-  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.drawImage(bg,0,0,W,H);ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.setTransform(DPR,0,0,DPR,0,0);ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.lineJoin='round';
   const src=reduce?null:stepWell(dt);let best=null;
   for(const s of SYS){const g=drawSystem(s,dt);if(s.hl>.5&&s.state==='live'&&(!best||s.hl>best.s.hl))best={s,...g};}
   SYS=SYS.filter(s=>{if(s.state==='dying'&&s.die>=1){if(s.crunch)flashes.push({x:s.cx,y:s.cy,t:0,R:s.R*.3,small:true});return false;}return true;});
@@ -227,7 +242,10 @@ function staticSky(){SYS=[];for(const [x,y] of phone?[[.3,.14],[.72,.3]]:[[.62,.
   if(p)SYS.push({...p,cx:p.x,cy:p.y,fx:p.x,fy:p.y,cols:[TEAL,WHITE,TINT],ph:rnd(0,p.o.T),hist:9,age:9,state:'live',die:0,hl:0,tr:trailOf(p.o)});}
   hint.style.display='none';render(0);}
 function loop(t){if(!running)return;if(!ov.classList.contains('open')||!document.body.contains(ov)){running=false;return;}
-  const dt=Math.min(.05,(t-last)/1000);last=t;render(dt);requestAnimationFrame(loop);}
+  const raw=t-last,dt=Math.min(.05,raw/1000);last=t;render(dt);
+  // Judge only while there is real work on screen and the tab is visible.
+  if(liveN()>=2&&raw<500&&tier<TIERS.length-1){perf.push(raw);if(perf.length>=90){perf.sort((a,b)=>a-b);if(perf[45]>21){tier++;setCanvas();}perf=[];}}
+  requestAnimationFrame(loop);}
 
 function start(el){
   if(!el)return;if(!ov)build(el);
@@ -237,5 +255,5 @@ function start(el){
 }
 function stop(){running=false;}
 return {start,stop,crunch,bang:(x,y)=>bang(x,y),get count(){return liveN();},
-  boxes:()=>SYS.map(s=>({k:s.o.k,state:s.state,l:Math.round(s.cx-s.ex),t:Math.round(s.cy-s.ey),r:Math.round(s.cx+s.ex),b:Math.round(s.cy+s.ey)}))};
+  get tier(){return tier;},setTier(n){tier=Math.max(0,Math.min(TIERS.length-1,n));setCanvas();},boxes:()=>SYS.map(s=>({k:s.o.k,state:s.state,l:Math.round(s.cx-s.ex),t:Math.round(s.cy-s.ey),r:Math.round(s.cx+s.ex),b:Math.round(s.cy+s.ey)}))};
 })();
