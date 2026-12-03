@@ -203,6 +203,8 @@ function hdRemove(i){hireDashCfg.splice(i,1);hireDashSave();renderHireDash();}
 function hdAddChart(){const g=id=>document.getElementById(id).value;const w={m:g('hdw-m'),g:g('hdw-g'),t:g('hdw-t')};const s=g('hdw-s');if(s&&s!=='all')w.s=s;hireDashCfg.push(w);hireDashSave();renderHireDash();}
 function hdAddList(){hireDashCfg.push({t:'list',l:document.getElementById('hdw-l').value});hireDashSave();renderHireDash();}
 function hdReset(){if(!confirm('Put the dashboard back to the standard set of widgets? This changes it for everyone.'))return;hireDashCfg=DEFAULT_HIRE_DASH.map(w=>Object.assign({},w));hireDashSave();renderHireDash();}
+// Widget changes are shared by everyone → only logins with 🎨 Customise look (3 Dec 2026).
+function hdCanEdit(){return typeof covaseCanSee!=='function'||covaseCanSee('customise');}
 function renderHireDash(){
   const el=document.getElementById('hire-dash');if(!el)return;
   if(!hireDashCfg){loadHireDashCfg().then(renderHireDash);return;}
@@ -211,13 +213,13 @@ function renderHireDash(){
   const rows=hdFiltered();
   const sel='font-size:12px;padding:5px;border:1px solid var(--n200);border-radius:6px';
   const ctl='cursor:pointer;color:var(--n300);font-size:12px;padding:0 3px';
-  const widgets=hireDashCfg.map((w,i)=>'<div class="clm-dash-card"'+(w.wide?' style="grid-column:1/-1"':'')+'><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><div class="clm-dash-title" style="cursor:pointer" title="Edit this widget" onclick="hdEdOpen('+i+')">'+esc(hdWidgetTitle(w))+'</div>'
-    +'<span style="white-space:nowrap"><span style="'+ctl+';color:var(--n400)" title="Edit chart, axes, key and colours" onclick="hdEdOpen('+i+')">✎</span>'+(i>0?'<span style="'+ctl+'" title="Move earlier" onclick="hdMove('+i+',-1)">‹</span>':'')+(i<hireDashCfg.length-1?'<span style="'+ctl+'" title="Move later" onclick="hdMove('+i+',1)">›</span>':'')+'<span style="'+ctl+'" title="Remove widget" onclick="hdRemove('+i+')">✕</span></span></div>'
+  const widgets=hireDashCfg.map((w,i)=>'<div class="clm-dash-card"'+(w.wide?' style="grid-column:1/-1"':'')+'><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><div class="clm-dash-title" style="'+(hdCanEdit()?'cursor:pointer':'')+'" title="'+(hdCanEdit()?'Edit this widget':'')+'" onclick="if(hdCanEdit())hdEdOpen('+i+')">'+esc(hdWidgetTitle(w))+'</div>'
+    +'<span class="cust-only" style="white-space:nowrap"><span style="'+ctl+';color:var(--n400)" title="Edit chart, axes, key and colours" onclick="hdEdOpen('+i+')">✎</span>'+(i>0?'<span style="'+ctl+'" title="Move earlier" onclick="hdMove('+i+',-1)">‹</span>':'')+(i<hireDashCfg.length-1?'<span style="'+ctl+'" title="Move later" onclick="hdMove('+i+',1)">›</span>':'')+'<span style="'+ctl+'" title="Remove widget" onclick="hdRemove('+i+')">✕</span></span></div>'
     +hdWidgetBody(w,rows)+'</div>').join('');
   const o=obj=>Object.entries(obj).map(([k,v])=>'<option value="'+k+'">'+esc(typeof v==='string'?v:v.label)+'</option>').join('');
   const cap=(allHires||[]).length>=500?'<div style="font-size:11px;color:var(--n400);margin-top:10px">Based on the latest 500 bookings by start date.</div>':'';
   el.innerHTML=hdTiles()
-    +'<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap"><span style="font-size:11px;color:var(--n500);font-weight:700">ADD CHART:</span>'
+    +'<div class="cust-only"><div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap"><span style="font-size:11px;color:var(--n500);font-weight:700">ADD CHART:</span>'
     +'<select id="hdw-m" style="'+sel+'">'+o(HIRE_METRICS)+'</select><span style="font-size:11px;color:var(--n500)">by</span>'
     +'<select id="hdw-g" style="'+sel+'">'+o(HIRE_GROUPS)+'</select><span style="font-size:11px;color:var(--n500)">as</span>'
     +'<select id="hdw-t" style="'+sel+'">'+o(HIRE_CHART_TYPES)+'</select><span style="font-size:11px;color:var(--n500)">for</span>'
@@ -226,7 +228,7 @@ function renderHireDash(){
     +'<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap"><span style="font-size:11px;color:var(--n500);font-weight:700">ADD LIST:</span>'
     +'<select id="hdw-l" style="'+sel+'">'+o(HIRE_LISTS)+'</select>'
     +'<button class="topbar-btn" onclick="hdAddList()">＋ Add</button>'
-    +'<button class="topbar-btn" style="margin-left:auto" onclick="hdReset()">↺ Standard widgets</button></div>'
+    +'<button class="topbar-btn" style="margin-left:auto" onclick="hdReset()">↺ Standard widgets</button></div></div>'
     +'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px">'+(widgets||'<div style="font-size:12px;color:var(--n400)">No widgets — add one above.</div>')+'</div>'
     +cap;
 }
