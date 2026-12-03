@@ -1,7 +1,7 @@
 # Moving Covase Tools off GitHub Pages (Dec 2026)
 
 Done so far (2 Dec 2026):
-- Cloudflare Pages project `covase-tools` deploys `main`; tools.covase.co.uk and portal.covase.co.uk are CNAMEs at 34SP → covase-tools.pages.dev, both Active with SSL.
+- Cloudflare Pages project `covase-tools` deploys `main`; tools.covase.co.uk, portal.covase.co.uk (and orbis.covase.co.uk, the staff name from 2 Dec) are CNAMEs at 34SP → covase-tools.pages.dev, both Active with SSL.
 - n8n: only the WLC Price Feed webhook restricted origins; it now allows github.io + tools. + portal. + covase-tools.pages.dev (published 2 Dec). Every other browser-called webhook already allows `*`.
 - Supabase: Edge Functions answer `*`; sign-in is password-only (no email redirect links), so Auth settings need no change.
 - Code (this branch): `index.html` front door, `tools/build-site.sh`, licence links → portal.covase.co.uk, client/staff hand-off links between the two addresses.
