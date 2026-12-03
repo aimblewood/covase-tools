@@ -76,3 +76,52 @@ async function saveSettingsKeys(ev){
 }
 
 window.EXTRA_VIEW_LOADERS=Object.assign(window.EXTRA_VIEW_LOADERS||{},{settings:loadSettings});
+
+// ─── ORBIS COLOURS (Simon, 3 Dec 2026) ───
+// The three orbiting bodies are the three brands: Covase teal, ORBIS (white, or the
+// older ORBIS orange) and Perx lime. Shared in covase_config 'orbis_colours'
+// {body:[hex,hex,hex]}; each computer keeps a copy (orbisSky.setColours) so the
+// sign-in sky, drawn before anyone signs in, uses them too. 🎨 Customise look only.
+const OC_NAMES=['Covase','ORBIS','Perx'];
+const OC_PRESETS=[
+  ['Covase · ORBIS white · Perx',['#03d3c6','#ffffff','#a7eb52']],
+  ['Covase · ORBIS orange · Perx',['#03d3c6','#ff7650','#a7eb52']],
+  ['Original (teal, white, lilac)',['#03d3c6','#ffffff','#b9b6ef']]
+];
+let ocSaved=null,ocDraft=null;
+async function loadOrbisColours(){
+  if(typeof orbisSky==='undefined')return;
+  try{const rows=await sbReq('covase_config?key=eq.orbis_colours&select=value');
+    const v=Array.isArray(rows)&&rows[0]&&rows[0].value;
+    if(v&&Array.isArray(v.body))orbisSky.setColours(v.body);}catch(e){/* keep this computer's copy */}
+}
+function ocRender(){
+  document.getElementById('oc-rows').innerHTML=ocDraft.map((c,i)=>`<label style="display:flex;align-items:center;gap:10px">
+    <input type="color" value="${c}" oninput="ocPick(${i},this.value)" style="width:42px;height:32px;padding:0;border:none;background:none;cursor:pointer">
+    <span style="width:62px;font-weight:600;font-size:13px">${OC_NAMES[i]}</span>
+    <input type="text" value="${c}" maxlength="7" spellcheck="false" onchange="ocPick(${i},this.value)" style="width:100px;font-family:monospace">
+  </label>`).join('');
+  document.getElementById('oc-presets').innerHTML=OC_PRESETS.map(([n,cols],k)=>`<button type="button" class="btn-secondary-modal" style="display:flex;gap:6px;align-items:center" onclick="ocSet(OC_PRESETS[${k}][1])">${cols.map(c=>`<span style="width:12px;height:12px;border-radius:50%;background:${c};box-shadow:0 0 0 1px rgba(0,0,0,.15)"></span>`).join('')}${esc(n)}</button>`).join('');
+  orbisSky.markSvg(ocDraft).then(u=>{const im=document.getElementById('oc-preview');if(im)im.src=u;});
+}
+function ocPick(i,v){v=String(v||'').trim();if(!v.startsWith('#'))v='#'+v;
+  if(/^#[0-9a-f]{3}$/i.test(v))v='#'+v.slice(1).split('').map(x=>x+x).join('');
+  if(!/^#[0-9a-f]{6}$/i.test(v)){toast('Colours look like #03d3c6','error');ocRender();return;}
+  ocDraft[i]=v.toLowerCase();orbisSky.setColours(ocDraft,false);ocRender();}
+function ocSet(cols){ocDraft=cols.slice();orbisSky.setColours(ocDraft,false);ocRender();}
+function openOrbisColours(){
+  if(typeof orbisSky==='undefined')return;
+  if(!covaseCanSee('customise')){toast('Customising the look isn\'t switched on for your login — ask Simon','error');return;}
+  ocSaved=orbisSky.colours;ocDraft=ocSaved.slice();ocRender();
+  document.getElementById('orbis-colours-modal').classList.add('open');
+}
+function closeOrbisColours(){if(ocSaved)orbisSky.setColours(ocSaved,false);ocSaved=null;document.getElementById('orbis-colours-modal').classList.remove('open');}
+async function saveOrbisColours(){
+  const b=document.getElementById('oc-save');b.disabled=true;
+  try{await sbReq('covase_config',{method:'POST',body:{key:'orbis_colours',value:{body:ocDraft},updated_at:new Date().toISOString()},prefer:'resolution=merge-duplicates,return=minimal'});
+    orbisSky.setColours(ocDraft);ocSaved=null;document.getElementById('orbis-colours-modal').classList.remove('open');
+    toast('ORBIS colours saved — everyone gets them next time they open ORBIS','success');}
+  catch(e){toast('Couldn\'t save: '+e.message,'error');}
+  finally{b.disabled=false;}
+}
+loadOrbisColours();
