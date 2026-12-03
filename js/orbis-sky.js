@@ -18,7 +18,13 @@
 // js/orbis-orbits.js after the form is on screen; until then only the three drawn
 // ones (Lagrange, two close pairs) can be born.
 window.orbisSky=(()=>{
-const TEAL=[3,211,198],WHITE=[255,255,255],TINT=[185,182,239],SPU=1.4,GAP=22,EDGE=26,DATA='js/orbis-orbits.js?v=1';
+// Body colours = the three brands (Simon, 3 Dec 2026): Covase teal, ORBIS white, Perx lime.
+// Editable in 🎨 Customise look → ORBIS colours (shared covase_config 'orbis_colours');
+// this computer keeps a copy so the sign-in sky can use them before anyone signs in.
+const DEFCOLS=['#03d3c6','#ffffff','#a7eb52'],CKEY='covase_orbis_colours',okHex=h=>/^#[0-9a-f]{6}$/i.test(h||''),hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function readCols(){try{const v=JSON.parse(localStorage.getItem(CKEY)||'null');if(Array.isArray(v)&&v.length===3&&v.every(okHex))return v.map(x=>x.toLowerCase());}catch(e){}return DEFCOLS.slice();}
+let HEX=readCols(),COLS=HEX.map(hexRgb);
+const WHITE=[255,255,255],TINT=[185,182,239],SPU=1.4,GAP=22,EDGE=26,DATA='js/orbis-orbits.js?v=1';
 const rnd=(a,b)=>a+Math.random()*(b-a),ease=t=>1-(1-t)**3,easeIO=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -102,7 +108,7 @@ function makeBg(){const d=Math.min(devicePixelRatio||1,2);bgc.width=W*d;bgc.heig
   for(let i=0;i<W*H/2600;i++){b.fillStyle=`rgba(255,255,255,${.08+r()*.35})`;b.beginPath();b.arc(r()*W,r()*H,r()*1.1+.2,0,7);b.fill();}}
 const SPR={};function sprite(c){const k=c.join();if(SPR[k])return SPR[k];const s=document.createElement('canvas');s.width=s.height=64;const x=s.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);
   g.addColorStop(0,`rgba(${c},1)`);g.addColorStop(.18,`rgba(${c},.55)`);g.addColorStop(.45,`rgba(${c},.12)`);g.addColorStop(1,`rgba(${c},0)`);x.fillStyle=g;x.fillRect(0,0,64,64);return SPR[k]=s;}
-function makeDust(){const n=phone?55:130;dust=Array.from({length:n},()=>{const a=rnd(0,7),sp=rnd(6,16);return {x:rnd(0,W),y:rnd(0,H),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,bx:Math.cos(a)*sp,by:Math.sin(a)*sp,t:[],c:Math.random()<.35?TEAL:TINT};});}
+function makeDust(){const n=phone?55:130;dust=Array.from({length:n},()=>{const a=rnd(0,7),sp=rnd(6,16);return {x:rnd(0,W),y:rnd(0,H),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,bx:Math.cos(a)*sp,by:Math.sin(a)*sp,t:[],c:Math.random()<.35?0:1};});}
 function cardRect(){const r=card.getBoundingClientRect(),o=ov.getBoundingClientRect();CR={l:r.left-o.left,t:r.top-o.top,r:r.right-o.left,b:r.bottom-o.top};
   // The hint / Big crunch strip is kept clear like the card (it spans the top edge on phones).
   const f=foot.getBoundingClientRect();FR={l:Math.min(f.left-o.left,phone?0:W-260),t:f.top-o.top-6,r:f.right-o.left+6,b:f.bottom-o.top+6};}
@@ -136,9 +142,9 @@ function bang(px,py){
   if(!p){flashes.push({x:px,y:py,t:0,R:40,small:true});near.forEach(d=>{const a=Math.atan2(d.y-py,d.x-px);d.vx=Math.cos(a)*rnd(80,160);d.vy=Math.sin(a)*rnd(80,160);});return;}
   flashes.push({x:px,y:py,t:0,R:p.R});
   near.forEach(d=>{const a=Math.atan2(d.y-py,d.x-px)+rnd(-.3,.3),v=rnd(320,780);d.vx=Math.cos(a)*v;d.vy=Math.sin(a)*v;d.t=[];});
-  for(let i=0;i<34;i++){const a=rnd(0,7),v=rnd(200,900);sparks.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rnd(.4,1),age:0,c:[TEAL,WHITE,TINT][i%3]});}
-  const cols=[TEAL,WHITE,TINT].sort(()=>Math.random()-.5);
-  SYS.push({...p,cx:p.x,cy:p.y,fx:px,fy:py,cols,ph:rnd(0,p.o.T),hist:0,age:0,state:'born',die:0,hl:0,tr:trailOf(p.o)});
+  for(let i=0;i<34;i++){const a=rnd(0,7),v=rnd(200,900);sparks.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:rnd(.4,1),age:0,c:i%3});}
+  const ord=[0,1,2].sort(()=>Math.random()-.5);
+  SYS.push({...p,cx:p.x,cy:p.y,fx:px,fy:py,ord,ph:rnd(0,p.o.T),hist:0,age:0,state:'born',die:0,hl:0,tr:trailOf(p.o)});
   hint.style.opacity=0;
 }
 // Big crunch: every orbit falls back into its own centre, one after another.
@@ -171,25 +177,25 @@ function drawDust(dt,src){
     d.x+=d.vx*dt;d.y+=d.vy*dt;
     if(d.x<-20||d.x>W+20||d.y<-20||d.y>H+20){d.x=(d.x+W+40)%(W+40)-20;d.y=(d.y+H+40)%(H+40)-20;d.t=[];}
     d.t.push(d.x,d.y);if(d.t.length>28)d.t.splice(0,2);
-    const fast=Math.min(1,sp/240),key=(d.c===TEAL?0:3)+(fast<.2?0:fast<.6?1:2);(B[key]||(B[key]=[])).push(d);}
+    const fast=Math.min(1,sp/240),key=(d.c===0?0:3)+(fast<.2?0:fast<.6?1:2);(B[key]||(B[key]=[])).push(d);}
   // One trail path and one dot path per colour and speed band.
-  for(let key=0;key<6;key++){const L=B[key];if(!L)continue;const c=key<3?TEAL:TINT,f=[.1,.4,.85][key%3];
+  for(let key=0;key<6;key++){const L=B[key];if(!L)continue;const c=key<3?COLS[0]:TINT,f=[.1,.4,.85][key%3];
     ctx.beginPath();for(const d of L)if(d.t.length>4){ctx.moveTo(d.t[0],d.t[1]);for(let i=2;i<d.t.length;i+=2)ctx.lineTo(d.t[i],d.t[i+1]);}
     ctx.strokeStyle=`rgba(${c},${.08+.32*f})`;ctx.lineWidth=1;ctx.stroke();
     ctx.beginPath();const r=1.1+.5*f;for(const d of L){ctx.moveTo(d.x+r,d.y);ctx.arc(d.x,d.y,r,0,7);}
     ctx.fillStyle=`rgba(${c},${.35+.5*f})`;ctx.fill();}
-  if(src){const g=40+90*charge;ctx.globalAlpha=.35+.55*charge;ctx.drawImage(sprite(charge>.6?WHITE:TEAL),src.x-g/2,src.y-g/2,g,g);ctx.globalAlpha=1;
+  if(src){const g=40+90*charge;ctx.globalAlpha=.35+.55*charge;ctx.drawImage(sprite(charge>.6?WHITE:COLS[0]),src.x-g/2,src.y-g/2,g,g);ctx.globalAlpha=1;
     if(charge>.02){ctx.beginPath();ctx.arc(src.x,src.y,26,-Math.PI/2,-Math.PI/2+charge*2*Math.PI);ctx.strokeStyle=`rgba(${TINT},.7)`;ctx.lineWidth=2;ctx.stroke();}}
 }
 function drawFlashes(dt){
   flashes=flashes.filter(f=>(f.t+=dt)<1.1);
   for(const f of flashes){const u=Math.min(1,f.t/1.1),big=f.small?.35:1,g=(60+420*ease(u))*big;
     ctx.globalAlpha=(1-u)**2.2*big;ctx.drawImage(sprite(WHITE),f.x-g/2,f.y-g/2,g,g);ctx.globalAlpha=1;
-    ctx.beginPath();ctx.arc(f.x,f.y,f.R*2*ease(u),0,7);ctx.strokeStyle=`rgba(${TEAL},${(1-u)*.8})`;ctx.lineWidth=3*(1-u)+.5;ctx.stroke();
+    ctx.beginPath();ctx.arc(f.x,f.y,f.R*2*ease(u),0,7);ctx.strokeStyle=`rgba(${COLS[0]},${(1-u)*.8})`;ctx.lineWidth=3*(1-u)+.5;ctx.stroke();
     ctx.beginPath();ctx.arc(f.x,f.y,f.R*1.3*ease(Math.min(1,u*1.4)),0,7);ctx.strokeStyle=`rgba(255,255,255,${(1-u)**2*.6})`;ctx.lineWidth=1.5;ctx.stroke();}
   sparks=sparks.filter(s=>(s.age+=dt)<s.life);
   for(const s of sparks){const u=s.age/s.life,dr=Math.pow(.15,dt);s.vx*=dr;s.vy*=dr;const x0=s.x,y0=s.y;s.x+=s.vx*dt;s.y+=s.vy*dt;
-    ctx.beginPath();ctx.moveTo(x0-s.vx*.03,y0-s.vy*.03);ctx.lineTo(s.x,s.y);ctx.strokeStyle=`rgba(${s.c},${1-u})`;ctx.lineWidth=1.6;ctx.stroke();}
+    ctx.beginPath();ctx.moveTo(x0-s.vx*.03,y0-s.vy*.03);ctx.lineTo(s.x,s.y);ctx.strokeStyle=`rgba(${COLS[s.c]},${1-u})`;ctx.lineWidth=1.6;ctx.stroke();}
 }
 function drawSystem(s,dt){
   const o=s.o,P=pts(o),S=o.S,T=o.T;
@@ -203,7 +209,7 @@ function drawSystem(s,dt){
   const R=s.R*grow*(1+.04*s.hl),cs=s.cs,sn=s.sn,u=s.ph/T*S,Ls=Math.max(2,s.hist/T*S),Q=TIERS[tier],K=Q.K,base=alpha*(.7+.3*s.hl),wid=Math.max(1.3,s.R/62);
   if(R<.5)return {cx,cy};
   const X=(i,b)=>{i=((i%S)+S)%S;const x=P[i*6+2*b],y=P[i*6+2*b+1];return [cx+(x*cs-y*sn)*R,cy-(x*sn+y*cs)*R];};
-  for(let b=0;b<3;b++){const c=s.cols[b],h0=Math.floor(u),f=u-h0,a0=X(h0,b),a1=X(h0+1,b),hx=a0[0]+(a1[0]-a0[0])*f,hy=a0[1]+(a1[1]-a0[1])*f,st=Math.floor(u-Ls);
+  for(let b=0;b<3;b++){const c=COLS[s.ord[b]],h0=Math.floor(u),f=u-h0,a0=X(h0,b),a1=X(h0+1,b),hx=a0[0]+(a1[0]-a0[0])*f,hy=a0[1]+(a1[1]-a0[1])*f,st=Math.floor(u-Ls);
     for(let k=0;k<K;k++){const i0=st+Math.floor(Ls*k/K),i1=st+Math.floor(Ls*(k+1)/K),q=(k+1)/K;
       ctx.beginPath();let p=X(i0,b),lx=p[0],ly=p[1];ctx.moveTo(lx,ly);
       for(let i=i0+1;i<i1;i++){p=X(i,b);if(Math.abs(p[0]-lx)+Math.abs(p[1]-ly)>Q.skip){ctx.lineTo(p[0],p[1]);lx=p[0];ly=p[1];}}
@@ -220,7 +226,7 @@ let oSpin=0,oFast=0,oSpeed=1;
 function drawO(dt){if(!ox)return;const OS=oc.clientWidth;if(!OS)return;oSpeed+=((oFast?3.2:1)-oSpeed)*Math.min(1,dt*3);oSpin+=dt*(2*Math.PI/7)*oSpeed;
   ox.setTransform(DPR,0,0,DPR,0,0);ox.clearRect(0,0,OS,OS);const c=OS/2,w=OS*.12,R=c-w*.95,len=Math.PI*2/3*.93,K=26;
   ox.strokeStyle='rgba(255,255,255,.1)';ox.lineWidth=w;ox.beginPath();ox.arc(c,c,R,0,7);ox.stroke();ox.globalCompositeOperation='lighter';
-  [TEAL,WHITE,TINT].forEach((col,i)=>{const hd=-oSpin+i*2*Math.PI/3;
+  COLS.forEach((col,i)=>{const hd=-oSpin+i*2*Math.PI/3;
     for(let k=0;k<K;k++){const u=(k+1)/K;ox.beginPath();ox.arc(c,c,R,hd+len*(1-k/K),hd+len*(1-(k+1)/K),true);ox.strokeStyle=`rgba(${col},${u**1.6})`;ox.lineWidth=w*(.45+.55*u);ox.stroke();}
     const hx=c+R*Math.cos(hd),hy=c+R*Math.sin(hd),g=w*3.6;ox.drawImage(sprite(col),hx-g/2,hy-g/2,g,g);ox.fillStyle='#fff';ox.beginPath();ox.arc(hx,hy,w*.62,0,7);ox.fill();});
   ox.globalCompositeOperation='source-over';}
@@ -239,7 +245,7 @@ function render(dt){
   drawO(dt);
 }
 function staticSky(){SYS=[];for(const [x,y] of phone?[[.3,.14],[.72,.3]]:[[.62,.25],[.78,.62],[.5,.82]]){const p=plan(x*W,y*H,200);
-  if(p)SYS.push({...p,cx:p.x,cy:p.y,fx:p.x,fy:p.y,cols:[TEAL,WHITE,TINT],ph:rnd(0,p.o.T),hist:9,age:9,state:'live',die:0,hl:0,tr:trailOf(p.o)});}
+  if(p)SYS.push({...p,cx:p.x,cy:p.y,fx:p.x,fy:p.y,ord:[0,1,2],ph:rnd(0,p.o.T),hist:9,age:9,state:'live',die:0,hl:0,tr:trailOf(p.o)});}
   hint.style.display='none';render(0);}
 function loop(t){if(!running)return;if(!ov.classList.contains('open')||!document.body.contains(ov)){running=false;return;}
   const raw=t-last,dt=Math.min(.05,raw/1000);last=t;render(dt);
@@ -254,6 +260,21 @@ function start(el){
   requestAnimationFrame(t=>{resize();if(reduce){loadData();return;}running=true;last=t;requestAnimationFrame(loop);setTimeout(loadData,600);});
 }
 function stop(){running=false;}
-return {start,stop,crunch,bang:(x,y)=>bang(x,y),get count(){return liveN();},
+// Sidebar O + tab icon follow the colours: the static SVGs are drawn in the default
+// colours, so swap those three for the chosen ones and hand back a data: URL.
+const SVGT={};
+async function markSvg(cols,tile){cols=cols||HEX;const f=tile?'img/orbis-icon.svg':'img/orbis-mark.svg';
+  if(!SVGT[f])SVGT[f]=fetch(f).then(r=>r.text());let t=await SVGT[f];
+  DEFCOLS.forEach((c,i)=>{t=t.split('"'+c+'"').join('"@'+i+'@"');});cols.forEach((c,i)=>{t=t.split('"@'+i+'@"').join('"'+c+'"');});
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(t);}
+async function applyMarks(){try{const def=HEX.join()===DEFCOLS.join(),img=document.querySelector('.sb-logo-mark img'),ic=document.querySelector('link[rel="icon"][type="image/svg+xml"]');
+  if(img)img.src=def?'img/orbis-mark.svg':await markSvg(HEX);if(ic)ic.href=def?'img/orbis-icon.svg':await markSvg(HEX,true);}catch(e){}}
+// keep=false → preview only (nothing remembered on this computer).
+function setColours(arr,keep){if(!Array.isArray(arr)||arr.length!==3||!arr.every(okHex))return false;
+  HEX=arr.map(x=>x.toLowerCase());COLS=HEX.map(hexRgb);
+  if(keep!==false)try{localStorage.setItem(CKEY,JSON.stringify(HEX));}catch(e){}
+  applyMarks();return true;}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',applyMarks);else applyMarks();
+return {start,stop,crunch,setColours,markSvg,get colours(){return HEX.slice();},defaults:DEFCOLS.slice(),bang:(x,y)=>bang(x,y),get count(){return liveN();},
   get tier(){return tier;},setTier(n){tier=Math.max(0,Math.min(TIERS.length-1,n));setCanvas();},boxes:()=>SYS.map(s=>({k:s.o.k,state:s.state,l:Math.round(s.cx-s.ex),t:Math.round(s.cy-s.ey),r:Math.round(s.cx+s.ex),b:Math.round(s.cy+s.ey)}))};
 })();
