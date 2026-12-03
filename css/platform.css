@@ -63,7 +63,7 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--n800);line-he
   body.sb-collapsed .sidebar{overflow-x:hidden;scrollbar-width:none}
   body.sb-collapsed .sidebar::-webkit-scrollbar{display:none}
   body.sb-collapsed .sb-logo{flex-direction:column;padding:16px 0 10px;gap:6px}
-  body.sb-collapsed .sb-logo-text,body.sb-collapsed .sb-logo>img{display:none}
+  body.sb-collapsed .sb-logo-text{display:none}
   body.sb-collapsed .sb-collapse{position:static;transform:scaleX(-1)}
   body.sb-collapsed .sb-section-label{display:none}
   body.sb-collapsed .sb-section{margin:0}
