@@ -18,7 +18,7 @@
 // js/orbis-orbits.js after the form is on screen; until then only the three drawn
 // ones (Lagrange, two close pairs) can be born.
 window.orbisSky=(()=>{
-const TEAL=[3,211,198],WHITE=[255,255,255],TINT=[185,182,239],SPU=1.4,GAP=22,EDGE=14,DATA='js/orbis-orbits.js?v=1';
+const TEAL=[3,211,198],WHITE=[255,255,255],TINT=[185,182,239],SPU=1.4,GAP=22,EDGE=26,DATA='js/orbis-orbits.js?v=1';
 const rnd=(a,b)=>a+Math.random()*(b-a),ease=t=>1-(1-t)**3,easeIO=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -63,7 +63,7 @@ const CSS=`
  #auth-overlay.orbis .auth-card{padding:24px 22px 20px}.orbis-word{font-size:52px}
  .orbis-foot{top:calc(14px + env(safe-area-inset-top,0px));bottom:auto;left:16px;right:16px;justify-content:space-between}.orbis-hd{display:none}.orbis-hm{display:inline}}`;
 
-let ov=null,cv,ctx,card,tag,hint,btn,oc,ox,W=0,H=0,DPR=1,phone=false,bg=null,CR={l:0,t:0,r:0,b:0};
+let ov=null,cv,ctx,card,tag,hint,btn,foot,oc,ox,W=0,H=0,DPR=1,phone=false,bg=null,CR={l:0,t:0,r:0,b:0},FR={l:0,t:0,r:0,b:0};
 let SYS=[],dust=[],sparks=[],flashes=[],recent=[],running=false,last=0,frameN=0;
 const MAX=()=>phone?3:7;
 
@@ -76,7 +76,7 @@ function build(el){
   if(brand)brand.innerHTML='<div class="orbis-word" role="img" aria-label="ORBIS"><canvas class="orbis-o" aria-hidden="true"></canvas><span aria-hidden="true">RBIS</span></div><div class="orbis-by">by <img src="img/covase-logo.png" alt="Covase"></div>';
   oc=el.querySelector('.orbis-o');ox=oc&&oc.getContext('2d');
   tag=document.createElement('div');tag.className='orbis-tag';el.appendChild(tag);
-  const foot=document.createElement('div');foot.className='orbis-foot';
+  foot=document.createElement('div');foot.className='orbis-foot';
   foot.innerHTML='<span class="orbis-hint"><span class="orbis-hd">Hold your pointer still in the sky to gather the stars</span><span class="orbis-hm">Touch and hold the sky</span></span>'+
     '<button type="button" class="orbis-crunch" title="Pull every orbit back in and start again with an empty sky"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2" fill="currentColor"/><path d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M3.4 3.4l2.1 2.1M10.5 10.5l2.1 2.1M12.6 3.4l-2.1 2.1M5.5 10.5l-2.1 2.1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>Big crunch</button>';
   el.appendChild(foot);hint=foot.querySelector('.orbis-hint');btn=foot.querySelector('.orbis-crunch');btn.onclick=crunch;
@@ -94,16 +94,19 @@ function makeBg(){bg=document.createElement('canvas');bg.width=W*DPR;bg.height=H
 const SPR={};function sprite(c){const k=c.join();if(SPR[k])return SPR[k];const s=document.createElement('canvas');s.width=s.height=64;const x=s.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);
   g.addColorStop(0,`rgba(${c},1)`);g.addColorStop(.18,`rgba(${c},.55)`);g.addColorStop(.45,`rgba(${c},.12)`);g.addColorStop(1,`rgba(${c},0)`);x.fillStyle=g;x.fillRect(0,0,64,64);return SPR[k]=s;}
 function makeDust(){const n=phone?55:130;dust=Array.from({length:n},()=>{const a=rnd(0,7),sp=rnd(6,16);return {x:rnd(0,W),y:rnd(0,H),vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,bx:Math.cos(a)*sp,by:Math.sin(a)*sp,t:[],c:Math.random()<.35?TEAL:TINT};});}
-function cardRect(){const r=card.getBoundingClientRect(),o=ov.getBoundingClientRect();CR={l:r.left-o.left,t:r.top-o.top,r:r.right-o.left,b:r.bottom-o.top};}
+function cardRect(){const r=card.getBoundingClientRect(),o=ov.getBoundingClientRect();CR={l:r.left-o.left,t:r.top-o.top,r:r.right-o.left,b:r.bottom-o.top};
+  // The hint / Big crunch strip is kept clear like the card (it spans the top edge on phones).
+  const f=foot.getBoundingClientRect();FR={l:Math.min(f.left-o.left,phone?0:W-260),t:f.top-o.top-6,r:f.right-o.left+6,b:f.bottom-o.top+6};}
 function resize(){W=ov.clientWidth;H=ov.clientHeight;DPR=Math.min(devicePixelRatio||1,2);cv.width=W*DPR;cv.height=H*DPR;phone=W<700;cardRect();makeBg();makeDust();
   SYS=SYS.filter(s=>s.cx-s.ex>0&&s.cx+s.ex<W&&s.cy-s.ey>0&&s.cy+s.ey<H&&!hitCard(s.cx,s.cy,s.ex,s.ey));
   if(oc){const n=oc.clientWidth;oc.width=oc.height=Math.round(n*DPR);}if(reduce)staticSky();}
 
 // ---- spacing ----
-function hitCard(x,y,ex,ey){return x+ex+GAP>CR.l&&x-ex-GAP<CR.r&&y+ey+GAP>CR.t&&y-ey-GAP<CR.b;}
+const hitBox=(B,x,y,ex,ey)=>x+ex+GAP>B.l&&x-ex-GAP<B.r&&y+ey+GAP>B.t&&y-ey-GAP<B.b;
+function hitCard(x,y,ex,ey){return hitBox(CR,x,y,ex,ey)||hitBox(FR,x,y,ex,ey);}
 function fits(x,y,ex,ey){if(x-ex<EDGE||x+ex>W-EDGE||y-ey<EDGE||y+ey>H-EDGE||hitCard(x,y,ex,ey))return false;
   for(const s of SYS)if(s.state!=='dying'&&Math.abs(x-s.cx)<ex+s.ex+GAP&&Math.abs(y-s.cy)<ey+s.ey+GAP)return false;return true;}
-function extent(o,cs,sn,R){const P=pts(o);let ex=0,ey=0;for(let i=0;i<P.length;i+=8){const x=P[i],y=P[i+1],X=x*cs-y*sn,Y=x*sn+y*cs;ex=Math.max(ex,Math.abs(X));ey=Math.max(ey,Math.abs(Y));}return [ex*R+6,ey*R+6];}
+function extent(o,cs,sn,R){const P=pts(o);let ex=0,ey=0;for(let i=0;i<P.length;i+=8){const x=P[i],y=P[i+1],X=x*cs-y*sn,Y=x*sn+y*cs;ex=Math.max(ex,Math.abs(X));ey=Math.max(ey,Math.abs(Y));}return [ex*R+10,ey*R+10];}
 function place(px,py,ex,ey,reach){for(let r=0;r<=reach;r+=16){const n=r?Math.ceil(2*Math.PI*r/16):1,a0=Math.random()*7;for(let k=0;k<n;k++){const a=a0+k*2*Math.PI/n,x=px+r*Math.cos(a),y=py+r*Math.sin(a);if(fits(x,y,ex,ey))return [x,y];}}return null;}
 function baseR(){return phone?W*.2:Math.max(80,Math.min(150,Math.min(W,H)*.15));}
 function pickOrbit(){const live=new Set(SYS.map(s=>s.o.k));let pool=ORBITS.filter(o=>!live.has(o.k)&&!recent.includes(o.k));if(!pool.length)pool=ORBITS.filter(o=>!live.has(o.k));if(!pool.length)pool=ORBITS;
@@ -132,9 +135,8 @@ function crunch(){let i=0;for(const s of SYS)if(s.state!=='dying'){s.state='dyin
 
 // ---- the gravity well ----
 const well={x:0,y:0,on:false,sp:0,lx:0,ly:0,lt:0};let charge=0,cool=0,idle=0,auto=null,autoN=0;
-function overCard(x,y){if(x>CR.l-8&&x<CR.r+8&&y>CR.t-8&&y<CR.b+8)return true;
-  // The Big crunch button and hint are quiet ground too.
-  const f=btn&&btn.parentNode.getBoundingClientRect(),o=ov.getBoundingClientRect();return !!f&&x>f.left-o.left-40&&x<f.right-o.left+20&&y>f.top-o.top-30&&y<f.bottom-o.top+20;}
+// The card and the hint / Big crunch strip are quiet ground: no gathering there.
+function overCard(x,y){return (x>CR.l-8&&x<CR.r+8&&y>CR.t-8&&y<CR.b+8)||(x>FR.l-30&&x<FR.r+20&&y>FR.t-24&&y<FR.b+20);}
 function point(e){const o=ov.getBoundingClientRect(),x=e.clientX-o.left,y=e.clientY-o.top,t=performance.now(),dt=Math.max(.008,(t-well.lt)/1000),d=Math.hypot(x-well.lx,y-well.ly);
   well.sp=well.sp*.7+(d/dt)*.3;well.lx=well.x=x;well.ly=well.y=y;well.lt=t;well.on=true;auto=null;idle=0;}
 function stepWell(dt){
@@ -216,7 +218,8 @@ function render(dt){
   SYS=SYS.filter(s=>{if(s.state==='dying'&&s.die>=1){if(s.crunch)flashes.push({x:s.cx,y:s.cy,t:0,R:s.R*.3,small:true});return false;}return true;});
   drawFlashes(dt);drawDust(dt,src);ctx.globalCompositeOperation='source-over';
   if(best){tag.innerHTML='';tag.append(best.s.o.name.toUpperCase());const sm=document.createElement('small');sm.textContent=best.s.o.who;tag.appendChild(sm);
-    tag.style.left=best.cx+'px';tag.style.top=(best.cy+best.s.ey+4)+'px';tag.style.opacity=1;}else tag.style.opacity=0;
+    const tw=tag.offsetWidth,th=tag.offsetHeight;let ty=best.cy+best.s.ey+2;if(ty+th>H-10)ty=best.cy-best.s.ey-th-2;ty=Math.max(10,Math.min(H-th-10,ty));
+    tag.style.left=Math.max(tw/2+10,Math.min(W-tw/2-10,best.cx))+'px';tag.style.top=ty+'px';tag.style.opacity=1;}else tag.style.opacity=0;
   if(!reduce)btn.classList.toggle('show',liveN()>0);
   drawO(dt);
 }
@@ -233,5 +236,6 @@ function start(el){
   requestAnimationFrame(t=>{resize();if(reduce){loadData();return;}running=true;last=t;requestAnimationFrame(loop);setTimeout(loadData,600);});
 }
 function stop(){running=false;}
-return {start,stop,crunch,bang:(x,y)=>bang(x,y),get count(){return liveN();}};
+return {start,stop,crunch,bang:(x,y)=>bang(x,y),get count(){return liveN();},
+  boxes:()=>SYS.map(s=>({k:s.o.k,state:s.state,l:Math.round(s.cx-s.ex),t:Math.round(s.cy-s.ey),r:Math.round(s.cx+s.ex),b:Math.round(s.cy+s.ey)}))};
 })();
