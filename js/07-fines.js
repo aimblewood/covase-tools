@@ -650,12 +650,12 @@ function renderFinesDashboard(){
   const widgets=fineDashCfg.map((w,i)=>{
     const M=FINE_METRICS[w.m]||FINE_METRICS.count,G=FINE_GROUPS[w.g]||FINE_GROUPS.offence_type;
     const title=(w.t==='stat')?M.label:(M.label+' by '+G.label);
-    return '<div class="clm-dash-card"><div style="display:flex;justify-content:space-between;align-items:center"><div class="clm-dash-title">'+esc(title)+'</div><span class="x" style="cursor:pointer;color:var(--n300);font-size:12px" title="Remove widget" onclick="fineDashCfg.splice('+i+',1);fineDashSave();renderFinesDashboard()">✕</span></div>'+fineWidgetBody(w,rows)+'</div>';
+    return '<div class="clm-dash-card"><div style="display:flex;justify-content:space-between;align-items:center"><div class="clm-dash-title">'+esc(title)+'</div><span class="x cust-only" style="cursor:pointer;color:var(--n300);font-size:12px" title="Remove widget" onclick="fineDashCfg.splice('+i+',1);fineDashSave();renderFinesDashboard()">✕</span></div>'+fineWidgetBody(w,rows)+'</div>';
   }).join('');
   const mOpts=Object.entries(FINE_METRICS).map(([k,m])=>'<option value="'+k+'">'+esc(m.label)+'</option>').join('');
   const gOpts=Object.entries(FINE_GROUPS).map(([k,g])=>'<option value="'+k+'">'+esc(g.label)+'</option>').join('');
   const tOpts=Object.entries(FINE_CHART_TYPES).map(([k,l])=>'<option value="'+k+'">'+esc(l)+'</option>').join('');
-  el.innerHTML='<div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap"><span style="font-size:11px;color:var(--n500);font-weight:700">ADD WIDGET:</span>'
+  el.innerHTML='<div class="cust-only" style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap"><span style="font-size:11px;color:var(--n500);font-weight:700">ADD WIDGET:</span>'
     +'<select id="fdw-m" style="font-size:12px;padding:5px;border:1px solid var(--n200);border-radius:6px">'+mOpts+'</select>'
     +'<span style="font-size:11px;color:var(--n500)">by</span>'
     +'<select id="fdw-g" style="font-size:12px;padding:5px;border:1px solid var(--n200);border-radius:6px">'+gOpts+'</select>'

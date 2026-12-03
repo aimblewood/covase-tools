@@ -83,8 +83,12 @@ td{padding:10px;border-bottom:1px solid var(--n100);vertical-align:top}
 .auth-msg{font-size:12px;color:#c0392b;min-height:16px;margin-top:8px}
 .auth-link{font-size:13px;color:var(--n500);cursor:pointer;text-decoration:underline;margin-top:8px;align-self:flex-start}
 .auth-card form{display:flex;flex-direction:column}
+.auth-qr{display:block;width:180px;height:180px;margin:8px auto;background:#fff}
+.auth-secret{display:inline-block;margin-top:4px;font-size:12px;letter-spacing:.5px;user-select:all;word-break:break-all}
 .auth-note{font-size:13px;color:var(--n500);margin-bottom:4px}
+.cp-pw{position:fixed;inset:0;z-index:1000;background:rgba(20,16,50,.72);display:none;align-items:center;justify-content:center;padding:16px}.cp-pw.open{display:flex}
 .auth-close{display:none}
+.cp-pw .auth-close{display:block;position:absolute;top:10px;right:10px;border:0;background:none;font-size:16px;cursor:pointer;color:var(--n500)}
 #auth-signin,#auth-boot{display:flex;flex-direction:column}
 </style>
 </head>
@@ -92,7 +96,7 @@ td{padding:10px;border-bottom:1px solid var(--n100);vertical-align:top}
 <header><div class="hwrap"><div class="logos"><img class="logo-w" src="img/covase-logo.png" alt="Covase"><span class="logo-sep" id="logo-sep" style="display:none"></span><span id="client-brand"></span></div><div class="portal-tag">Client portal</div><div class="who" id="who"></div></div></header>
 <main id="main"><div class="card"><p>Loading…</p></div></main>
 <script>window.COVASE_PORTAL=true;</script>
-<script src="js/00-auth.js?v=366846cf68"></script>
+<script src="js/00-auth.js?v=886902fce8"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -110,11 +114,39 @@ async function rpc(fn,body){
   return j;
 }
 function brandLogin(){const b=document.querySelector('#auth-overlay .auth-brand');if(b)b.textContent='Covase client portal';}
+// Change password (Simon, 3 Dec 2026): same sign-in box styling; a real form so password managers update the saved login.
+function cpOpenPw(){
+  let el=document.getElementById('cp-pw');
+  if(!el){el=document.createElement('div');el.id='cp-pw';el.className='cp-pw';
+    el.innerHTML=`<div class="auth-card"><button type="button" class="auth-close" onclick="document.getElementById('cp-pw').classList.remove('open')" title="Close">✕</button>
+      <div class="auth-brand">Change your password</div>
+      <form method="post" action="#" onsubmit="return cpSavePw(event)">
+        <input type="email" id="cp-pw-user" name="username" autocomplete="username" readonly style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" tabindex="-1" aria-hidden="true">
+        <label for="cp-pw-a">New password (10+ characters)</label><input type="password" id="cp-pw-a" name="new-password" autocomplete="new-password" minlength="10" required>
+        <label for="cp-pw-b">New password again</label><input type="password" id="cp-pw-b" name="confirm-password" autocomplete="new-password" minlength="10" required>
+        <button class="auth-btn" id="cp-pw-go" type="submit">Change password</button><div class="auth-msg" id="cp-pw-msg"></div></form></div>`;
+    document.body.appendChild(el);}
+  $('cp-pw-user').value=(ME&&ME.email)||'';$('cp-pw-a').value='';$('cp-pw-b').value='';$('cp-pw-msg').textContent='';
+  el.classList.add('open');setTimeout(()=>$('cp-pw-a').focus(),50);
+}
+async function cpSavePw(e){
+  e.preventDefault();const a=$('cp-pw-a').value,b=$('cp-pw-b').value,m=$('cp-pw-msg'),btn=$('cp-pw-go');
+  if(a.length<10){m.textContent='At least 10 characters';return false;}if(a!==b){m.textContent='The two passwords don\'t match';return false;}
+  btn.disabled=true;m.textContent='Saving…';
+  try{await covaseAuthWait();const {url,key}=covaseAuthBase();
+    const r=await fetch(url+'/auth/v1/user',{method:'PUT',headers:{apikey:key,Authorization:'Bearer '+covaseAuthToken(),'Content-Type':'application/json'},body:JSON.stringify({password:a})});
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.msg||j.error_description||j.error||('HTTP '+r.status));
+    await covaseRememberLogin(ME.email,a,ME.full_name);
+    m.style.color='#1e7a4c';m.textContent='Password changed.';setTimeout(()=>$('cp-pw').classList.remove('open'),1200);}
+  catch(err){m.style.color='';m.textContent='Couldn\'t change it: '+err.message;}
+  finally{btn.disabled=false;}
+  return false;
+}
 async function boot(){
   const w=covaseAuthWait();brandLogin();await w;
   ME=window.covaseMe||await covaseLoadMe().catch(()=>null);
   if(!ME){covaseShowLogin();brandLogin();return;}
-  $('who').innerHTML=esc(ME.full_name||ME.email)+'<a onclick="covaseSignOut()">Sign out</a>';
+  $('who').innerHTML=esc(ME.full_name||ME.email)+'<a onclick="cpOpenPw()">Change password</a><a onclick="covaseSignOut()">Sign out</a>';
   if(ME.role!=='client'){$('main').innerHTML='<div class="card"><h1>This page is for client logins</h1><p>You are signed in with a Covase staff account. <a href="'+(/^portal\./i.test(location.hostname)?'https://orbis.covase.co.uk/':'covase-platform.html')+'">Open Covase Tools</a>.</p></div>';return;}
   render();loadBranding();await loadCases();
 }
