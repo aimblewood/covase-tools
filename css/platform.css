@@ -23,7 +23,12 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--n800);line-he
 .sidebar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:3px}
 .sidebar::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.25)}
 .sb-logo{padding:22px 20px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,.08)}
-.sb-logo-mark{width:36px;height:36px;border-radius:10px;background:var(--covase);display:flex;align-items:center;justify-content:center;color:var(--indigo);font-family:var(--font-head);font-weight:800;font-size:15px;box-shadow:0 2px 12px rgba(3,211,198,.3);flex-shrink:0}
+/* The ORBIS O (Simon, 3 Dec 2026): a still copy of the sign-in wordmark's O; on hover the bodies go round, anticlockwise like the planets. */
+.sb-logo-mark{width:38px;height:38px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.sb-logo-mark img{width:100%;height:100%;display:block}
+.sb-logo:hover .sb-logo-mark img{animation:orbis-mark-spin 2.4s linear infinite reverse}
+@keyframes orbis-mark-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.sb-logo:hover .sb-logo-mark img{animation:none}}
 .sb-logo-text .name{font-family:var(--font-head);font-size:16px;font-weight:700;color:#fff;letter-spacing:-.3px}
 .sb-logo-text .tag{font-size:10px;color:rgba(255,255,255,.35);font-weight:500;letter-spacing:.5px}
 .sb-nav{flex:1;padding:12px 0}
