@@ -234,6 +234,9 @@ function covaseShowLogin(){
   document.getElementById('auth-close').style.display=COVASE_AUTH.required?'none':'';
   covaseShowPanel('signin');
   el.classList.add('open');setTimeout(()=>document.getElementById('auth-email')?.focus(),50);
+  // Staff pages that load js/orbis-sky.js get the ORBIS night-sky sign-in; the client
+  // portal and welcome page never load it, so clients keep the plain Covase box.
+  if(window.orbisSky&&!window.COVASE_PORTAL)try{orbisSky.start(el);}catch(e){console.warn('ORBIS sky',e);}
 }
 function covaseHideLogin(){const el=document.getElementById('auth-overlay');if(el)el.classList.remove('open');}
 function covaseShowPanel(which){
