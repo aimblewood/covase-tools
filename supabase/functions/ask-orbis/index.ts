@@ -1,14 +1,20 @@
-// ask-orbis — "Ask ORBIS" assistant, stage 1 (questions only, read-only).
-// POST {messages:[{role:"user"|"assistant", content:string}], context?:{view?, record?}}
-// → {ok, answer, tools:[names], usage}
-// Claude reads live data through the CALLER's own sign-in token, so row-level
-// security decides what it can see (members only; clients refused). Every tool is
-// a GET — nothing here can change data. Needs Edge Function secret ANTHROPIC_API_KEY.
+// ask-orbis — "Ask ORBIS" assistant: stage 1 (chat) + stage 2 (Siri). Questions only, read-only.
+// Web: POST {messages:[{role,content}], context?:{view?, record?}} with the user's
+//      sign-in token → {ok, answer, tools, usage, log_id}
+// Siri: POST {question} with header X-Siri-Key (personal key from the Ask panel,
+//      SHA-256 in covase_siri_keys) → plain-text answer written to be spoken.
+//      Follow-ups: the last few Siri questions in 10 minutes are sent as history.
+// verify_jwt is OFF: this function does its own auth (member RPC with the caller's
+// token, or the Siri key → active admin/user profile).
+// Web: Claude reads through the caller's own token, so RLS applies. Siri: through the
+// service key after the key/profile checks (members see all staff data anyway); the
+// table list below and the no-embedding rule keep it to the same tables. Every tool
+// is a GET — nothing here can change data. Needs Edge Function secret ANTHROPIC_API_KEY.
 import Anthropic from "npm:@anthropic-ai/sdk";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-siri-key",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -16,6 +22,14 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 const MODEL = "claude-opus-5-5";
 const SB_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const SIRI_PER_HOUR = 60;
+const svcH = { apikey: SERVICE, Authorization: "Bearer " + SERVICE };
+const text = (t: string, s = 200) => new Response(t, { status: s, headers: { ...CORS, "Content-Type": "text/plain; charset=utf-8" } });
+async function sha256(t: string) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+  return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");
+}
 const VEHICLE_HOOK = "https://covase.app.n8n.cloud/webhook/covase-vehicle-lookup";
 const MAX_ROUNDS = 8;
 
@@ -136,8 +150,7 @@ function buildQuery(inp: any, forCount = false): string {
   return p.toString();
 }
 
-async function runTool(name: string, inp: any, auth: string): Promise<string> {
-  const h = { apikey: ANON, Authorization: auth };
+async function runTool(name: string, inp: any, h: Record<string, string>): Promise<string> {
   if (name === "dynamics_vehicle_lookup") {
     const r = await fetch(VEHICLE_HOOK + "?q=" + encodeURIComponent(String(inp.query || "")));
     const t = await r.text();
@@ -158,6 +171,8 @@ async function runTool(name: string, inp: any, auth: string): Promise<string> {
     return "count: " + (cr.split("/")[1] || "unknown");
   }
   if (name === "query_records") {
+    // No embedded resources: they could reach tables outside the list above.
+    if (/[()]/.test(String(inp.select || ""))) return "Error: select plain columns only (no embedded tables); query the other table separately.";
     const q = buildQuery(inp);
     const r = await fetch(`${SB_URL}/rest/v1/${table}?${q}`, { headers: h });
     if (!r.ok) return "Error: " + (await r.text()).slice(0, 300);
@@ -172,25 +187,63 @@ async function runTool(name: string, inp: any, auth: string): Promise<string> {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  const auth = req.headers.get("Authorization") || "";
+  const siriKey = (req.headers.get("x-siri-key") || "").trim();
+  const voice = !!siriKey;
+  const fail = (m: string, st: number) => voice ? text(m, st) : json({ ok: false, message: m }, st);
+  let auth = req.headers.get("Authorization") || "";
   let me: any = null;
+  let userId: string | null = null;
+  let dataH: Record<string, string>;
   try {
-    // Members only (admin/user with an active profile; MFA rules enforced by the DB function).
-    const rm = await fetch(`${SB_URL}/rest/v1/rpc/covase_is_member`, { method: "POST", headers: { apikey: ANON, Authorization: auth, "Content-Type": "application/json" }, body: "{}" });
-    if (!rm.ok || (await rm.json()) !== true) return json({ ok: false, message: "Only signed-in Covase Tools staff can use the assistant." }, 403);
-    const ru = await fetch(`${SB_URL}/auth/v1/user`, { headers: { apikey: ANON, Authorization: auth } });
-    me = ru.ok ? await ru.json() : null;
+    if (voice) {
+      // Siri: personal key → owner must still be an active admin/user.
+      const kh = await sha256(siriKey);
+      const kr = await fetch(`${SB_URL}/rest/v1/covase_siri_keys?key_hash=eq.${kh}&revoked_at=is.null&select=id,user_id`, { headers: svcH });
+      const k = kr.ok ? (await kr.json())[0] : null;
+      if (!k) return text("That Siri key isn't recognised. Make a new one in Covase Tools, in the Ask panel.", 403);
+      const pr = await fetch(`${SB_URL}/rest/v1/covase_profiles?user_id=eq.${k.user_id}&select=email,full_name,role,active`, { headers: svcH });
+      const prof = pr.ok ? (await pr.json())[0] : null;
+      if (!prof || !prof.active || !["admin", "user"].includes(prof.role)) return text("Your Covase Tools login isn't active.", 403);
+      const since = new Date(Date.now() - 3600e3).toISOString();
+      const cr = await fetch(`${SB_URL}/rest/v1/covase_assistant_log?user_id=eq.${k.user_id}&channel=eq.siri&created_at=gte.${since}&select=id`, { headers: { ...svcH, Prefer: "count=exact" } });
+      if (Number((cr.headers.get("content-range") || "/0").split("/")[1]) >= SIRI_PER_HOUR) return text("That's a lot of questions this hour. Try again a bit later.", 429);
+      fetch(`${SB_URL}/rest/v1/covase_siri_keys?id=eq.${k.id}`, { method: "PATCH", headers: { ...svcH, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify({ last_used_at: new Date().toISOString() }) }).catch(() => {});
+      me = { email: prof.email, name: prof.full_name };
+      userId = k.user_id;
+      dataH = svcH; // members can read all staff data; the tools stay GET-only
+      auth = "Bearer " + SERVICE;
+    } else {
+      // Web: members only (admin/user with an active profile; MFA rules enforced by the DB function).
+      const rm = await fetch(`${SB_URL}/rest/v1/rpc/covase_is_member`, { method: "POST", headers: { apikey: ANON, Authorization: auth, "Content-Type": "application/json" }, body: "{}" });
+      if (!rm.ok || (await rm.json()) !== true) return fail("Only signed-in Covase Tools staff can use the assistant.", 403);
+      const ru = await fetch(`${SB_URL}/auth/v1/user`, { headers: { apikey: ANON, Authorization: auth } });
+      me = ru.ok ? await ru.json() : null;
+      userId = me?.id || null;
+      dataH = { apikey: ANON, Authorization: auth };
+    }
 
     const key = Deno.env.get("ANTHROPIC_API_KEY");
-    if (!key) return json({ ok: false, message: "The assistant isn't switched on yet (its Claude key hasn't been added)." }, 503);
+    if (!key) return fail("The assistant isn't switched on yet (its Claude key hasn't been added).", 503);
 
     const body = await req.json().catch(() => ({}));
-    const hist = (Array.isArray(body.messages) ? body.messages : [])
-      .filter((m: any) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
-      .slice(-20)
-      .map((m: any) => ({ role: m.role, content: m.content.slice(0, 8000) }));
-    if (!hist.length || hist[hist.length - 1].role !== "user") return json({ ok: false, message: "Ask a question first." }, 400);
-    while (hist.length && hist[0].role !== "user") hist.shift();
+    let hist: any[];
+    if (voice) {
+      const q = String(body.question || body.text || "").trim().slice(0, 2000);
+      if (!q) return text("I didn't catch a question.", 400);
+      // Follow-ups: the last few Siri exchanges from the past 10 minutes.
+      hist = [];
+      const since = new Date(Date.now() - 600e3).toISOString();
+      const hr = await fetch(`${SB_URL}/rest/v1/covase_assistant_log?user_id=eq.${userId}&channel=eq.siri&created_at=gte.${since}&answer=not.is.null&select=question,answer&order=created_at.desc&limit=3`, { headers: svcH });
+      if (hr.ok) for (const r of (await hr.json()).reverse()) hist.push({ role: "user", content: r.question }, { role: "assistant", content: r.answer });
+      hist.push({ role: "user", content: q });
+    } else {
+      hist = (Array.isArray(body.messages) ? body.messages : [])
+        .filter((m: any) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
+        .slice(-20)
+        .map((m: any) => ({ role: m.role, content: m.content.slice(0, 8000) }));
+      if (!hist.length || hist[hist.length - 1].role !== "user") return fail("Ask a question first.", 400);
+      while (hist.length && hist[0].role !== "user") hist.shift();
+    }
     const question = hist[hist.length - 1].content;
 
     const now = new Date();
@@ -200,6 +253,7 @@ Deno.serve(async (req) => {
     const ctxText = [
       `Today is ${today} (${iso}), UK time.`,
       me?.email ? `You are talking to ${me.email}.` : "",
+      voice ? "This question came through Siri and your answer will be SPOKEN ALOUD. Answer in one to three short, natural sentences of plain text: no lists, bullets, tables, markdown, emoji or symbols. Say dates as words (e.g. 'Wednesday the 9th of December'), money as '32 pounds 50', and spell registrations with spaces between characters only if asked. Leave out job references unless they ask for them. If there are many results, give the count and the most important two or three. Earlier messages in this conversation are recent Siri questions from the same person — use them for follow-ups like 'what about next week?'." : "",
       ctx.view ? `They are on the '${String(ctx.view).slice(0, 60)}' screen.` : "",
       ctx.record ? `They have this record open: ${JSON.stringify(ctx.record).slice(0, 400)} — "this one" / "this booking" means that record.` : "",
     ].filter(Boolean).join(" ");
@@ -234,7 +288,7 @@ Deno.serve(async (req) => {
       const results = await Promise.all(calls.map(async (c: any) => {
         used.push(c.name);
         let out: string;
-        try { out = await runTool(c.name, c.input || {}, auth); } catch (e) { out = "Error: " + String((e as Error)?.message || e).slice(0, 200); }
+        try { out = await runTool(c.name, c.input || {}, dataH); } catch (e) { out = "Error: " + String((e as Error)?.message || e).slice(0, 200); }
         return { type: "tool_result", tool_use_id: c.id, content: out, ...(out.startsWith("Error") ? { is_error: true } : {}) };
       }));
       messages.push({ role: "user", content: results });
@@ -251,20 +305,21 @@ Deno.serve(async (req) => {
     try {
       const lr = await fetch(`${SB_URL}/rest/v1/covase_assistant_log?select=id`, {
         method: "POST",
-        headers: { apikey: ANON, Authorization: auth, "Content-Type": "application/json", Prefer: "return=representation" },
-        body: JSON.stringify({ user_email: me?.email || null, question: question.slice(0, 4000), answer: answer.slice(0, 8000), tools: used, view: ctx.view || null, input_tokens: usage.input, output_tokens: usage.output, cache_read_tokens: usage.cache_read, model: MODEL }),
+        headers: { ...dataH, "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify({ user_id: userId, channel: voice ? "siri" : "web", user_email: me?.email || null, question: question.slice(0, 4000), answer: answer.slice(0, 8000), tools: used, view: ctx.view || null, input_tokens: usage.input, output_tokens: usage.output, cache_read_tokens: usage.cache_read, model: MODEL }),
       });
       if (lr.ok) logId = (await lr.json())?.[0]?.id ?? null;
     } catch (_) { /* logging never blocks an answer */ }
 
+    if (voice) return text(answer);
     return json({ ok: true, answer, tools: used, usage, log_id: logId });
   } catch (e) {
     const msg = String((e as Error)?.message || e);
     fetch(`${SB_URL}/rest/v1/covase_assistant_log`, {
       method: "POST",
-      headers: { apikey: ANON, Authorization: auth, "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({ user_email: me?.email || null, question: null, error: msg.slice(0, 1000), model: MODEL }),
+      headers: { apikey: voice ? SERVICE : ANON, Authorization: auth, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ user_id: userId, channel: voice ? "siri" : "web", user_email: me?.email || null, question: null, error: msg.slice(0, 1000), model: MODEL }),
     }).catch(() => {});
-    return json({ ok: false, message: "Something went wrong getting an answer. Try again in a moment." }, 500);
+    return fail("Something went wrong getting an answer. Try again in a moment.", 500);
   }
 });

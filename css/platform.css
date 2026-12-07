@@ -878,3 +878,23 @@ body.ask-open #ask-panel{display:flex}
   #ask-input{font-size:16px}
 }
 @media print{#ask-fab,#ask-panel{display:none!important}}
+/* Ask ORBIS — Siri set-up pane */
+.ask-siri{font-size:13.5px;line-height:1.5;color:var(--n800,#222)}
+.ask-siri p{margin:0 0 8px}
+.ask-s-h{font-family:var(--font-head);font-weight:700;font-size:17px;color:var(--indigo);margin-bottom:6px}
+.ask-s-step{display:flex;gap:10px;background:#fff;border:1px solid var(--n200,#e4e4ee);border-radius:10px;padding:10px 12px;margin:10px 0}
+.ask-s-step>b{flex:none;width:22px;height:22px;border-radius:50%;background:var(--covase);color:var(--indigo);display:flex;align-items:center;justify-content:center;font-size:12px}
+.ask-s-step>div{flex:1;min-width:0}
+.ask-s-step ol{margin:6px 0 0;padding-left:18px}.ask-s-step li{margin:4px 0}.ask-s-step ul{padding-left:16px;margin:4px 0}
+.ask-s-step code{background:var(--n100,#f0f0f5);padding:1px 5px;border-radius:4px;font-size:12px}
+.ask-s-code{display:flex;gap:6px;align-items:center;margin:6px 0;background:var(--n100,#f0f0f5);border-radius:8px;padding:6px 6px 6px 10px}
+.ask-s-code code{flex:1;min-width:0;overflow-wrap:anywhere;background:none;padding:0;font-size:12px}
+.ask-s-code button,.ask-s-keys button{flex:none;border:none;background:var(--indigo);color:#fff;border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer}
+.ask-s-step .ask-s-keys{list-style:none;padding:0;margin:6px 0}
+.ask-s-keys li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--n100,#f0f0f5);font-size:12.5px}
+.ask-s-keys button{background:#fff;color:#b42318;border:1px solid #f3c4c4}
+.ask-s-btn{margin:6px 0;background:var(--covase);color:var(--indigo);border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer;font-family:var(--font-body)}
+.ask-s-new{margin:6px 0;padding:8px;border:1px solid var(--covase);border-radius:8px;background:var(--covase-l,#d6fbf8);font-size:12.5px}
+.ask-s-muted{color:var(--n500,#777);font-size:12px}
+.ask-s-back{background:var(--indigo);margin-top:4px}
+@media(max-width:700px){.ask-head .ask-hbtn{padding:6px 8px}}
