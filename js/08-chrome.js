@@ -181,6 +181,7 @@ const RT_TABLES={
   covase_claims:()=>loadClaims(),
   covase_fines:()=>loadFines(),
   covase_supplier_replies:()=>loadSupplierReplies(),
+  whatsapp_messages:()=>{if(typeof waOnRealtime==='function')waOnRealtime();},
   covase_invoices:()=>{loadInvoices();loadOutgoing();},
   covase_accounts:()=>loadAccounts(),
   covase_contacts:()=>loadContacts(),
@@ -232,6 +233,7 @@ const SB_ITEMS={
   'claims':{icon:'🚨',label:'Claims',view:'claims',badge:'badge-claims'},
   'fines':{icon:'🎫',label:'Fines & penalties',view:'fines',badge:'badge-fines'},
   'supplier-replies':{icon:'✉',label:'Review queue',view:'supplier-replies',badge:'badge-supplier-replies',badgeCls:'purple'},
+  'whatsapp':{icon:'💬',label:'WhatsApp',view:'whatsapp',badge:'badge-whatsapp',home:'supplier-replies'},
   'accounts':{icon:'◉',label:'Accounts',view:'accounts',badge:'badge-accounts'},
   'contacts':{icon:'👤',label:'Contacts',view:'contacts',badge:'badge-contacts'},
   'vehicles':{icon:'🚙',label:'Vehicles',view:'vehicles',badge:'badge-vehicles'},
@@ -253,7 +255,7 @@ const DEFAULT_SB_LAYOUT={sections:[
   {label:'Logistics',items:['movements']},
   {label:'Accident management',items:['claims']},
   {label:'Fines & penalties',items:['fines']},
-  {label:'Supplier replies',items:['supplier-replies']},
+  {label:'Action Inbox',items:['whatsapp','supplier-replies']},
   {label:'CRM',items:['crm-dashboard','choice-lists','orders','accounts','onboarding','contacts']},
   {label:'Fleet',items:['fleet','mileage','vehicles']},
   {label:'Reports',items:['reconciliation']},
@@ -656,4 +658,9 @@ async function tapMoveApply(status){
 
 // Mobile/tablet chrome: hamburger + off-canvas sidebar + tap-to-move
 initResponsiveNav();
+// Views injected by later files (orders, fleet, mileage, onboarding, users, licence
+// checks, settings, whatsapp…) don't exist yet at this point, so on phones they had
+// no ☰ button (found 7 Dec 2026). It skips topbars that already have one, so run it
+// again once every script has run.
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initResponsiveNav);
 initSbCollapse();
