@@ -439,6 +439,7 @@ function updateBadges(){
   setBadge('badge-claims',(typeof allClaims!=='undefined'?(allClaims||[]):[]).filter(c=>{try{return claimOpen(c);}catch(e){return false;}}).length);
   setBadge('badge-fines',(typeof allFines!=='undefined'?(allFines||[]):[]).filter(f=>f.status==='new').length);
   setBadge('badge-supplier-replies',(typeof allSupplierReplies!=='undefined'?(allSupplierReplies||[]):[]).length);
+  setBadge('badge-whatsapp',typeof waAwaitingCount==='function'?waAwaitingCount():0);
   updatePipelineBadge();
 }
 function esc(s){if(!s)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
