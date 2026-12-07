@@ -21,6 +21,7 @@ function askInit(){
   const p=document.createElement('div');
   p.id='ask-panel';p.setAttribute('role','dialog');p.setAttribute('aria-label','Ask ORBIS');
   p.innerHTML=`<div class="ask-head"><div class="ask-title">✦ Ask ORBIS</div>
+      <button type="button" class="ask-hbtn" onclick="askSiri()" title="Ask by voice with Siri on your iPhone">🎙 Siri</button>
       <button type="button" class="ask-hbtn" onclick="askNew()" title="Start a new conversation">New chat</button>
       <button type="button" class="ask-hbtn ask-x" onclick="askClose()" title="Close" aria-label="Close">✕</button></div>
     <div class="ask-body" id="ask-body"></div>
@@ -36,6 +37,9 @@ function askInit(){
     else if(e.key==='Escape'&&document.body.classList.contains('ask-open')&&!document.querySelector('.modal-overlay.open'))askClose();
   });
   askRender();
+  // Opened from the iPhone home-screen icon: go straight to the question box.
+  if((window.navigator.standalone||matchMedia('(display-mode: standalone)').matches)&&window.innerWidth<=700)
+    covaseAuthWait().then(()=>askOpen()).catch(()=>{});
 }
 function askOpen(){
   document.body.classList.add('ask-open');askRender();
@@ -43,13 +47,14 @@ function askOpen(){
 }
 function IS_TOUCH_ASK(){return typeof IS_TOUCH!=='undefined'?IS_TOUCH:matchMedia('(hover:none) and (pointer:coarse)').matches;}
 function askClose(){document.body.classList.remove('ask-open');askStopMic();try{speechSynthesis.cancel();}catch(e){}}
-function askNew(){if(askBusy)return;askMsgs=[];askSave();askRender();const i=document.getElementById('ask-input');if(i)i.focus();}
+function askNew(){if(askBusy)return;askSiriOpen=false;askMsgs=[];askSave();askRender();const i=document.getElementById('ask-input');if(i)i.focus();}
 function askKey(e){if(e.key==='Enter'&&!e.shiftKey&&!IS_TOUCH_ASK()){e.preventDefault();askSend();}}
 function askGrow(t){t.style.height='auto';t.style.height=Math.min(140,t.scrollHeight)+'px';}
 
 const ASK_EXAMPLES=['Which hires end this week?','What\'s on hire for Woodland Trust right now?','Any new fines today?','How many movements are awaiting invoice?'];
 function askRender(){
   const b=document.getElementById('ask-body');if(!b)return;
+  if(askSiriOpen){askSiriRender();return;}
   if(!askMsgs.length){
     b.innerHTML=`<div class="ask-empty"><div class="ask-empty-t">Ask me about anything in Covase Tools.</div>
       <div class="ask-empty-s">I can look things up, but I can't change anything yet.</div>
@@ -119,6 +124,7 @@ async function askSend(text){
   const inp=document.getElementById('ask-input');
   const q=String(text!=null?text:(inp?inp.value:'')).trim();
   if(!q||askBusy)return;
+  askSiriOpen=false;
   if(text==null)askSpoke=false;
   if(inp){inp.value='';askGrow(inp);}
   askStopMic();
@@ -169,3 +175,60 @@ function askSpeak(md){
   }catch(e){}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',askInit);else askInit();
+
+// ── Siri (stage 2): personal key + Shortcut instructions ──
+// The key is made here, shown once, and only its SHA-256 is saved (covase_siri_keys).
+// The Shortcut POSTs {question} to ask-orbis with header X-Siri-Key and speaks the reply.
+let askSiriOpen=false,askSiriKeys=null,askSiriNew='';
+function askFnUrl(){return covaseAuthBase().url+'/functions/v1/ask-orbis';}
+function askSiri(){askSiriOpen=!askSiriOpen;askSiriNew='';askRender();if(askSiriOpen)askSiriLoad();}
+async function askSiriLoad(){
+  try{askSiriKeys=await sbReq('covase_siri_keys?revoked_at=is.null&select=id,label,created_at,last_used_at&order=created_at.desc');}
+  catch(e){askSiriKeys=[];toast('Couldn\'t load your Siri keys','error');}
+  askRender();
+}
+function askCopy(t,what){
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast((what||'Copied')+' — copied','success'))
+    .catch(()=>{const i=document.createElement('textarea');i.value=t;document.body.appendChild(i);i.select();try{document.execCommand('copy');toast((what||'Copied')+' — copied','success');}catch(e){}i.remove();});
+}
+async function askSiriMake(){
+  const b=new Uint8Array(24);crypto.getRandomValues(b);
+  const key='orbis_'+btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key)))).map(x=>x.toString(16).padStart(2,'0')).join('');
+  const label=/iPhone|iPad/.test(navigator.userAgent)?(navigator.userAgent.match(/iPhone|iPad/)[0]):'Siri';
+  try{await sbReq('covase_siri_keys',{method:'POST',body:{key_hash:h,label},prefer:'return=minimal'});askSiriNew=key;await askSiriLoad();}
+  catch(e){toast('Couldn\'t make a key: '+e.message,'error');}
+}
+async function askSiriCancel(id){
+  if(!confirm('Cancel this Siri key? Any Shortcut using it will stop working.'))return;
+  try{await sbReq('covase_siri_keys?id=eq.'+id,{method:'PATCH',body:{revoked_at:new Date().toISOString()},prefer:'return=minimal'});askSiriNew='';await askSiriLoad();toast('Siri key cancelled','success');}
+  catch(e){toast('Couldn\'t cancel: '+e.message,'error');}
+}
+function askSiriRender(){
+  const b=document.getElementById('ask-body');const url=askFnUrl();
+  const keys=askSiriKeys==null?'<p class="ask-s-muted">Loading…</p>':!askSiriKeys.length?'<p class="ask-s-muted">You have no Siri key yet.</p>'
+    :'<ul class="ask-s-keys">'+askSiriKeys.map(k=>`<li><span><strong>${askH(k.label||'Siri')}</strong> · made ${askH(fmtUK(String(k.created_at).slice(0,10)))}${k.last_used_at?' · last used '+askH(fmtUK(String(k.last_used_at).slice(0,10))):' · not used yet'}</span><button type="button" onclick="askSiriCancel(${k.id})">Cancel</button></li>`).join('')+'</ul>';
+  const code=(t,what)=>`<div class="ask-s-code"><code>${askH(t)}</code><button type="button" onclick="askCopy(${askH(JSON.stringify(t))},'${what}')">Copy</button></div>`;
+  b.innerHTML=`<div class="ask-siri">
+    <div class="ask-s-h">🎙 Ask ORBIS with Siri</div>
+    <p>Say <strong>“Hey Siri, Ask ORBIS”</strong>, speak your question, and Siri reads the answer back. Like the chat, it can only look things up.</p>
+    <div class="ask-s-step"><b>1</b><div><strong>Your Siri key</strong>${keys}
+      ${askSiriNew?`<div class="ask-s-new">Here's your new key. Copy it now — it won't be shown again.${code(askSiriNew,'Siri key')}</div>`
+        :`<button type="button" class="ask-s-btn" onclick="askSiriMake()">Make a Siri key</button>`}
+      <p class="ask-s-muted">Keep it private: anyone with it can ask questions as you. If your phone goes missing, cancel it here.</p></div></div>
+    <div class="ask-s-step"><b>2</b><div><strong>Make the Shortcut</strong> (on your iPhone, in the Shortcuts app)
+      <ol>
+        <li>Tap <strong>+</strong>, then rename the shortcut to <strong>Ask ORBIS</strong>.</li>
+        <li>Add the action <strong>Ask for Input</strong>. Set the question to <em>What's your question?</em></li>
+        <li>Add <strong>Get Contents of URL</strong>. For the address, paste:${code(url,'Address')}</li>
+        <li>In that action, tap the arrow to show more and set:
+          <ul><li><strong>Method:</strong> POST</li>
+          <li><strong>Headers:</strong> add one. Key <code>X-Siri-Key</code>, value: paste your Siri key.</li>
+          <li><strong>Request Body:</strong> JSON. Add a <em>Text</em> field with key <code>question</code>, and for its value pick <strong>Provided Input</strong>.</li></ul></li>
+        <li>Add <strong>Speak Text</strong>, and make it speak <strong>Contents of URL</strong>.</li>
+        <li>Tap <strong>Done</strong>.</li>
+      </ol></div></div>
+    <div class="ask-s-step"><b>3</b><div><strong>Try it:</strong> “Hey Siri, Ask ORBIS” … “Which hires end this week?”. Follow-up questions within 10 minutes remember the last few, so “what about next week?” works.</div></div>
+    <button type="button" class="ask-hbtn ask-s-back" onclick="askSiri()">‹ Back to the chat</button>
+  </div>`;
+}
