@@ -484,7 +484,7 @@ function onbRenderChecklist(){
   if(nel)nel.innerHTML=onbChecksHtml(c)+(noms.length?'<div class="form-section-label">Nominees</div>'+noms.map(n=>`<div class="onb-step"><div class="onb-step-main"><div class="onb-step-label">${esc(n.name)}</div><div class="onb-step-res">${esc(n.check_status||'unknown')}${n.checked_at?' · checked '+esc(fmtUK(String(n.checked_at).slice(0,10))):''}</div></div></div>`).join(''):'');
 }
 function onbStepRow(c,s){
-  const icon={done:'✅',skipped:'—',failed:'⚠️',ready:'🤖',in_progress:'⏳',todo:'⬜'}[s.status]||'⬜';
+  const icon=ico({done:'box-done',skipped:'box-skip',failed:'box-fail',ready:'bot',in_progress:'box-wait',todo:'box-todo'}[s.status]||'box-todo','onb-ci');
   const id=esc(c.id),k=esc(s.step_key);
   const doneBtn=`<button class="btn btn-edit" onclick="onbSetStep('${id}','${k}','done')">✓ Done</button>`;
   const undo=`<button class="btn btn-edit" title="Mark as not done" onclick="onbSetStep('${id}','${k}','todo')">↺</button>`;
