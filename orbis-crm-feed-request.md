@@ -99,11 +99,22 @@ Everything below is a wish-list. Send what you have; tell us what you don't. Eve
 
 We already have a place for these (our mileage log has an "Orbis" source waiting), and they feed our end-of-contract mileage forecasting straight away.
 
-## 4. How we'll match records (so you know what matters)
+## 4. How we'll match records, and look-alikes that aren't duplicates
 
-1. **Your ID**, once we've linked a record once — from then on it's automatic.
-2. First time only: organisation by company number, then exact name. Driver by email, then mobile, within the same organisation. Vehicle by VIN, then registration.
-3. One clear match → linked. No match or more than one → review list for Simon. We never merge on a guess.
+Some records look like duplicates but aren't: two different drivers both called Fred Smith, a pool phone or a shared `fleet@` mailbox used by several drivers, the same person working for two clients, or a private plate that moves from one car to another. So we follow these rules:
+
+1. **A name on its own never links anything.** Two Fred Smiths stay two people unless something stronger says otherwise.
+2. **Your ID is the link.** Once an Orbis record is tied to one of ours, every later update uses that ID and nothing else. One Orbis ID links to one Covase record, and the other way round.
+3. **First-time matching needs a strong key, checked within the same organisation:**
+   - Drivers: a personal email, or else a mobile number, and the name has to agree as well. Emails and numbers we know are shared (generic mailboxes, pool phones) don't count as keys.
+   - Vehicles: VIN first. A registration only counts together with the organisation and dates, because plates get transferred and cars change hands.
+   - Organisations: company number, otherwise exact name.
+4. **Anything uncertain goes to a review list:** no match, more than one possible match, or keys that disagree (for example, the email matches one person and the mobile matches another). Simon picks the right record or says "this is someone new".
+5. **"Not the same person" is remembered.** Once Simon marks two records as different people, that pair is never suggested again.
+6. **The same person at two clients gets two records,** one under each organisation, marked as the same person.
+7. **Merging is never automatic.** A merge is done by hand. It moves bookings, cases and documents to the record being kept, keeps the other record hidden rather than deleting it, and logs who merged what, so it can be undone.
+
+**From Orbis we need:** permanent IDs that are never reused. If you merge two duplicates on your side, please tell us which ID was kept (for example, a `merged_into` field on the retired record), so we can follow the merge rather than see one person vanish and another appear.
 
 ## 5. Data protection
 
@@ -115,7 +126,8 @@ We already have a place for these (our mileage log has an "Orbis" source waiting
 ## 6. Questions for Alan
 
 1. Which of the record types in §3 does Orbis hold today, and is there an API for any of them already?
-2. Are your IDs permanent (never re-used, survive edits)?
+2. Are your IDs permanent (never re-used, survive edits)? Do you ever merge duplicates, and can you tell us when you do?
+2a. Do you stop the same email or mobile being used twice within an organisation, or are shared ones allowed?
 3. Can you include `updated_at` and soft-deletes / inactive status?
 4. Same signing secret and key ID, or a new pair for CRM reads?
 5. Rate limits, page size, and is there a test organisation we can read without touching real clients?
