@@ -45,6 +45,16 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--n800);line-he
 .ci .ac{fill:var(--covase);stroke:none}
 .ci .fc{fill:currentColor;stroke:none}
 .ci .acs{stroke:var(--covase)}
+.ci .al{fill:var(--sb-alert,#ff5d5d);stroke:none}
+.ci-wrap{display:inline-flex;align-items:center;vertical-align:-.22em;line-height:1}
+.ci-wrap .ci{width:1.2em;height:1.2em;vertical-align:0}
+/* On teal or filled buttons the teal body would vanish — draw it in the text colour there */
+.btn-primary .ci .ac,.btn-primary-modal .ci .ac,.save-btn .ci .ac,.sb-new-btn .ci .ac,.sb-item.active .ci .ac{fill:currentColor}
+/* Checklist boxes (onboarding etc.) */
+.ci .bxf{fill:var(--covase);stroke:var(--covase)}
+.ci .bxw{fill:#ff7650;stroke:#ff7650}
+.ci .bxk{stroke:#fff;stroke-width:2.2}
+.ci .bxd{fill:#fff;stroke:none}
 .sb-item .icon,.sb-config-toggle .icon{display:flex;align-items:center;justify-content:center}
 .sb-item .icon .ci{width:19px;height:19px}
 .sb-config-toggle .icon .ci{width:16px;height:16px}
@@ -728,7 +738,9 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--n800);line-he
 .onb-progress span{display:block;height:100%;background:var(--covase)}
 .kan-card.onb-late{border-left:3px solid #c0392b}
 .onb-step{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--n100)}
-.onb-step-ico{width:22px;flex:0 0 22px;text-align:center;font-size:14px;line-height:22px}
+.onb-step-ico{width:22px;flex:0 0 22px;text-align:center;font-size:14px;line-height:22px;display:flex;align-items:flex-start;justify-content:center;padding-top:1px}
+.onb-step-ico .ci{width:21px;height:21px;color:var(--n400,#9aa)}
+.onb-st-ready .onb-step-ico .ci{color:var(--indigo)}
 .onb-step-main{flex:1;min-width:0}
 .onb-step-label{font-size:13px;font-weight:600;color:var(--n800,#222)}
 .onb-st-skipped .onb-step-label{color:var(--n400);font-weight:400;text-decoration:line-through}

@@ -7,6 +7,12 @@
 <title>Covase client portal</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+/* ORBIS icon set (js/00-icons.js) */
+.ci{width:1.3em;height:1.3em;vertical-align:-.28em;flex-shrink:0;overflow:visible}
+.ci .ac{fill:var(--covase,#03d3c6);stroke:none}.ci .fc{fill:currentColor;stroke:none}.ci .acs{stroke:var(--covase,#03d3c6)}
+.ci-wrap{display:inline-flex;align-items:center;vertical-align:-.22em;line-height:1}.ci-wrap .ci{width:1.2em;height:1.2em}
+.ci .bxf{fill:var(--covase,#03d3c6);stroke:var(--covase,#03d3c6)}.ci .bxw{fill:#ff7650;stroke:#ff7650}.ci .bxk{stroke:#fff;stroke-width:2.2}.ci .bxd{fill:#fff;stroke:none}
+
 /* Client portal (Simon, 1 Dec 2026; design dvla-and-portal-design.md §B). Client logins only
    (covase_profiles.role='client' + account_id). Data comes ONLY through the DB functions
    client_my_cases() / client_submit_request(), which are scoped to the login's own company. */
@@ -96,6 +102,7 @@ td{padding:10px;border-bottom:1px solid var(--n100);vertical-align:top}
 <header><div class="hwrap"><div class="logos"><img class="logo-w" src="img/covase-logo.png" alt="Covase"><span class="logo-sep" id="logo-sep" style="display:none"></span><span id="client-brand"></span></div><div class="portal-tag">Client portal</div><div class="who" id="who"></div></div></header>
 <main id="main"><div class="card"><p>Loading…</p></div></main>
 <script>window.COVASE_PORTAL=true;</script>
+<script src="js/00-icons.js?v=8f30c42eec"></script>
 <script src="js/00-auth.js?v=025ba7207b"></script>
 <script>
 const $=id=>document.getElementById(id);
