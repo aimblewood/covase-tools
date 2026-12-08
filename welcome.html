@@ -8,6 +8,12 @@
 <title>Choose your password · Covase</title>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
+/* ORBIS icon set (js/00-icons.js) */
+.ci{width:1.3em;height:1.3em;vertical-align:-.28em;flex-shrink:0;overflow:visible}
+.ci .ac{fill:var(--covase,#03d3c6);stroke:none}.ci .fc{fill:currentColor;stroke:none}.ci .acs{stroke:var(--covase,#03d3c6)}
+.ci-wrap{display:inline-flex;align-items:center;vertical-align:-.22em;line-height:1}.ci-wrap .ci{width:1.2em;height:1.2em}
+.ci .bxf{fill:var(--covase,#03d3c6);stroke:var(--covase,#03d3c6)}.ci .bxw{fill:#ff7650;stroke:#ff7650}.ci .bxk{stroke:#fff;stroke-width:2.2}.ci .bxd{fill:#fff;stroke:none}
+
 :root{--indigo:#242254;--covase:#03d3c6;--covase-l:#d6fbf8;--bg:#f4f5fa;--card:#fff;--n200:#dfe0ea;--n500:#6b6d82;--red:#a81d23;--red-l:#fdeaeb;--green:#1e7a4c}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--indigo);font:16px/1.5 'DM Sans',system-ui,sans-serif}
@@ -47,6 +53,7 @@ a{color:var(--indigo)}
 window.COVASE_PORTAL=true;          // don't bounce client logins mid-way; we redirect ourselves
 window.COVASE_NO_AUTO_LOGIN=true;   // never pop the sign-in box on this page
 </script>
+<script src="js/00-icons.js?v=8f30c42eec"></script>
 <script src="js/00-auth.js?v=025ba7207b"></script>
 <script>
 // The token is moved out of the address bar; keep it for this tab so a reload still works.
