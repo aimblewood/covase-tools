@@ -47,7 +47,7 @@ Everything below is a wish-list. Send what you have; tell us what you don't. Eve
 ### 3.1 Organisations
 | Field | Notes |
 |---|---|
-| `organisation_id` | Permanent. |
+| `organisation_id` / tenant ID | Permanent. We understand Orbis identifies each client by a **tenant ID** — we'll use that as the key for the client, stored against our account record, so the link is made once by hand and never guessed. Every driver, vehicle and assignment should carry it. |
 | name | Trading name. |
 | company_number, vat_number | If held — best for matching to our accounts. |
 | address (line1, line2, line3, town, county, postcode, country) | Separate lines please, not one block. |
@@ -108,7 +108,8 @@ Some records look like duplicates but aren't: two different drivers both called 
 3. **First-time matching needs a strong key, checked within the same organisation:**
    - Drivers: a personal email, or else a mobile number, and the name has to agree as well. Emails and numbers we know are shared (generic mailboxes, pool phones) don't count as keys.
    - Vehicles: VIN first. A registration only counts together with the organisation and dates, because plates get transferred and cars change hands.
-   - Organisations: company number, otherwise exact name.
+   - Organisations: **your tenant ID**, linked once by hand when a client is switched on. Company number or exact name only help us suggest which of our accounts it is.
+   - Every driver and vehicle match is limited to the client it belongs to (by tenant ID), so Fred Smith at one client can never be matched to a Fred Smith at another.
 4. **Anything uncertain goes to a review list:** no match, more than one possible match, or keys that disagree (for example, the email matches one person and the mobile matches another). Simon picks the right record or says "this is someone new".
 5. **"Not the same person" is remembered.** Once Simon marks two records as different people, that pair is never suggested again.
 6. **The same person at two clients gets two records,** one under each organisation, marked as the same person.
@@ -132,6 +133,7 @@ Some records look like duplicates but aren't: two different drivers both called 
 4. Same signing secret and key ID, or a new pair for CRM reads?
 5. Rate limits, page size, and is there a test organisation we can read without touching real clients?
 6. Mileage: how often is it captured, and is it per vehicle or per driver?
+6a. Is the tenant ID the same number as the `organisation_id` used by the DVLA API (18 for Woodland Trust), or a different identifier? Does every record come tagged with it?
 7. Which organisations, besides Woodland Trust (18), should be on the allow-list?
 8. Rough timescale — and would an interim file export be quicker?
 
