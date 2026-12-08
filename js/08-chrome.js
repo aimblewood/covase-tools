@@ -221,33 +221,70 @@ async function initRealtime(){
   }catch(e){rtIndicator(false);}
 }
 
+// ─── ORBIS sidebar icons (Simon, 8 Dec 2026) ───
+// Bespoke line set: 24px grid, 1.6 stroke, round ends, drawn in the text colour,
+// and every icon carries exactly ONE teal "body" (class ac) — the same idea as the
+// three bodies in the ORBIS mark. Add a new screen's icon here and use sbIco(key).
+const SB_ICON_PATHS={
+  'received':'<path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/><path d="M3.5 13.5v4A2.5 2.5 0 0 0 6 20h12a2.5 2.5 0 0 0 2.5-2.5v-4"/><path d="M12 6.2v5M9 8.6l3 3 3-3"/><circle class="ac" cx="12" cy="3.6" r="1.7"/>',
+  'outgoing':'<path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/><path d="M3.5 13.5v4A2.5 2.5 0 0 0 6 20h12a2.5 2.5 0 0 0 2.5-2.5v-4"/><path d="M12 9.2V4.4M9 7l3-3 3 3"/><circle class="ac" cx="12" cy="11.4" r="1.6"/>',
+  'hires-pipeline':'<path d="M4.8 16H3.5v-2.4c0-.7.4-1.3 1-1.6l1.6-.7 2-3.3a2 2 0 0 1 1.7-1h5a2 2 0 0 1 1.6.8l2.6 3.4 1.7.5c.7.2 1.2.9 1.2 1.6V16h-1M9.2 16h5.6M8 11h10.4"/><circle cx="7" cy="16.3" r="2.2"/><circle class="ac" cx="17" cy="16.3" r="2.3"/>',
+  'hires-dashboard':'<path d="M3.5 20h17"/><rect x="5" y="13" width="3" height="7" rx="1"/><rect x="10.5" y="9.5" width="3" height="10.5" rx="1"/><rect x="16" y="11.5" width="3" height="8.5" rx="1"/><circle class="ac" cx="12" cy="5" r="1.8"/>',
+  'hires-recharge':'<path d="M15.2 7.6a3.2 3.2 0 0 0-5.8 1.9V18M7 13.4h5.6M7 18h9.5"/><circle class="ac" cx="18.2" cy="5.6" r="1.8"/>',
+  'movements':'<path d="M2.5 13h11.5M4 13l1.3-2.3a1.5 1.5 0 0 1 1.3-.8h3.9a1.5 1.5 0 0 1 1.2.6L13.2 13M2.5 13v3.3H5M9 16.3h6M14 16.3V7.8h3.4a1.6 1.6 0 0 1 1.3.7l1.6 2.4c.2.3.2.6.2.9v4.5h-1.3"/><circle cx="7" cy="16.6" r="2"/><circle class="ac" cx="17" cy="16.6" r="2.1"/>',
+  'claims':'<path d="M12 3.5 5 6.2v5.3c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6.2Z"/><path d="M12 8.2v4.6"/><circle class="ac" cx="12" cy="16" r="1.4"/>',
+  'fines':'<path d="M3.8 7.5A1.5 1.5 0 0 1 5.3 6h13.4a1.5 1.5 0 0 1 1.5 1.5v2.2a2.3 2.3 0 0 0 0 4.6v2.2a1.5 1.5 0 0 1-1.5 1.5H5.3a1.5 1.5 0 0 1-1.5-1.5v-2.2a2.3 2.3 0 0 0 0-4.6Z"/><path d="M16 7.5v1.2M16 11.4v1.2M16 15.3v1.2"/><circle cx="10.2" cy="12" r="3"/><circle class="ac" cx="10.2" cy="12" r="1.3"/>',
+  'supplier-replies':'<rect x="3" y="7" width="15" height="11.5" rx="2"/><path d="m3.7 8.4 6.8 4.9 6.8-4.9"/><circle class="ac" cx="19.6" cy="6.2" r="2.2"/>',
+  'whatsapp':'<path d="M20.2 11.3c0 3.9-3.7 7-8.2 7-1.2 0-2.3-.2-3.3-.6L4.5 19l1.1-3.5C4.6 14.3 4 12.9 4 11.3c0-3.9 3.6-7 8-7s8.2 3.1 8.2 7Z"/><circle class="fc" cx="8.4" cy="11.3" r="1"/><circle class="ac" cx="12" cy="11.3" r="1.35"/><circle class="fc" cx="15.6" cy="11.3" r="1"/>',
+  'accounts':'<path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h7A1.5 1.5 0 0 1 15 5.5V20M15 10h3a1.5 1.5 0 0 1 1.5 1.5V20M3.5 20h17M8.5 8h3M8.5 11.5h3M8.5 15h3"/><circle class="ac" cx="17.2" cy="14.6" r="1.4"/>',
+  'contacts':'<circle cx="11" cy="8.4" r="3.6"/><path d="M4.2 19.8c.8-3.4 3.5-5.5 6.8-5.5s6 2.1 6.8 5.5"/><circle class="ac" cx="18.4" cy="5.4" r="1.8"/>',
+  'vehicles':'<path d="m5.2 11.5 1.5-4.2a2 2 0 0 1 1.9-1.4h6.8a2 2 0 0 1 1.9 1.4l1.5 4.2"/><path d="M4 17.5v-4.2a1.8 1.8 0 0 1 1.8-1.8h12.4a1.8 1.8 0 0 1 1.8 1.8v4.2ZM6 17.5v2M18 17.5v2M6.8 14.5h1.6M15.6 14.5h1.6"/><circle class="ac" cx="12" cy="14.5" r="1.4"/>',
+  'orders':'<path d="M14 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V8Z"/><path d="M14 3.5V8h4.5M8.8 12.5h6.4M8.8 16h3.6"/><circle class="ac" cx="15.6" cy="16" r="1.4"/>',
+  'fleet':'<path d="M4.5 20 10.2 4.5M19.5 20 13.8 4.5M12 18.6v1.6M12 10v1.4M12 6v.8"/><circle class="ac" cx="12" cy="14.6" r="1.7"/>',
+  'crm-dashboard':'<circle cx="12" cy="12" r="7.8"/><path d="M12 12V4.2M12 12l6.7 4"/><circle class="ac" cx="12" cy="12" r="1.8"/>',
+  'choice-lists':'<path d="M10 7h9.5M10 12h9.5M10 17h6"/><circle class="ac" cx="5.8" cy="7" r="1.7"/><circle cx="5.8" cy="12" r="1.6"/><circle cx="5.8" cy="17" r="1.6"/>',
+  'mileage':'<path d="M5 17a8 8 0 1 1 14 0M8.5 19.5h7M12 14l3.6-4.6M6.6 12.2l1.1.4M12 6.8v1.2M17.4 12.2l-1.1.4"/><circle class="ac" cx="12" cy="14" r="1.8"/>',
+  'onboarding':'<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M5.7 16.2c.5-1.5 1.5-2.3 2.8-2.3s2.3.8 2.8 2.3M14 10.2h4M14 13.6h2.6"/><circle class="ac" cx="8.5" cy="10.4" r="1.9"/>',
+  'licence-checks':'<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M6.5 10h5M6.5 13.6h3.4"/><path class="acs" d="m13.6 12.3 1.9 1.9 3.4-3.7"/>',
+  'users':'<circle cx="8" cy="15.5" r="4"/><path d="M10.9 12.6 19.5 4M16.4 7.1l2.4 2.4M14.3 9.2l1.8 1.8"/><circle class="ac" cx="8" cy="15.5" r="1.5"/>',
+  'reconciliation':'<path d="M4 8h14M15 5l3 3-3 3M20 16H6M9 13l-3 3 3 3"/><circle class="ac" cx="12" cy="12" r="1.4"/>',
+  'sage':'<path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13.5H6.5A1.5 1.5 0 0 0 5 19M5 5.5V19a1.5 1.5 0 0 0 1.5 1.5H19v-3"/><circle class="ac" cx="14.5" cy="8.6" r="1.5"/>',
+  'gocardless':'<path d="M19 12a7 7 0 0 1-12 4.9M5 12a7 7 0 0 1 12-4.9M17.4 3.8v3.4H14M6.6 20.2v-3.4H10"/><circle class="ac" cx="12" cy="12" r="1.5"/>',
+  'customise':'<path d="M12 4a8 8 0 0 0 0 16c1.1 0 1.6-.8 1.3-1.7-.4-1.1.3-2.3 1.5-2.3H17a3 3 0 0 0 3-3c0-5-3.6-9-8-9Z"/><circle class="fc" cx="8" cy="11" r="1.1"/><circle class="fc" cx="11.2" cy="7.7" r="1.1"/><circle class="ac" cx="15.4" cy="9" r="1.5"/>',
+  'settings':'<circle cx="12" cy="12" r="7.5" stroke-width="2.6" stroke-dasharray="2.7 3.19" stroke-linecap="butt"/><circle cx="12" cy="12" r="5.6"/><circle class="ac" cx="12" cy="12" r="1.8"/>'
+};
+function sbIco(k){const p=SB_ICON_PATHS[k];return p?'<svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>':'';}
+
 // ─── SIDEBAR ORGANISER (layout shared via covase_config key 'sidebar_layout') ───
+// alert:true = the item shows a coral unread badge when its count is above 0 (and stays
+// visible in a closed section). Other badge ids still exist, hidden, so the code that
+// fills them keeps working — counts are no longer shown as a staple (Simon, 8 Dec 2026).
 const SB_ITEMS={
-  'received':{icon:'↓',label:'Received invoices',view:'received',badge:'badge-pending'},
-  'outgoing':{icon:'↑',label:'Outgoing invoices',view:'outgoing'},
+  'received':{icon:sbIco('received'),label:'Received invoices',view:'received',badge:'badge-pending'},
+  'outgoing':{icon:sbIco('outgoing'),label:'Outgoing invoices',view:'outgoing'},
   'new-invoice':{button:true,label:'+ New invoice',action:'openGenerator()'},
-  'hires-pipeline':{icon:'🚗',label:'Bookings',view:'hires-pipeline',badge:'badge-pipeline'},
-  'hires-dashboard':{icon:'📊',label:'Bookings dashboard',view:'hires-dashboard',home:'hires-pipeline'},
-  'hires-recharge':{icon:'↑',label:'Pending recharge',view:'hires-recharge',badge:'badge-pending-recharge',badgeCls:'purple'},
-  'movements':{icon:'🚛',label:'Movements',view:'movements',badge:'badge-movements'},
-  'claims':{icon:'🚨',label:'Claims',view:'claims',badge:'badge-claims'},
-  'fines':{icon:'🎫',label:'Fines & penalties',view:'fines',badge:'badge-fines'},
-  'supplier-replies':{icon:'✉',label:'Review queue',view:'supplier-replies',badge:'badge-supplier-replies',badgeCls:'purple'},
-  'whatsapp':{icon:'💬',label:'WhatsApp',view:'whatsapp',badge:'badge-whatsapp',home:'supplier-replies'},
-  'accounts':{icon:'◉',label:'Accounts',view:'accounts',badge:'badge-accounts'},
-  'contacts':{icon:'👤',label:'Contacts',view:'contacts',badge:'badge-contacts'},
-  'vehicles':{icon:'🚙',label:'Vehicles',view:'vehicles',badge:'badge-vehicles'},
-  'orders':{icon:'📝',label:'Orders',view:'orders',badge:'badge-orders',home:'accounts'},
-  'fleet':{icon:'🛣',label:'Lease fleet',view:'fleet',badge:'badge-fleet',home:'vehicles'},
-  'crm-dashboard':{icon:'📊',label:'CRM dashboard',view:'crm-dashboard',home:'accounts'},
-  'choice-lists':{icon:'📋',label:'Choice lists',view:'choice-lists',home:'orders'},
-  'mileage':{icon:'📏',label:'Mileage',view:'mileage',home:'fleet'},
-  'onboarding':{icon:'🪪',label:'Driver onboarding',view:'onboarding',badge:'badge-onboarding',home:'contacts'},
-  'licence-checks':{icon:'🚦',label:'Licence checks',view:'licence-checks',home:'contacts'},
-  'users':{icon:'🔑',label:'Users',view:'users',home:'sage'},
-  'reconciliation':{icon:'⟷',label:'Reconciliation',disabled:true},
-  'sage':{icon:'◎',label:'Sage',disabled:true},
-  'gocardless':{icon:'◉',label:'GoCardless',disabled:true}
+  'hires-pipeline':{icon:sbIco('hires-pipeline'),label:'Bookings',view:'hires-pipeline',badge:'badge-pipeline'},
+  'hires-dashboard':{icon:sbIco('hires-dashboard'),label:'Bookings dashboard',view:'hires-dashboard',home:'hires-pipeline'},
+  'hires-recharge':{icon:sbIco('hires-recharge'),label:'Pending recharge',view:'hires-recharge',badge:'badge-pending-recharge'},
+  'movements':{icon:sbIco('movements'),label:'Movements',view:'movements',badge:'badge-movements'},
+  'claims':{icon:sbIco('claims'),label:'Claims',view:'claims',badge:'badge-claims'},
+  'fines':{icon:sbIco('fines'),label:'Fines & penalties',view:'fines',badge:'badge-fines',alert:true},
+  'supplier-replies':{icon:sbIco('supplier-replies'),label:'Review queue',view:'supplier-replies',badge:'badge-supplier-replies',alert:true},
+  'whatsapp':{icon:sbIco('whatsapp'),label:'WhatsApp',view:'whatsapp',badge:'badge-whatsapp',alert:true,home:'supplier-replies'},
+  'accounts':{icon:sbIco('accounts'),label:'Accounts',view:'accounts',badge:'badge-accounts'},
+  'contacts':{icon:sbIco('contacts'),label:'Contacts',view:'contacts',badge:'badge-contacts'},
+  'vehicles':{icon:sbIco('vehicles'),label:'Vehicles',view:'vehicles',badge:'badge-vehicles'},
+  'orders':{icon:sbIco('orders'),label:'Orders',view:'orders',badge:'badge-orders',home:'accounts'},
+  'fleet':{icon:sbIco('fleet'),label:'Lease fleet',view:'fleet',badge:'badge-fleet',home:'vehicles'},
+  'crm-dashboard':{icon:sbIco('crm-dashboard'),label:'CRM dashboard',view:'crm-dashboard',home:'accounts'},
+  'choice-lists':{icon:sbIco('choice-lists'),label:'Choice lists',view:'choice-lists',home:'orders'},
+  'mileage':{icon:sbIco('mileage'),label:'Mileage',view:'mileage',home:'fleet'},
+  'onboarding':{icon:sbIco('onboarding'),label:'Driver onboarding',view:'onboarding',badge:'badge-onboarding',home:'contacts'},
+  'licence-checks':{icon:sbIco('licence-checks'),label:'Licence checks',view:'licence-checks',home:'contacts'},
+  'users':{icon:sbIco('users'),label:'Users',view:'users',home:'sage'},
+  'reconciliation':{icon:sbIco('reconciliation'),label:'Reconciliation',disabled:true},
+  'sage':{icon:sbIco('sage'),label:'Sage',disabled:true},
+  'gocardless':{icon:sbIco('gocardless'),label:'GoCardless',disabled:true}
 };
 const DEFAULT_SB_LAYOUT={sections:[
   {label:'Billing',items:['received','outgoing','new-invoice']},
@@ -306,7 +343,7 @@ function renderSidebar(){
       if(it.button)return '<button class="sb-new-btn" onclick="'+it.action+'">'+esc(it.label)+'</button>';
       if(it.disabled)return '<div class="sb-item disabled" title="Coming soon"><span class="icon">'+it.icon+'</span> '+esc(it.label)+'</div>';
       return '<div class="sb-item'+(it.view===cur?' active':'')+'" data-view="'+esc(it.view)+'" onclick="window._sbCurrentView=\''+it.view+'\';showView(\''+it.view+'\',this)"><span class="icon">'+it.icon+'</span> '+esc(it.label)
-        +(it.badge?' <span class="sb-badge'+(it.badgeCls?' '+it.badgeCls:'')+'" id="'+it.badge+'">—</span>':'')+'</div>';
+        +(it.badge?(it.alert?' <span class="sb-badge sb-alert" id="'+it.badge+'" data-zero></span>':'<span class="sb-count" id="'+it.badge+'" hidden></span>'):'')+'</div>';
     }).join('');
     const closed=sbClosedSections().includes(sec.label);
     return '<div class="sb-section'+(closed?' closed':'')+'" data-sec="'+esc(sec.label)+'"><div class="sb-section-label" role="button" tabindex="0" title="'+(closed?'Show':'Hide')+' this section" onclick="sbToggleSection(this.parentNode)" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();sbToggleSection(this.parentNode)}"><span>'+esc(sec.label)+'</span><span class="sb-chev" aria-hidden="true">›</span></div>'+inner+'</div>';
@@ -593,7 +630,15 @@ function initSbCollapse(){
   sb.addEventListener('scroll',sbHideTip,{passive:true});
   // Zero / empty badges would be noise on the rail; flag them so CSS can hide them there
   const nav=sb.querySelector('.sb-nav');
-  const markZero=()=>nav.querySelectorAll('.sb-badge').forEach(b=>{const v=b.textContent.trim();b.toggleAttribute('data-zero',v===''||v==='0'||v==='—');});
+  // Alert badges: hidden at zero; when the count goes up they give one ping (8 Dec 2026)
+  const markZero=()=>nav.querySelectorAll('.sb-badge').forEach(b=>{
+    const v=b.textContent.trim(),n=parseInt(v,10)||0,prev=parseInt(b.dataset.n||'0',10);
+    if(String(n)===b.dataset.n&&b.hasAttribute('data-zero')===!n)return; // unchanged — stops observer loops
+    b.dataset.n=String(n);
+    b.toggleAttribute('data-zero',!n);
+    const item=b.closest('.sb-item');if(item)item.classList.toggle('has-alert',!!n);
+    if(n>prev&&b.classList.contains('sb-alert')){b.classList.remove('ping');void b.offsetWidth;b.classList.add('ping');}
+  });
   if(nav){ markZero(); new MutationObserver(markZero).observe(nav,{subtree:true,childList:true,characterData:true}); }
   // [ toggles, unless typing
   document.addEventListener('keydown',e=>{
