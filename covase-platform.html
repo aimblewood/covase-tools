@@ -16,7 +16,7 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
 <link rel="icon" href="img/orbis-icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/orbis-icon-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/platform.css?v=6fdfdcd7b6">
+<link rel="stylesheet" href="css/platform.css?v=6f3310ffc8">
 </head>
 <body>
 
@@ -34,11 +34,11 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
     <div class="sb-section">
       <div class="sb-section-label">Billing</div>
       <div class="sb-item" onclick="showView('received',this)">
-        <span class="icon">↓</span> Received invoices
-        <span class="sb-badge" id="badge-pending">—</span>
+        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/><path d="M3.5 13.5v4A2.5 2.5 0 0 0 6 20h12a2.5 2.5 0 0 0 2.5-2.5v-4"/><path d="M12 6.2v5M9 8.6l3 3 3-3"/><circle class="ac" cx="12" cy="3.6" r="1.7"/></svg></span> Received invoices
+        <span class="sb-count" id="badge-pending" hidden></span>
       </div>
       <div class="sb-item" onclick="showView('outgoing',this)">
-        <span class="icon">↑</span> Outgoing invoices
+        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/><path d="M3.5 13.5v4A2.5 2.5 0 0 0 6 20h12a2.5 2.5 0 0 0 2.5-2.5v-4"/><path d="M12 9.2V4.4M9 7l3-3 3 3"/><circle class="ac" cx="12" cy="11.4" r="1.6"/></svg></span> Outgoing invoices
       </div>
     </div>
     <button class="sb-new-btn" onclick="openGenerator()">+ New invoice</button>
@@ -46,81 +46,82 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
     <div class="sb-section">
       <div class="sb-section-label">Short Hires</div>
       <div class="sb-item active" onclick="showView('hires-pipeline',this)">
-        <span class="icon">🚗</span> Bookings
-        <span class="sb-badge" id="badge-pipeline">—</span>
+        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.8 16H3.5v-2.4c0-.7.4-1.3 1-1.6l1.6-.7 2-3.3a2 2 0 0 1 1.7-1h5a2 2 0 0 1 1.6.8l2.6 3.4 1.7.5c.7.2 1.2.9 1.2 1.6V16h-1M9.2 16h5.6M8 11h10.4"/><circle cx="7" cy="16.3" r="2.2"/><circle class="ac" cx="17" cy="16.3" r="2.3"/></svg></span> Bookings
+        <span class="sb-count" id="badge-pipeline" hidden></span>
       </div>
       <div class="sb-item" onclick="showView('hires-recharge',this)">
-        <span class="icon">↑</span> Pending recharge
-        <span class="sb-badge purple" id="badge-pending-recharge">—</span>
+        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.2 7.6a3.2 3.2 0 0 0-5.8 1.9V18M7 13.4h5.6M7 18h9.5"/><circle class="ac" cx="18.2" cy="5.6" r="1.8"/></svg></span> Pending recharge
+        <span class="sb-count" id="badge-pending-recharge" hidden></span>
       </div>
     </div>
     <div class="sb-divider"></div>
     <div class="sb-section">
       <div class="sb-section-label">Logistics</div>
       <div class="sb-item" onclick="showView('movements',this)">
-        <span class="icon">🚛</span> Movements
-        <span class="sb-badge" id="badge-movements">—</span>
+        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 13h11.5M4 13l1.3-2.3a1.5 1.5 0 0 1 1.3-.8h3.9a1.5 1.5 0 0 1 1.2.6L13.2 13M2.5 13v3.3H5M9 16.3h6M14 16.3V7.8h3.4a1.6 1.6 0 0 1 1.3.7l1.6 2.4c.2.3.2.6.2.9v4.5h-1.3"/><circle cx="7" cy="16.6" r="2"/><circle class="ac" cx="17" cy="16.6" r="2.1"/></svg></span> Movements
+        <span class="sb-count" id="badge-movements" hidden></span>
       </div>
     </div>
     <div class="sb-divider"></div>
     <div class="sb-section">
       <div class="sb-section-label">Accident management</div>
       <div class="sb-item" onclick="showView('claims',this)">
-        <span class="icon">🚨</span> Claims
-        <span class="sb-badge" id="badge-claims">—</span>
+        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 5 6.2v5.3c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6.2Z"/><path d="M12 8.2v4.6"/><circle class="ac" cx="12" cy="16" r="1.4"/></svg></span> Claims
+        <span class="sb-count" id="badge-claims" hidden></span>
       </div>
     </div>
     <div class="sb-divider"></div>
     <div class="sb-section">
       <div class="sb-section-label">Supplier replies</div>
       <div class="sb-item" onclick="showView('supplier-replies',this)">
-        <span class="icon">✉</span> Review queue
-        <span class="sb-badge purple" id="badge-supplier-replies">—</span>
+        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="15" height="11.5" rx="2"/><path d="m3.7 8.4 6.8 4.9 6.8-4.9"/><circle class="ac" cx="19.6" cy="6.2" r="2.2"/></svg></span> Review queue
+        <span class="sb-badge sb-alert" id="badge-supplier-replies" data-zero></span>
       </div>
     </div>
     <div class="sb-divider"></div>
     <div class="sb-section">
       <div class="sb-section-label">CRM</div>
       <div class="sb-item" onclick="showView('accounts',this)">
-        <span class="icon">◉</span> Accounts
-        <span class="sb-badge" id="badge-accounts">—</span>
+        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h7A1.5 1.5 0 0 1 15 5.5V20M15 10h3a1.5 1.5 0 0 1 1.5 1.5V20M3.5 20h17M8.5 8h3M8.5 11.5h3M8.5 15h3"/><circle class="ac" cx="17.2" cy="14.6" r="1.4"/></svg></span> Accounts
+        <span class="sb-count" id="badge-accounts" hidden></span>
       </div>
       <div class="sb-item" onclick="showView('contacts',this)">
-        <span class="icon">👤</span> Contacts
-        <span class="sb-badge" id="badge-contacts">—</span>
+        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="8.4" r="3.6"/><path d="M4.2 19.8c.8-3.4 3.5-5.5 6.8-5.5s6 2.1 6.8 5.5"/><circle class="ac" cx="18.4" cy="5.4" r="1.8"/></svg></span> Contacts
+        <span class="sb-count" id="badge-contacts" hidden></span>
       </div>
     </div>
     <div class="sb-divider"></div>
     <div class="sb-section">
       <div class="sb-section-label">Fleet</div>
       <div class="sb-item" onclick="showView('vehicles',this)">
-        <span class="icon">🚙</span> Vehicles
-        <span class="sb-badge" id="badge-vehicles">—</span>
+        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.2 11.5 1.5-4.2a2 2 0 0 1 1.9-1.4h6.8a2 2 0 0 1 1.9 1.4l1.5 4.2"/><path d="M4 17.5v-4.2a1.8 1.8 0 0 1 1.8-1.8h12.4a1.8 1.8 0 0 1 1.8 1.8v4.2ZM6 17.5v2M18 17.5v2M6.8 14.5h1.6M15.6 14.5h1.6"/><circle class="ac" cx="12" cy="14.5" r="1.4"/></svg></span> Vehicles
+        <span class="sb-count" id="badge-vehicles" hidden></span>
       </div>
     </div>
     <div class="sb-divider"></div>
     <div class="sb-section">
       <div class="sb-section-label">Reports</div>
       <div class="sb-item disabled" title="Coming soon">
-        <span class="icon">⟷</span> Reconciliation
+        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14M15 5l3 3-3 3M20 16H6M9 13l-3 3 3 3"/><circle class="ac" cx="12" cy="12" r="1.4"/></svg></span> Reconciliation
       </div>
     </div>
     <div class="sb-section">
       <div class="sb-section-label">Integrations</div>
-      <div class="sb-item disabled" title="Coming soon"><span class="icon">◎</span> Sage</div>
-      <div class="sb-item disabled" title="Coming soon"><span class="icon">◉</span> GoCardless</div>
+      <div class="sb-item disabled" title="Coming soon"><span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v13.5H6.5A1.5 1.5 0 0 0 5 19M5 5.5V19a1.5 1.5 0 0 0 1.5 1.5H19v-3"/><circle class="ac" cx="14.5" cy="8.6" r="1.5"/></svg></span> Sage</div>
+      <div class="sb-item disabled" title="Coming soon"><span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12a7 7 0 0 1-12 4.9M5 12a7 7 0 0 1 12-4.9M17.4 3.8v3.4H14M6.6 20.2v-3.4H10"/><circle class="ac" cx="12" cy="12" r="1.5"/></svg></span> GoCardless</div>
     </div>
   </nav>
   <div id="rt-live" style="padding:6px 20px;font-size:10px;color:rgba(255,255,255,.35)">○ Live updates: connecting…</div>
-  <div class="sb-config-toggle" id="sb-customise-toggle" onclick="sbExpand();toggleConfig()" title="Customise look"><span class="icon">🎨</span><span class="sb-label">Customise look</span></div>
+  <div class="sb-config-toggle" id="sb-customise-toggle" onclick="sbExpand();toggleConfig()" title="Customise look"><span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4a8 8 0 0 0 0 16c1.1 0 1.6-.8 1.3-1.7-.4-1.1.3-2.3 1.5-2.3H17a3 3 0 0 0 3-3c0-5-3.6-9-8-9Z"/><circle class="fc" cx="8" cy="11" r="1.1"/><circle class="fc" cx="11.2" cy="7.7" r="1.1"/><circle class="ac" cx="15.4" cy="9" r="1.5"/></svg></span><span class="sb-label">Customise look</span></div>
   <div class="sb-config-panel" id="config-panel">
     <div class="sb-panel-note">Changes here apply for everyone.</div>
     <button type="button" class="save-btn sb-panel-btn" onclick="openSbOrganiser()">⇅ Organise sidebar</button>
     <button type="button" class="save-btn sb-panel-btn" onclick="openFontEditor()">🔤 Fonts &amp; appearance</button>
     <button type="button" class="save-btn sb-panel-btn" onclick="openOrbisColours()">🪐 ORBIS colours</button>
+    <button type="button" class="save-btn sb-panel-btn" onclick="openBadgeColour()">🔴 Alert badge colour</button>
     <button type="button" class="save-btn sb-panel-btn" onclick="toggleEditMode()">🖋 Edit mode — click anything to style it</button>
   </div>
-  <div class="sb-config-toggle" id="sb-settings-toggle" onclick="showView('settings')" title="Settings"><span class="icon">⚙</span><span class="sb-label">Settings</span></div>
+  <div class="sb-config-toggle" id="sb-settings-toggle" onclick="showView('settings')" title="Settings"><span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7.5" stroke-width="2.6" stroke-dasharray="2.7 3.19" stroke-linecap="butt"/><circle cx="12" cy="12" r="5.6"/><circle class="ac" cx="12" cy="12" r="1.8"/></svg></span><span class="sb-label">Settings</span></div>
   <div class="sb-account" id="auth-chip"></div>
 </aside>
 
@@ -1131,6 +1132,28 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
     </div>
   </div>
 </div>
+<div class="modal-overlay" id="badge-colour-modal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-header"><div class="modal-title">🔴 Alert badge colour</div><button class="modal-close" onclick="closeBadgeColour()">✕</button></div>
+    <div class="modal-body">
+      <p style="margin:0 0 12px;font-size:13px;color:var(--muted,#666)">The unread badge on WhatsApp, Review queue, Fines and anything else that needs attention. The number switches between white and dark so it stays readable. Changes show straight away; Save keeps them for everyone.</p>
+      <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+        <div style="background:#242254;border-radius:12px;padding:10px 6px;width:220px;flex-shrink:0" id="bc-preview"></div>
+        <label style="display:flex;align-items:center;gap:10px">
+          <input type="color" id="bc-picker" oninput="bcPick(this.value)" style="width:42px;height:32px;padding:0;border:none;background:none;cursor:pointer">
+          <input type="text" id="bc-hex" maxlength="7" spellcheck="false" onchange="bcPick(this.value)" style="width:100px;font-family:monospace">
+        </label>
+      </div>
+      <div style="margin-top:14px;font-size:12px;font-weight:600">Quick picks</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px" id="bc-presets"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary-modal" onclick="bcPick(BC_DEFAULT)">↺ Standard</button>
+      <button class="btn-secondary-modal" onclick="closeBadgeColour()">Cancel</button>
+      <button class="btn-primary-modal" id="bc-save" onclick="saveBadgeColour()">Save for everyone</button>
+    </div>
+  </div>
+</div>
 <div class="modal-overlay" id="font-editor-modal">
   <div class="modal" style="max-width:560px">
     <div class="modal-header">
@@ -1827,7 +1850,7 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
 <script src="js/05-crm.js?v=aaec5e40a9"></script>
 <script src="js/06-claims.js?v=47f621a081"></script>
 <script src="js/07-fines.js?v=f4d9186dfb"></script>
-<script src="js/08-chrome.js?v=2cd33f4e07"></script>
+<script src="js/08-chrome.js?v=cc241c060e"></script>
 <script src="js/09-documents.js?v=a4f1ede814"></script>
 <script src="js/10-orders.js?v=5e0dea503f"></script>
 <script src="js/11-fleet.js?v=13a4156cbd"></script>
@@ -1838,7 +1861,7 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
 <script src="js/16-onboarding.js?v=657a304f7f"></script>
 <script src="js/17-users.js?v=a5db20659f"></script>
 <script src="js/18-licence-checks.js?v=a1237c2932"></script>
-<script src="js/19-settings.js?v=9baf1063db"></script>
+<script src="js/19-settings.js?v=29b1d4e6c1"></script>
 <script src="js/20-ask.js?v=b8658e3568"></script>
 <script src="js/21-whatsapp.js?v=a08d8c48a1"></script>
 </body>
