@@ -125,3 +125,51 @@ async function saveOrbisColours(){
   finally{b.disabled=false;}
 }
 loadOrbisColours();
+
+// ─── ALERT BADGE COLOUR (Simon, 8 Dec 2026) ───
+// Colour of the sidebar's unread badges. Shared in covase_config 'badge_colour'
+// {colour:'#rrggbb'}; each computer keeps a copy so there's no flash of the default.
+// The number is white or indigo, whichever reads better on the colour. 🎨 Customise look only.
+const BC_DEFAULT='#ff5d5d',BC_KEY='covase_badge_colour';
+const BC_PRESETS=[['Coral','#ff5d5d'],['ORBIS orange','#ff7650'],['Amber','#ffb020'],['Perx lime','#a7eb52'],['Covase teal','#03d3c6'],['Pink','#ff4fa3'],['Lilac','#b9b6ef'],['White','#ffffff']];
+let bcSaved=null,bcDraft=null;
+function bcApply(hex){
+  if(!/^#[0-9a-f]{6}$/i.test(hex||''))hex=BC_DEFAULT;
+  const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+  const lum=(0.2126*r+0.7152*g+0.0722*b)/255;
+  const st=document.documentElement.style;
+  st.setProperty('--sb-alert',hex);st.setProperty('--sb-alert-rgb',r+','+g+','+b);
+  st.setProperty('--sb-alert-text',lum>0.62?'#242254':'#fff');
+}
+try{bcApply(localStorage.getItem(BC_KEY)||BC_DEFAULT);}catch(e){bcApply(BC_DEFAULT);}
+async function loadBadgeColour(){
+  try{const rows=await sbReq('covase_config?key=eq.badge_colour&select=value');
+    const v=Array.isArray(rows)&&rows[0]&&rows[0].value;
+    if(v&&v.colour){bcApply(v.colour);try{localStorage.setItem(BC_KEY,v.colour);}catch(e){}}}catch(e){/* keep this computer's copy */}
+}
+function bcCurrent(){try{return localStorage.getItem(BC_KEY)||BC_DEFAULT;}catch(e){return BC_DEFAULT;}}
+function bcRender(){
+  document.getElementById('bc-picker').value=bcDraft;document.getElementById('bc-hex').value=bcDraft;
+  document.getElementById('bc-preview').innerHTML=['whatsapp','supplier-replies'].map((k,i)=>'<div class="sb-item has-alert" style="cursor:default;margin:1px 2px;padding:8px 10px"><span class="icon">'+sbIco(k)+'</span> '+(i?'Review queue':'WhatsApp')+' <span class="sb-badge sb-alert">'+(i?12:3)+'</span></div>').join('');
+  document.getElementById('bc-presets').innerHTML=BC_PRESETS.map(([n,c])=>`<button type="button" class="btn-secondary-modal" style="display:flex;gap:6px;align-items:center" onclick="bcPick('${c}')"><span style="width:12px;height:12px;border-radius:50%;background:${c};box-shadow:0 0 0 1px rgba(0,0,0,.2)"></span>${esc(n)}</button>`).join('');
+}
+function bcPick(v){v=String(v||'').trim();if(!v.startsWith('#'))v='#'+v;
+  if(/^#[0-9a-f]{3}$/i.test(v))v='#'+v.slice(1).split('').map(x=>x+x).join('');
+  if(!/^#[0-9a-f]{6}$/i.test(v)){toast('Colours look like #ff5d5d','error');bcRender();return;}
+  bcDraft=v.toLowerCase();bcApply(bcDraft);bcRender();}
+function openBadgeColour(){
+  if(!covaseCanSee('customise')){toast('Customising the look isn\'t switched on for your login — ask Simon','error');return;}
+  bcSaved=bcCurrent();bcDraft=bcSaved;bcRender();
+  document.getElementById('badge-colour-modal').classList.add('open');
+}
+function closeBadgeColour(){if(bcSaved)bcApply(bcSaved);bcSaved=null;document.getElementById('badge-colour-modal').classList.remove('open');}
+async function saveBadgeColour(){
+  const b=document.getElementById('bc-save');b.disabled=true;
+  try{await sbReq('covase_config',{method:'POST',body:{key:'badge_colour',value:{colour:bcDraft},updated_at:new Date().toISOString()},prefer:'resolution=merge-duplicates,return=minimal'});
+    try{localStorage.setItem(BC_KEY,bcDraft);}catch(e){}
+    bcApply(bcDraft);bcSaved=null;document.getElementById('badge-colour-modal').classList.remove('open');
+    toast('Badge colour saved — everyone gets it next time they open ORBIS','success');}
+  catch(e){toast('Couldn\'t save: '+e.message,'error');}
+  finally{b.disabled=false;}
+}
+loadBadgeColour();
