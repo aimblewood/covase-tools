@@ -16,7 +16,7 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
 <link rel="icon" href="img/orbis-icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/orbis-icon-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/platform.css?v=1e1f090f62">
+<link rel="stylesheet" href="css/platform.css?v=03f95bd864">
 </head>
 <body>
 
@@ -34,14 +34,14 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
     <div class="sb-section">
       <div class="sb-section-label">Billing</div>
       <div class="sb-item" onclick="showView('received',this)">
-        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/><path d="M3.5 13.5v4A2.5 2.5 0 0 0 6 20h12a2.5 2.5 0 0 0 2.5-2.5v-4"/><path d="M12 6.2v5M9 8.6l3 3 3-3"/><circle class="ac" cx="12" cy="3.6" r="1.7"/></svg></span> Received invoices
+        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/><path d="M3.5 13.5v4A2.5 2.5 0 0 0 6 20h12a2.5 2.5 0 0 0 2.5-2.5v-4"/><path d="M12 6.2v5M9 8.6l3 3 3-3"/><circle class="ac" cx="12" cy="3.6" r="1.7"/></svg></span> Supplier invoices
         <span class="sb-count" id="badge-pending" hidden></span>
       </div>
       <div class="sb-item" onclick="showView('outgoing',this)">
-        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/><path d="M3.5 13.5v4A2.5 2.5 0 0 0 6 20h12a2.5 2.5 0 0 0 2.5-2.5v-4"/><path d="M12 9.2V4.4M9 7l3-3 3 3"/><circle class="ac" cx="12" cy="11.4" r="1.6"/></svg></span> Outgoing invoices
+        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/><path d="M3.5 13.5v4A2.5 2.5 0 0 0 6 20h12a2.5 2.5 0 0 0 2.5-2.5v-4"/><path d="M12 9.2V4.4M9 7l3-3 3 3"/><circle class="ac" cx="12" cy="11.4" r="1.6"/></svg></span> Invoices
       </div>
     </div>
-    <button class="sb-new-btn" onclick="openGenerator()">+ New invoice</button>
+    <button class="sb-new-btn" onclick="billNew()">+ New invoice</button>
     <div class="sb-divider"></div>
     <div class="sb-section">
       <div class="sb-section-label">Short Hires</div>
@@ -50,7 +50,7 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
         <span class="sb-count" id="badge-pipeline" hidden></span>
       </div>
       <div class="sb-item" onclick="showView('hires-recharge',this)">
-        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.2 7.6a3.2 3.2 0 0 0-5.8 1.9V18M7 13.4h5.6M7 18h9.5"/><circle class="ac" cx="18.2" cy="5.6" r="1.8"/></svg></span> Pending recharge
+        <span class="icon"><svg class="ci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.2 7.6a3.2 3.2 0 0 0-5.8 1.9V18M7 13.4h5.6M7 18h9.5"/><circle class="ac" cx="18.2" cy="5.6" r="1.8"/></svg></span> Ready to bill
         <span class="sb-count" id="badge-pending-recharge" hidden></span>
       </div>
     </div>
@@ -128,42 +128,6 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
 <!-- ─── MAIN ─── -->
 <main class="main">
 
-  <!-- RECEIVED INVOICES -->
-  <div class="view" id="view-received">
-    <div class="topbar">
-      <h1>Received invoices</h1>
-      <div style="display:flex;gap:6px">
-        <button class="filter-pill active" onclick="setInvFilter('all',this)">All</button>
-        <button class="filter-pill" onclick="setInvFilter('pending',this)">Pending</button>
-        <button class="filter-pill" onclick="setInvFilter('approved',this)">Approved</button>
-        <button class="filter-pill" onclick="setInvFilter('rejected',this)">Rejected</button>
-      </div>
-      <button class="topbar-btn" onclick="loadInvoices()">↻ Refresh</button>
-    </div>
-    <div class="stats-row">
-      <div class="stat-card stat-orange"><div class="stat-label">Pending review</div><div class="stat-val" id="si-pending">—</div><div class="stat-sub">awaiting action</div></div>
-      <div class="stat-card stat-indigo"><div class="stat-label">Total value</div><div class="stat-val" id="si-total">—</div><div class="stat-sub">all invoices</div></div>
-      <div class="stat-card stat-green"><div class="stat-label">Approved</div><div class="stat-val" id="si-approved">—</div><div class="stat-sub">this month</div></div>
-      <div class="stat-card stat-purple"><div class="stat-label">Parse errors</div><div class="stat-val" id="si-errors">—</div><div class="stat-sub">need manual check</div></div>
-    </div>
-    <div class="content"><div class="card-list" id="invoice-list"><div class="loading">Loading invoices…</div></div></div>
-  </div>
-
-  <!-- OUTGOING INVOICES -->
-  <div class="view" id="view-outgoing">
-    <div class="topbar">
-      <h1>Outgoing invoices</h1>
-      <div style="display:flex;gap:6px">
-        <button class="filter-pill active" onclick="setOutFilter('all',this)">All</button>
-        <button class="filter-pill" onclick="setOutFilter('sent',this)">Sent</button>
-        <button class="filter-pill" onclick="setOutFilter('approved',this)">Paid</button>
-      </div>
-      <button class="topbar-btn" onclick="loadOutgoing()">↻ Refresh</button>
-      <button class="topbar-btn primary" onclick="openGenerator()">+ New Invoice</button>
-    </div>
-    <div class="content"><div class="card-list" id="outgoing-list"><div class="loading">Loading…</div></div></div>
-  </div>
-
   <!-- HIRES PIPELINE (Kanban) — sidebar label "Active hires" -->
   <div class="view active" id="view-hires-pipeline">
     <div class="topbar">
@@ -211,7 +175,7 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
       <div class="stat-card stat-orange"><div class="stat-label">On hire now</div><div class="stat-val" id="sh-active">—</div><div class="stat-sub">vehicles out</div></div>
       <div class="stat-card stat-indigo"><div class="stat-label">Exposure (cost)</div><div class="stat-val" id="sh-exposure">—</div><div class="stat-sub">cost to date, open hires</div></div>
       <div class="stat-card stat-green"><div class="stat-label">Avg margin</div><div class="stat-val" id="sh-margin">—</div><div class="stat-sub">sell vs cost/day</div></div>
-      <div class="stat-card stat-purple"><div class="stat-label">Pending recharge</div><div class="stat-val" id="sh-recharge">—</div><div class="stat-sub">closed, not recharged</div></div>
+      <div class="stat-card stat-purple" style="cursor:pointer" onclick="showView('hires-recharge',document.querySelector('.sb-item[data-view=&quot;hires-recharge&quot;]'))"><div class="stat-label">Ready to bill</div><div class="stat-val" id="sh-recharge">—</div><div class="stat-sub" id="sh-recharge-sub">hire charges not yet invoiced</div></div>
     </div>
     <div class="content"><div class="card-list" id="hires-active-list"><div class="loading">Loading hires…</div></div></div>
   </div>
@@ -232,15 +196,6 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
       <button class="topbar-btn primary" onclick="openNewHire()">+ New Hire</button>
     </div>
     <div class="content"><div class="card-list" id="hires-all-list"><div class="loading">Loading…</div></div></div>
-  </div>
-
-  <!-- HIRES PENDING RECHARGE -->
-  <div class="view" id="view-hires-recharge">
-    <div class="topbar">
-      <h1>Pending recharge</h1>
-      <button class="topbar-btn" onclick="loadHires()">↻ Refresh</button>
-    </div>
-    <div class="content"><div class="card-list" id="hires-recharge-list"><div class="loading">Loading…</div></div></div>
   </div>
 
   <!-- ACCOUNTS -->
@@ -558,10 +513,6 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
         <div class="form-field"><label>Supplier invoice ref(s)</label><input id="hf-supplier-ref" placeholder="3318/3336…"></div>
       </div>
       <div id="hf-supplier-sent" style="font-size:11px;color:var(--n500);margin:-2px 0 8px"></div>
-      <div class="form-row">
-        <div class="form-field"><label>Incoming invoice ID</label><input id="hf-in-inv" placeholder="from Billing"></div>
-        <div class="form-field"><label>Outgoing invoice ID</label><input id="hf-out-inv" placeholder="recharge invoice"></div>
-      </div>
       <div class="form-section-label">Notes</div>
       <div class="form-field"><textarea id="hf-notes" placeholder="Any additional notes…"></textarea></div>
     </div>
@@ -1825,44 +1776,24 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
   </div>
 </div>
 
-<!-- ─── RECHARGE PICKER ─── -->
-<div class="rp-overlay" id="rp-overlay">
-  <div class="rp-modal">
-    <div class="rp-header">
-      <div><div class="rp-title">Select lines to recharge</div><div class="rp-sub" id="rp-sub">Invoice</div></div>
-      <button class="modal-close" onclick="closeRechargePicker()">✕</button>
-    </div>
-    <div class="rp-body">
-      <div class="rp-hint">Tick the lines to include. Untick any that belong to a different client or billing period.</div>
-      <div id="rp-lines"></div>
-      <div class="rp-total"><span class="rp-total-label">Selected total (net)</span><span class="rp-total-val" id="rp-total">£0.00</span></div>
-    </div>
-    <div class="rp-footer">
-      <button class="btn-secondary-modal" onclick="closeRechargePicker()">Cancel</button>
-      <button class="rp-confirm" onclick="confirmRecharge()">↑ Recharge selected</button>
-    </div>
-  </div>
-</div>
-
 <div class="toast" id="toast"></div>
 
 <script src="js/00-icons.js?v=1c9aeeed59"></script>
 <script src="js/orbis-sky.js?v=33c7e418db"></script>
 <script src="js/00-auth.js?v=025ba7207b"></script>
-<script src="js/01-core.js?v=4a210e3b21"></script>
-<script src="js/02-invoices.js?v=69553f6e76"></script>
-<script src="js/03-hires.js?v=1cfa11d399"></script>
+<script src="js/01-core.js?v=ef14e26a0c"></script>
+<script src="js/03-hires.js?v=18ca1b9fe1"></script>
 <script src="js/04-movements.js?v=0a0659e95a"></script>
-<script src="js/05-crm.js?v=914172f978"></script>
+<script src="js/05-crm.js?v=ab1779100e"></script>
 <script src="js/06-claims.js?v=47f621a081"></script>
 <script src="js/07-fines.js?v=f4d9186dfb"></script>
-<script src="js/08-chrome.js?v=281a370a61"></script>
+<script src="js/08-chrome.js?v=cf613658f3"></script>
 <script src="js/09-documents.js?v=a4f1ede814"></script>
 <script src="js/10-orders.js?v=5e0dea503f"></script>
 <script src="js/11-fleet.js?v=13a4156cbd"></script>
 <script src="js/12-overview.js?v=d22430e765"></script>
 <script src="js/13-choice-lists.js?v=89e52e2a10"></script>
-<script src="js/14-hire-dashboard.js?v=2048cf0cbe"></script>
+<script src="js/14-hire-dashboard.js?v=861d35df7a"></script>
 <script src="js/15-mileage.js?v=f7c96d6a81"></script>
 <script src="js/16-onboarding.js?v=399beed616"></script>
 <script src="js/17-users.js?v=a5db20659f"></script>
@@ -1871,7 +1802,11 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
 <script src="js/20-ask.js?v=b8658e3568"></script>
 <script src="js/21-whatsapp.js?v=8002037232"></script>
 <script src="js/22-calendar.js?v=beb52f23a4"></script>
-<script src="js/23-command-centre.js?v=c4b22a3304"></script>
+<script src="js/23-command-centre.js?v=8b9d7287d0"></script>
 <script src="js/24-outlook-calendar.js?v=bd8159b2c8"></script>
+<script src="js/25-billing.js?v=69be034d44"></script>
+<script src="js/26-invoice-pdf.js?v=a0a8f9bd99"></script>
+<script src="js/27-billing-run.js?v=01587c347f"></script>
+<script src="js/28-supplier-invoices.js?v=9c8fd63cbe"></script>
 </body>
 </html>
