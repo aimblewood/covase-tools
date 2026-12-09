@@ -79,7 +79,7 @@ function buildAccountCard(a){
         <button class="btn btn-edit" onclick="openEditAccount('${a.id}')">✎ Edit</button>
         <button class="btn btn-edit" onclick="openAccountAddresses('${a.id}')">📍 Other addresses</button>
         <button class="btn btn-edit" onclick="openDocs('account','${a.id}',allAccounts.find(x=>x.id==='${a.id}')?.company_name)">📎 Documents</button>
-        <button class="btn btn-recharge" onclick="openGenerator();localStorage.setItem('prefill_client','${esc(a.company_name)}')">+ Invoice this account</button>
+        <button class="btn btn-recharge" onclick="billNewFor('${a.id}')">+ Invoice this account</button>
         <button class="btn btn-danger" onclick="deleteAccount('${a.id}')">✗</button>
       </div>
     </div>
@@ -428,8 +428,8 @@ function toggleCard(id){document.getElementById(id)?.classList.toggle('expanded'
 function updateBadges(){
   // Optional-chain everything so a removed/renamed sidebar badge can't kill rendering downstream
   const setBadge=(id,n)=>{const el=document.getElementById(id);if(el)el.textContent=String(n||0);};
-  setBadge('badge-pending',(allInvoices||[]).filter(i=>i.status==='pending').length);
-  setBadge('badge-pending-recharge',(allHires||[]).filter(h=>h.billing_status==='invoiced-in'&&!h.outgoing_invoice_id).length);
+  // Billing badges come from the billing files (25–28), which load after this one
+  if(typeof billBadges==='function')billBadges(setBadge);
   // Badges owned by per-module stats functions, repeated here from the caches so
   // a sidebar re-render (which recreates badge elements) can always restore them
   setBadge('badge-movements',(typeof allMovements!=='undefined'?(allMovements||[]):[]).filter(m=>!['paid','cancelled'].includes(m.movement_status)).length);
@@ -446,7 +446,7 @@ function esc(s){if(!s)return'';return String(s).replace(/&/g,'&amp;').replace(/<
 function toast(msg,type=''){const t=document.getElementById('toast');t.textContent=msg;t.className=`toast ${type} show`;setTimeout(()=>t.classList.remove('show'),3000);}
 
 // Close modals on backdrop click
-['hire-modal','movement-modal','account-modal','contact-modal','vehicle-modal','send-supplier-modal','email-template-modal','thread-modal','agent-modal','reply-modal','rp-overlay'].forEach(id=>{
+['hire-modal','movement-modal','account-modal','contact-modal','vehicle-modal','send-supplier-modal','email-template-modal','thread-modal','agent-modal','reply-modal'].forEach(id=>{
   document.getElementById(id)?.addEventListener('click',e=>{
     if(e.target===e.currentTarget){
       if(id==='hire-modal')closeHireModal();

@@ -13,7 +13,7 @@ function fmtMoney(n){if(n==null||isNaN(n))return'—';return'£'+parseFloat(n).t
 function fmtD(d){if(!d)return'—';return new Date(d).toLocaleDateString('en-GB');}
 async function loadHires(){
   const el=document.getElementById('hires-active-list');if(needsSetup(el))return;
-  if(!hiresLoaded)['hires-active-list','hires-all-list','hires-recharge-list'].forEach(id=>{const e=document.getElementById(id);if(e)e.innerHTML='<div class="loading">Loading…</div>';});
+  if(!hiresLoaded)['hires-active-list','hires-all-list'].forEach(id=>{const e=document.getElementById(id);if(e)e.innerHTML='<div class="loading">Loading…</div>';});
   try{
     allHires=await sbReq(`covase_hires?order=start_date.desc&limit=500`);
     hiresLoaded=true;
@@ -25,11 +25,10 @@ async function loadHires(){
     updateHireStats();
     renderHireView('hires-active','active-list',h=>['pending','requested','booked','active'].includes(h.hire_status));
     renderHireView('hires-all','all-list',null);
-    renderHireView('hires-recharge','recharge-list',h=>h.billing_status==='invoiced-in'&&!h.outgoing_invoice_id);
     renderPipeline();
     updateBadges();
   }
-  catch(e){['hires-active-list','hires-all-list','hires-recharge-list'].forEach(id=>{const e2=document.getElementById(id);if(e2)e2.innerHTML=`<div class="empty-state"><div class="empty-icon">✗</div><div class="empty-title">Load failed</div><div class="empty-sub">${esc(e.message||'')}</div></div>`;});}
+  catch(e){['hires-active-list','hires-all-list'].forEach(id=>{const e2=document.getElementById(id);if(e2)e2.innerHTML=`<div class="empty-state"><div class="empty-icon">✗</div><div class="empty-title">Load failed</div><div class="empty-sub">${esc(e.message||'')}</div></div>`;});}
 }
 // Auto-advance hire statuses on load: booked -> active once the start date has
 // arrived, and active -> offhired the day AFTER the end date has passed. Uses
@@ -65,9 +64,8 @@ async function bulkSetHireStatus(rows,status){
 }
 function updateHireStats(){
   const onHire=allHires.filter(h=>h.hire_status==='active');
-  const pending=allHires.filter(h=>h.billing_status==='invoiced-in'&&!h.outgoing_invoice_id);
   document.getElementById('sh-active').textContent=onHire.length;
-  document.getElementById('sh-recharge').textContent=pending.length;
+  if(typeof billHireStat==='function')billHireStat();
   const exposure=onHire.reduce((s,h)=>{const d=daysOn(h);return d&&h.cost_per_day?s+d*parseFloat(h.cost_per_day)+suppTotal(h):s;},0);
   document.getElementById('sh-exposure').textContent=fmtMoney(exposure||null);
   // Margin% = upsell/cost on a per-day basis
@@ -310,15 +308,14 @@ function nextAdvance(h){
   }
   // hire_status is offhired — next action depends on billing_status
   if(h.hire_status==='offhired'){
-    if(h.billing_status==='pending')return {action:'bill:invoiced-in',label:'Mark invoiced in',cls:'',tip:'Mark supplier invoice received'};
-    if(h.billing_status==='invoiced-in')return {action:'recharge',label:'Recharge',cls:'purple',tip:'Raise client recharge invoice'};
-    if(h.billing_status==='recharged')return {action:'bill:paid',label:'Mark paid',cls:'green',tip:'Mark client has paid'};
+    // Billing lives under Ready to bill / Invoices now: the booking's billing status follows its invoices.
+    if(h.billing_status!=='recharged')return {action:'bill',label:'Bill',cls:'purple',tip:'Open Ready to bill'};
   }
   return null;
 }
 async function advanceHire(id,action){
   const h=allHires.find(x=>x.id===id);if(!h)return;
-  if(action==='recharge'){rechargeHire(id);return;}
+  if(action==='bill'){showView('hires-recharge',document.querySelector('.sb-item[data-view="hires-recharge"]'));return;}
   if(action==='send'){openEditHire(id);return;}
   const patch={updated_at:new Date().toISOString()};
   if(action.startsWith('hire:')){
@@ -375,11 +372,9 @@ function buildHireCard(h){
   const blLabels={'pending':'Pending','invoiced-in':'Invoiced in','recharged':'Recharged','paid':'Paid'};
   const lc=h.hire_status||'booked',bl=h.billing_status||'pending';
   const pClass=margin!=null?(margin>=0?'profit-pos':'profit-neg'):'';
-  const invLinked=h.incoming_invoice_id?` <span style="color:var(--covase);font-size:11px" title="Supplier invoice linked">📄</span>`:'';
-  const rechBadge=h.outgoing_invoice_id?` <span style="color:var(--purple);font-size:11px" title="Recharge raised">↑</span>`:'';
   return `<div class="hire-card" id="hc-${h.id}">
     <div class="hire-header" onclick="toggleCard('hc-${h.id}')">
-      <div><div class="h-customer">${esc(h.customer)}${invLinked}${rechBadge}</div><div class="h-meta">${esc(h.vehicle_reg||'—')} · ${esc(h.driver||'—')} · ${esc(h.supplier||'—')}</div></div>
+      <div><div class="h-customer">${esc(h.customer)}</div><div class="h-meta">${esc(h.vehicle_reg||'—')} · ${esc(h.driver||'—')} · ${esc(h.supplier||'—')}</div></div>
       <div class="inv-col"><div class="inv-col-label">Start</div><div class="inv-col-val">${fmtD(h.start_date)}</div></div>
       <div class="inv-col"><div class="inv-col-label">End / Days</div><div class="inv-col-val">${h.end_date?fmtD(h.end_date):'<span style="color:var(--tl-orange);font-weight:600">Ongoing</span>'}${days!=null?' · '+days+'d':''}</div></div>
       <div class="inv-col"><div class="inv-col-label">Sell total</div><div class="inv-amount">${fmtMoney(totalSell)}</div></div>
@@ -416,7 +411,6 @@ function buildHireCard(h){
       ${(h.delivery_address_line1||h.delivery_town||h.delivery_county||h.delivery_postcode)?`<div class="notes-box">📍 Deliver to: ${[h.delivery_address_line1,h.delivery_address_line2,h.delivery_town,h.delivery_county,h.delivery_postcode].filter(Boolean).map(esc).join(', ')}</div>`:''}
       ${Array.isArray(h.supplementaries)&&h.supplementaries.length?`<div class="notes-box">📎 Supplementary: cost ${fmtMoney(suppC)} + upsell ${fmtMoney(suppU)} — ${h.supplementaries.map(s=>{const c=parseFloat(s.cost_amount!=null?s.cost_amount:s.amount)||0;const u=parseFloat(s.upsell_amount)||0;return esc(s.type)+' £'+c.toFixed(2)+(u?'+£'+u.toFixed(2)+' upsell':'')+(s.vat_status==='outside_of_scope'?' (OoS)':'');}).join(', ')}</div>`:''}
       ${h.notes?`<div class="notes-box">${esc(h.notes)}</div>`:''}
-      ${h.incoming_invoice_id?`<div style="font-size:11px;color:var(--n400);margin-bottom:12px">📄 Supplier invoice: <span style="color:var(--covase)">${esc(h.incoming_invoice_id)}</span></div>`:''}
       <div class="inline-panel yellow" id="hco-${h.id}">
         <div><label>End date</label><input type="date" id="hco-d-${h.id}" value="${new Date().toISOString().split('T')[0]}"></div>
         <button class="btn btn-close-hire" onclick="doCloseHire('${h.id}')">✓ Off-hire</button>
@@ -425,7 +419,6 @@ function buildHireCard(h){
       <div class="action-row">
         <button class="btn btn-edit" onclick="openEditHire('${h.id}')">✎ Edit</button>
         ${lc==='active'?`<button class="btn btn-close-hire" onclick="togglePanel('hco-${h.id}',true)">⊠ Off-hire</button>`:''}
-        ${bl==='invoiced-in'&&!h.outgoing_invoice_id?`<button class="btn btn-recharge" onclick="rechargeHire('${h.id}')">↑ Recharge</button>`:''}
         <button class="btn btn-danger" onclick="deleteHire('${h.id}')">✗</button>
       </div>
     </div>
@@ -439,37 +432,11 @@ async function doCloseHire(id){
     const h=allHires.find(x=>x.id===id);if(h){h.end_date=d;h.hire_status='offhired';}
     updateHireStats();
     renderHireView('hires-active','active-list',h=>['pending','requested','booked','active'].includes(h.hire_status));
-    renderHireView('hires-recharge','recharge-list',h=>h.billing_status==='invoiced-in'&&!h.outgoing_invoice_id);
+    
     renderHireView('hires-all','all-list',null);
     updateBadges();
     toast('Hire off-hired','success');
   }catch(e){toast('Failed: '+e.message,'error');}
-}
-function rechargeHire(id){
-  const h=allHires.find(x=>x.id===id);if(!h)return;
-  const days=daysOn(h);
-  const cpd=parseFloat(h.cost_per_day)||0,upd=parseFloat(h.upsell_per_day)||0,rft=parseFloat(h.rft_per_day)||0;
-  const dailyRate=cpd+upd+rft;
-  const sellTotal=days?days*dailyRate:0;
-  const reg=h.vehicle_reg||'',driver=h.driver||'';
-  // Main hire line — Woodland Trust format (client sees all-in rate)
-  const hireDesc=`${reg} for ${driver}${dailyRate?' @ £'+dailyRate.toFixed(2)+' per day':''}${days?'\n('+days+' Days – '+fmtD(h.start_date)+' – '+fmtD(h.end_date||'')+')':''}`;
-  const vatExempt=(h.vat_status==='outside_of_scope');
-  const lineItems=[{desc:hireDesc,amt:sellTotal.toFixed(2),vatExempt}];
-  // One line per supplementary — client charge = cost + upsell
-  if(Array.isArray(h.supplementaries)){
-    h.supplementaries.forEach(s=>{
-      const cost=parseFloat(s.cost_amount!=null?s.cost_amount:s.amount)||0;
-      const up=parseFloat(s.upsell_amount)||0;
-      const amt=cost+up;if(!amt)return;
-      const desc=`${reg}${driver?' — '+driver:''} — ${s.type}${s.notes?' ('+s.notes+')':''}`;
-      lineItems.push({desc,amt:amt.toFixed(2),vatExempt:(s.vat_status==='outside_of_scope')});
-    });
-  }
-  localStorage.setItem('recharge_selected_items',JSON.stringify(lineItems));localStorage.setItem('recharge_source_hire',id);localStorage.setItem('recharge_client_name',h.customer||'');
-  window.open((localStorage.getItem('covase_generator_url')||'covase-invoice-generator.html')+'?recharge_hire='+encodeURIComponent(id),'_blank');
-  markHireRecharged(id);
-  toast('Opening generator…','success');
 }
 let editHireId=null;
 async function openNewHire(){editHireId=null;document.getElementById('hire-modal-title').textContent='New hire';clearHireForm();document.getElementById('hf-start').value=new Date().toISOString().split('T')[0];populateHireAccountDropdown();const rvBtn=document.getElementById('hf-replace-vehicle-btn');if(rvBtn)rvBtn.style.display='none';const ssB=document.getElementById('hf-send-supplier-btn');if(ssB)ssB.style.display='none';const ssS=document.getElementById('hf-supplier-sent');if(ssS)ssS.textContent='';const tB=document.getElementById('hf-thread-btn');if(tB)tB.style.display='none';document.getElementById('hire-modal').classList.add('open');
@@ -482,7 +449,7 @@ function openEditHire(id){
   clearHireForm();
   populateHireAccountDropdown();
   const f=(id,v)=>{const e=document.getElementById(id);if(e)e.value=v??''};
-  f('hf-account',h.client_account_id||'');f('hf-driver',h.driver);f('hf-mobile',h.driver_mobile);f('hf-reference',h.reference);f('hf-hire-status',h.hire_status||'booked');f('hf-billing',h.billing_status||'pending');f('hf-reg',h.vehicle_reg);f('hf-makemodel',h.make_model);f('hf-category',h.category);f('hf-fuel',h.fuel_type);f('hf-reg-date',h.date_of_registration);f('hf-p11d',h.p11d_value);f('hf-co2',h.co2_emissions);f('hf-engine-cc',h.engine_cc);f('hf-ev-range',h.ev_range);f('hf-addr1',h.delivery_address_line1);f('hf-addr2',h.delivery_address_line2);f('hf-town',h.delivery_town);f('hf-county',h.delivery_county);f('hf-postcode',h.delivery_postcode);f('hf-supplier',h.supplier);f('hf-supplier-ref',h.supplier_ref);f('hf-start',h.start_date);f('hf-end',h.end_date);f('hf-tariff',h.tariff);f('hf-start-time',h.preferred_start_time?String(h.preferred_start_time).slice(0,5):'');f('hf-cost',h.cost_per_day);f('hf-upsell',h.upsell_per_day);f('hf-rft',h.rft_per_day);f('hf-in-inv',h.incoming_invoice_id);f('hf-out-inv',h.outgoing_invoice_id);f('hf-notes',h.notes);
+  f('hf-account',h.client_account_id||'');f('hf-driver',h.driver);f('hf-mobile',h.driver_mobile);f('hf-reference',h.reference);f('hf-hire-status',h.hire_status||'booked');f('hf-billing',h.billing_status||'pending');f('hf-reg',h.vehicle_reg);f('hf-makemodel',h.make_model);f('hf-category',h.category);f('hf-fuel',h.fuel_type);f('hf-reg-date',h.date_of_registration);f('hf-p11d',h.p11d_value);f('hf-co2',h.co2_emissions);f('hf-engine-cc',h.engine_cc);f('hf-ev-range',h.ev_range);f('hf-addr1',h.delivery_address_line1);f('hf-addr2',h.delivery_address_line2);f('hf-town',h.delivery_town);f('hf-county',h.delivery_county);f('hf-postcode',h.delivery_postcode);f('hf-supplier',h.supplier);f('hf-supplier-ref',h.supplier_ref);f('hf-start',h.start_date);f('hf-end',h.end_date);f('hf-tariff',h.tariff);f('hf-start-time',h.preferred_start_time?String(h.preferred_start_time).slice(0,5):'');f('hf-cost',h.cost_per_day);f('hf-upsell',h.upsell_per_day);f('hf-rft',h.rft_per_day);f('hf-notes',h.notes);
   // Driver FK + Dynamics id (if contact exists with dynamics_id)
   f('hf-driver-contact-id',h.driver_contact_id||'');
   const driverContact=h.driver_contact_id?(allContacts||[]).find(c=>c.id===h.driver_contact_id):null;
@@ -507,7 +474,7 @@ function populateHireAccountDropdown(){
   if(cur)sel.value=cur;
 }
 function closeHireModal(){document.getElementById('hire-modal').classList.remove('open');}
-function clearHireForm(){['hf-driver','hf-driver-contact-id','hf-driver-dynamics-id','hf-mobile','hf-reference','hf-reg','hf-makemodel','hf-reg-date','hf-p11d','hf-co2','hf-engine-cc','hf-ev-range','hf-addr1','hf-addr2','hf-town','hf-county','hf-postcode','hf-supplier-ref','hf-start','hf-end','hf-start-time','hf-cost','hf-upsell','hf-rft','hf-in-inv','hf-out-inv','hf-notes','hf-account-search'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});['hf-category','hf-fuel','hf-supplier','hf-account','hf-tariff'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});document.getElementById('hf-hire-status').value='pending';document.getElementById('hf-billing').value='pending';const tag=document.getElementById('hf-delivery-source');if(tag)tag.textContent='Auto-fills from driver Dynamics record';supps=[];renderSupps();updateHireRatePreview();
+function clearHireForm(){['hf-driver','hf-driver-contact-id','hf-driver-dynamics-id','hf-mobile','hf-reference','hf-reg','hf-makemodel','hf-reg-date','hf-p11d','hf-co2','hf-engine-cc','hf-ev-range','hf-addr1','hf-addr2','hf-town','hf-county','hf-postcode','hf-supplier-ref','hf-start','hf-end','hf-start-time','hf-cost','hf-upsell','hf-rft','hf-notes','hf-account-search'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});['hf-category','hf-fuel','hf-supplier','hf-account','hf-tariff'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});document.getElementById('hf-hire-status').value='pending';document.getElementById('hf-billing').value='pending';const tag=document.getElementById('hf-delivery-source');if(tag)tag.textContent='Auto-fills from driver Dynamics record';supps=[];renderSupps();updateHireRatePreview();
   // reset Dynamics UI bits
   const s=document.getElementById('hf-account-search');if(s)s.style.display='none';
   document.querySelectorAll('#hire-modal .lookup-results').forEach(r=>r.classList.remove('open'));
@@ -521,7 +488,9 @@ const SUPP_TYPES=['Fuel','Fine','Admin fee for fine/penalty','Admin fee for dama
 // Backward-compat helpers — read either new (cost_amount/upsell_amount) or old (amount) shape
 function suppCost(s){return parseFloat(s.cost_amount!=null?s.cost_amount:s.amount)||0;}
 function suppUpsell(s){return parseFloat(s.upsell_amount)||0;}
-function addSupp(){supps.push({type:'Fuel',cost_amount:null,upsell_amount:null,vat_status:'full',notes:''});renderSupps();}
+// Each supplementary charge carries its own id so an invoice line can point at it (billing, 9 Dec 2026).
+function hireSuppId(){return 'sp-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+function addSupp(){supps.push({id:hireSuppId(),type:'Fuel',cost_amount:null,upsell_amount:null,vat_status:'full',notes:''});renderSupps();}
 function removeSupp(i){supps.splice(i,1);renderSupps();}
 function updateSupp(i,field,val){if(!supps[i])return;
   if(field==='cost_amount'||field==='upsell_amount')supps[i][field]=val===''?null:parseFloat(val);
@@ -594,10 +563,10 @@ async function saveHire(){
   // Clean supplementaries: drop rows with no cost AND no upsell
   const cleanSupps=supps
     .filter(s=>{const c=suppCost(s),u=suppUpsell(s);return (c||u);})
-    .map(s=>({type:s.type||'Other',cost_amount:suppCost(s),upsell_amount:suppUpsell(s),vat_status:s.vat_status||'full',notes:(s.notes||'').trim()||null}));
+    .map(s=>{const o={id:s.id||hireSuppId(),type:s.type||'Other',cost_amount:suppCost(s),upsell_amount:suppUpsell(s),vat_status:s.vat_status||'full',notes:(s.notes||'').trim()||null};if(s.billed_elsewhere)o.billed_elsewhere=true;return o;});
   // Strip ALL whitespace from reg + uppercase
   const regClean=(document.getElementById('hf-reg').value||'').replace(/\s+/g,'').toUpperCase()||null;
-  const payload={customer:account.company_name,client_account_id:accountId,driver:document.getElementById('hf-driver').value.trim()||null,driver_contact_id:document.getElementById('hf-driver-contact-id').value||null,driver_mobile:document.getElementById('hf-mobile').value.trim()||null,reference:document.getElementById('hf-reference').value.trim()||null,hire_status:document.getElementById('hf-hire-status').value,billing_status:document.getElementById('hf-billing').value,delivery_address_line1:document.getElementById('hf-addr1').value.trim()||null,delivery_address_line2:document.getElementById('hf-addr2').value.trim()||null,delivery_town:document.getElementById('hf-town').value.trim()||null,delivery_county:document.getElementById('hf-county').value.trim()||null,delivery_postcode:(document.getElementById('hf-postcode').value||'').trim().toUpperCase()||null,vehicle_reg:regClean,make_model:document.getElementById('hf-makemodel').value.trim()||null,category:document.getElementById('hf-category').value||null,fuel_type:document.getElementById('hf-fuel').value||null,date_of_registration:document.getElementById('hf-reg-date').value||null,p11d_value:parseFloat(document.getElementById('hf-p11d').value)||null,co2_emissions:parseInt(document.getElementById('hf-co2').value,10)||null,engine_cc:parseInt(document.getElementById('hf-engine-cc').value,10)||null,ev_range:parseInt(document.getElementById('hf-ev-range').value,10)||null,supplier:document.getElementById('hf-supplier').value||null,supplier_ref:document.getElementById('hf-supplier-ref').value.trim()||null,start_date:document.getElementById('hf-start').value||null,end_date:document.getElementById('hf-end').value||null,tariff:document.getElementById('hf-tariff').value||null,preferred_start_time:document.getElementById('hf-start-time').value||null,cost_per_day:parseFloat(document.getElementById('hf-cost').value)||null,upsell_per_day:parseFloat(document.getElementById('hf-upsell').value)||null,rft_per_day:document.getElementById('hf-rft').value!==''?(parseFloat(document.getElementById('hf-rft').value)||0):null,vat_status:'full',supplementaries:cleanSupps,incoming_invoice_id:document.getElementById('hf-in-inv').value.trim()||null,outgoing_invoice_id:document.getElementById('hf-out-inv').value.trim()||null,notes:document.getElementById('hf-notes').value.trim()||null,updated_at:new Date().toISOString()};
+  const payload={customer:account.company_name,client_account_id:accountId,driver:document.getElementById('hf-driver').value.trim()||null,driver_contact_id:document.getElementById('hf-driver-contact-id').value||null,driver_mobile:document.getElementById('hf-mobile').value.trim()||null,reference:document.getElementById('hf-reference').value.trim()||null,hire_status:document.getElementById('hf-hire-status').value,billing_status:document.getElementById('hf-billing').value,delivery_address_line1:document.getElementById('hf-addr1').value.trim()||null,delivery_address_line2:document.getElementById('hf-addr2').value.trim()||null,delivery_town:document.getElementById('hf-town').value.trim()||null,delivery_county:document.getElementById('hf-county').value.trim()||null,delivery_postcode:(document.getElementById('hf-postcode').value||'').trim().toUpperCase()||null,vehicle_reg:regClean,make_model:document.getElementById('hf-makemodel').value.trim()||null,category:document.getElementById('hf-category').value||null,fuel_type:document.getElementById('hf-fuel').value||null,date_of_registration:document.getElementById('hf-reg-date').value||null,p11d_value:parseFloat(document.getElementById('hf-p11d').value)||null,co2_emissions:parseInt(document.getElementById('hf-co2').value,10)||null,engine_cc:parseInt(document.getElementById('hf-engine-cc').value,10)||null,ev_range:parseInt(document.getElementById('hf-ev-range').value,10)||null,supplier:document.getElementById('hf-supplier').value||null,supplier_ref:document.getElementById('hf-supplier-ref').value.trim()||null,start_date:document.getElementById('hf-start').value||null,end_date:document.getElementById('hf-end').value||null,tariff:document.getElementById('hf-tariff').value||null,preferred_start_time:document.getElementById('hf-start-time').value||null,cost_per_day:parseFloat(document.getElementById('hf-cost').value)||null,upsell_per_day:parseFloat(document.getElementById('hf-upsell').value)||null,rft_per_day:document.getElementById('hf-rft').value!==''?(parseFloat(document.getElementById('hf-rft').value)||0):null,vat_status:'full',supplementaries:cleanSupps,notes:document.getElementById('hf-notes').value.trim()||null,updated_at:new Date().toISOString()};
   // Re-opening a hire (e.g. Off-hired -> Active): if the end date has passed, or a
   // booked offhire's collection time has passed, autoAdvanceHireStatuses() would
   // flip it straight back to Off-hired on the reload below. Ask before saving.
@@ -1399,5 +1368,5 @@ async function saveReplacement(){
   }catch(e){toast('Replace failed: '+e.message,'error');}
 }
 
-async function deleteHire(id){if(!confirm('Remove this hire? Cannot be undone.'))return;try{await sbReq(`covase_hires?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',prefer:'return=minimal'});allHires=allHires.filter(x=>x.id!==id);updateHireStats();renderHireView('hires-active','active-list',h=>['pending','requested','booked','active'].includes(h.hire_status));renderHireView('hires-all','all-list',null);renderHireView('hires-recharge','recharge-list',h=>h.billing_status==='invoiced-in'&&!h.outgoing_invoice_id);updateBadges();toast('Hire removed','success');}catch(e){toast('Delete failed: '+e.message,'error');}}
+async function deleteHire(id){if(!confirm('Remove this hire? Cannot be undone.'))return;try{await sbReq(`covase_hires?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',prefer:'return=minimal'});allHires=allHires.filter(x=>x.id!==id);updateHireStats();renderHireView('hires-active','active-list',h=>['pending','requested','booked','active'].includes(h.hire_status));renderHireView('hires-all','all-list',null);updateBadges();toast('Hire removed','success');}catch(e){toast('Delete failed: '+e.message,'error');}}
 

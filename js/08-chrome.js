@@ -182,7 +182,9 @@ const RT_TABLES={
   covase_fines:()=>loadFines(),
   covase_supplier_replies:()=>loadSupplierReplies(),
   whatsapp_messages:()=>{if(typeof waOnRealtime==='function')waOnRealtime();},
-  covase_invoices:()=>{loadInvoices();loadOutgoing();},
+  covase_invoices:()=>{if(typeof siOnRealtime==='function')siOnRealtime();},
+  covase_sales_invoices:()=>{if(typeof billOnRealtime==='function')billOnRealtime();},
+  covase_sales_invoice_lines:()=>{if(typeof billOnRealtime==='function')billOnRealtime();},
   covase_accounts:()=>loadAccounts(),
   covase_contacts:()=>loadContacts(),
   covase_vehicles:()=>loadVehicles(),
@@ -229,12 +231,12 @@ async function initRealtime(){
 const SB_ITEMS={
   'command-centre':{icon:sbIco('command-centre'),label:'Command centre',view:'command-centre',section:'Overview'},
   'calendar':{icon:sbIco('calendar'),label:'Calendar',view:'calendar',section:'Overview'},
-  'received':{icon:sbIco('received'),label:'Received invoices',view:'received',badge:'badge-pending'},
-  'outgoing':{icon:sbIco('outgoing'),label:'Outgoing invoices',view:'outgoing'},
-  'new-invoice':{button:true,label:'+ New invoice',action:'openGenerator()'},
+  'received':{icon:sbIco('received'),label:'Supplier invoices',view:'received',badge:'badge-pending'},
+  'outgoing':{icon:sbIco('outgoing'),label:'Invoices',view:'outgoing',badge:'badge-bill-drafts'},
+  'new-invoice':{button:true,label:'+ New invoice',action:'billNew()'},
   'hires-pipeline':{icon:sbIco('hires-pipeline'),label:'Bookings',view:'hires-pipeline',badge:'badge-pipeline'},
   'hires-dashboard':{icon:sbIco('hires-dashboard'),label:'Bookings dashboard',view:'hires-dashboard',home:'hires-pipeline'},
-  'hires-recharge':{icon:sbIco('hires-recharge'),label:'Pending recharge',view:'hires-recharge',badge:'badge-pending-recharge'},
+  'hires-recharge':{icon:sbIco('hires-recharge'),label:'Ready to bill',view:'hires-recharge',badge:'badge-pending-recharge'},
   'movements':{icon:sbIco('movements'),label:'Movements',view:'movements',badge:'badge-movements'},
   'claims':{icon:sbIco('claims'),label:'Claims',view:'claims',badge:'badge-claims'},
   'fines':{icon:sbIco('fines'),label:'Fines & penalties',view:'fines',badge:'badge-fines',alert:true},
@@ -257,8 +259,8 @@ const SB_ITEMS={
 };
 const DEFAULT_SB_LAYOUT={sections:[
   {label:'Overview',items:['command-centre','calendar']},
-  {label:'Billing',items:['received','outgoing','new-invoice']},
-  {label:'Short Hires',items:['hires-dashboard','hires-pipeline','hires-recharge']},
+  {label:'Billing',items:['hires-recharge','outgoing','received','new-invoice']},
+  {label:'Short Hires',items:['hires-dashboard','hires-pipeline']},
   {label:'Logistics',items:['movements']},
   {label:'Accident management',items:['claims']},
   {label:'Fines & penalties',items:['fines']},
@@ -426,7 +428,7 @@ loadClaims();
 // Prime the fines badge + templates + dashboard config
 loadFines();loadFineTemplates();loadFineDash();
 // Prime ALL remaining sidebar badges at boot (previously '—' until visited)
-loadInvoices();loadOutgoing();loadMovements();loadContacts();loadVehicles();
+loadMovements();loadContacts();loadVehicles();
 // Go live: subscribe to database changes so the app stays current by itself
 initRealtime();
 // Fine notice viewer (wheel-zoom / drag-pan handlers)

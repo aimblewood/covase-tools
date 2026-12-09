@@ -93,9 +93,9 @@ const HIRE_LISTS={
   missing:{label:'Open bookings missing details',empty:'No open booking is missing a reg, supplier or cost.',
     rows:rs=>rs.filter(h=>['booked','active'].includes(h.hire_status)&&hdMissing(h).length),
     right:h=>'no '+hdMissing(h).join(', '),warn:true},
-  recharge:{label:'Awaiting recharge',empty:'Nothing waiting to be recharged.',
-    rows:rs=>rs.filter(h=>h.billing_status==='invoiced-in'&&!h.outgoing_invoice_id).sort((a,b)=>(hdDate(a.end_date)||0)-(hdDate(b.end_date)||0)),
-    right:h=>fmtMoney(hdCharge(h))}
+  recharge:{label:'Ready to bill',empty:'Nothing waiting to be invoiced.',
+    rows:rs=>rs.filter(h=>typeof billHireReady==='function'&&billHireReady(h)>0).sort((a,b)=>(hdDate(a.end_date)||9e15)-(hdDate(b.end_date)||9e15)),
+    right:h=>fmtMoney(billHireReady(h))}
 };
 function hdMissing(h){const m=[];if(!h.vehicle_reg)m.push('reg');if(!h.supplier)m.push('supplier');if(h.cost_per_day==null||h.cost_per_day==='')m.push('cost/day');return m;}
 const HIRE_CHART_TYPES=Object.assign({},typeof FINE_CHART_TYPES!=='undefined'?FINE_CHART_TYPES:{bars:'Bars',columns:'Columns',donut:'Donut',line:'Line',stat:'Stat tile'});
@@ -168,7 +168,7 @@ function hdTiles(){
     +hdTile('stat-indigo','This week',startWk+' in · '+endWk+' out','starting · ending, next 7 days')
     +hdTile('stat-green','Profit this month',fmtMoney(monthProfit),'daily upsell so far, excl. extras')
     +hdTile('stat-purple','Average hire length',avg==null?'—':avg.toFixed(1)+' days','off-hired in the last 12 months')
-    +hdTile('stat-orange','Awaiting recharge',String(rech.length),fmtMoney(rech.reduce((s,h)=>s+hdCharge(h),0))+' to bill',"window._sbCurrentView='hires-recharge';showView('hires-recharge',document.querySelector('.sb-item[data-view=\\'hires-recharge\\']'))")
+    +hdTile('stat-orange','Ready to bill',String(rech.length),fmtMoney(rech.reduce((s,h)=>s+billHireReady(h),0))+' to invoice, before VAT',"window._sbCurrentView='hires-recharge';showView('hires-recharge',document.querySelector('.sb-item[data-view=\\'hires-recharge\\']'))")
     +'</div>';
 }
 function hdWidgetTitle(w){

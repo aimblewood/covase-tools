@@ -54,7 +54,7 @@ async function cmdLoadExtras(force){
 }
 function cmdRefresh(){
   hiresLoaded=false;
-  [loadHires,loadMovements,loadFines,loadClaims,loadSupplierReplies,loadInvoices,loadAccounts].forEach(fn=>{try{fn();}catch(e){}});
+  [loadHires,loadMovements,loadFines,loadClaims,loadSupplierReplies,()=>loadSupplierInvoices(),loadAccounts].forEach(fn=>{try{fn();}catch(e){}});
   cmdLoadExtras(true);
   toast('Refreshing…','success');
 }
@@ -79,9 +79,10 @@ function cmdData(){
   const flagged=openClaims.filter(c=>{try{return claimAlerts(c).some(a=>a.cls!=='info');}catch(e){return false;}});
   const replies=cmdCan('supplier-replies')&&typeof allSupplierReplies!=='undefined'?(allSupplierReplies||[]):[];
   const wa=cmdCan('whatsapp')&&typeof waAwaitingCount==='function'?waAwaitingCount():0;
-  const invoices=cmdCan('received')?(allInvoices||[]).filter(i=>i.status==='pending'):[];
-  const recharge=cmdCan('hires-recharge')?(allHires||[]).filter(h=>h.billing_status==='invoiced-in'&&!h.outgoing_invoice_id):[];
-  return {today,key,wkEnd,canH,canM,hires,moves,events,week,onHire,trend,fines,claims,openClaims,flagged,replies,wa,invoices,recharge,onb:cmdCan('onboarding')?(cmdOnb||[]):[]};
+  const invoices=cmdCan('received')&&typeof allInvoices!=='undefined'?allInvoices.filter(i=>i.status==='pending'||i.status==='flagged'):[];
+  const ready=cmdCan('hires-recharge')&&typeof billReadyCounts==='function'?billReadyCounts():null;
+  const owed=cmdCan('outgoing')&&typeof allSalesInvoices!=='undefined'?allSalesInvoices.filter(i=>(i.status==='issued'||i.status==='sent')&&i.kind!=='credit'):[];
+  return {today,key,wkEnd,canH,canM,hires,moves,events,week,onHire,trend,fines,claims,openClaims,flagged,replies,wa,invoices,ready,owed,onb:cmdCan('onboarding')?(cmdOnb||[]):[]};
 }
 
 // ── Hero ──
@@ -221,7 +222,8 @@ function cmdNeeds(d){
     if(s&&s<=d.key(7))n.push({sev:s<=d.key(2)?0:1,icon:'onboarding',title:nm+(s<T?' started ':' starts ')+cmdDayWord(s),sub:'Onboarding still open'+(c.client_name?' · '+ccShort(c.client_name):'')+(c.case_ref?' · '+c.case_ref:''),go:"cmdGo('onboarding')",at:s});
     else if(c.source==='client_portal'&&Date.now()-new Date(c.created_at).getTime()<3*CMD_DAY)n.push({sev:1,icon:'onboarding',title:'New request from the client portal — '+nm,sub:(c.client_name?ccShort(c.client_name)+' · ':'')+'sent '+cmdAgo(c.created_at),go:"cmdGo('onboarding')"});
   });
-  if(d.recharge.length){const tot=d.recharge.reduce((s,h)=>s+(typeof hdCharge==='function'?hdCharge(h):0),0);n.push({sev:2,icon:'hires-recharge',title:cmdPlural(d.recharge.length,'hire')+' waiting to be recharged',sub:tot?cmdMoney(tot)+' to bill':'Supplier invoice is in — client not yet billed',go:"cmdGo('hires-recharge')"});}
+  if(d.ready&&(d.ready.hires+d.ready.supps+d.ready.moves)){const bits=[];if(d.ready.hires)bits.push(cmdPlural(d.ready.hires,'hire'));if(d.ready.supps)bits.push(cmdPlural(d.ready.supps,'extra charge'));if(d.ready.moves)bits.push(cmdPlural(d.ready.moves,'movement'));n.push({sev:2,icon:'hires-recharge',title:'Ready to bill — '+bits.join(', '),sub:cmdMoney(d.ready.amount)+' before VAT, not yet on an invoice',go:"cmdGo('hires-recharge')"});}
+  {const late=d.owed.filter(i=>typeof billOverdue==='function'&&billOverdue(i));if(late.length)n.push({sev:2,icon:'outgoing',title:cmdPlural(late.length,'invoice')+' overdue',sub:cmdMoney(late.reduce((s,i)=>s+cmdNum(i.total),0))+' owed past its due date',go:"cmdGo('outgoing')"});}
   if(d.invoices.length)n.push({sev:2,icon:'received',title:cmdPlural(d.invoices.length,'supplier invoice')+' to check',sub:cmdMoney(d.invoices.reduce((s,i)=>s+cmdNum(i.total),0))+' in total',go:"cmdGo('received')"});
   return n.sort((a,b)=>a.sev-b.sev||String(a.at||'9').localeCompare(String(b.at||'9')));
 }
@@ -242,7 +244,7 @@ function cmdFeed(d){
   d.replies.forEach(r=>add(r.received_at||r.created_at,'supplier-replies','Supplier reply — '+(r.subject||'no subject'),[r.from_email,'waiting for review'].filter(Boolean).join(' · '),"cmdGo('supplier-replies')"));
   d.fines.forEach(x=>add(x.created_at,'fines','Fine received — '+(x.vehicle_reg||'no reg'),[x.issuer,x.driver_name,(typeof FINE_STATUS_LABEL!=='undefined'&&FINE_STATUS_LABEL[x.status])||x.status].filter(Boolean).join(' · '),"cmdGo('fines')"));
   d.claims.forEach(c=>add(c.first_seen_at||c.created_at,'claims','Claim logged — '+(c.vehicle_reg||c.claim_reference||''),[c.driver_name,c.incident_type].filter(Boolean).join(' · '),"cmdGo('claims')"));
-  if(cmdCan('received'))(allInvoices||[]).forEach(i=>add(i.received_at||i.created_at,'received','Invoice in — '+(i.vendor||'supplier'),[i.invoice_number,i.total!=null?cmdMoney(cmdNum(i.total)):''].filter(Boolean).join(' · '),"cmdGo('received')"));
+  if(cmdCan('received')&&typeof allInvoices!=='undefined')allInvoices.forEach(i=>add(i.received_at||i.created_at,'received','Invoice in — '+(i.vendor||'supplier'),[i.invoice_number,i.total!=null?cmdMoney(cmdNum(i.total)):''].filter(Boolean).join(' · '),"cmdGo('received')"));
   d.onb.forEach(c=>add(c.created_at,'onboarding','New driver to onboard — '+([c.preferred_name||c.first_name,c.last_name].filter(Boolean).join(' ')||c.case_ref),[c.client_name?ccShort(c.client_name):'',c.source==='client_portal'?'from the client portal':''].filter(Boolean).join(' · '),"cmdGo('onboarding')"));
   const rows=f.sort((a,b)=>new Date(b.at)-new Date(a.at)).slice(0,9);
   return '<section class="cmd-card cmd-feed"><header class="cmd-card-head"><h3>Just in</h3></header>'
@@ -287,9 +289,10 @@ function cmdMoneyCard(d){
     const profit=hdMonthSlices(d.hires).filter(s=>s._month===ms).reduce((s,h)=>s+h._days*cmdNum(h.upsell_per_day),0);
     cell('Hire profit this month',cmdMoney(profit),'daily upsell so far, before extras',cmdCan('hires-dashboard')?"cmdGo('hires-dashboard')":"cmdGo('hires-pipeline')");
   }
-  if(cmdCan('hires-recharge')){const tot=d.recharge.reduce((s,h)=>s+(typeof hdCharge==='function'?hdCharge(h):0),0);cell('Waiting to be recharged',cmdMoney(tot),cmdPlural(d.recharge.length,'hire')+' to bill',"cmdGo('hires-recharge')");}
+  if(d.ready)cell('Ready to bill',cmdMoney(d.ready.amount),[d.ready.hires?cmdPlural(d.ready.hires,'hire'):'',d.ready.supps?cmdPlural(d.ready.supps,'extra charge'):'',d.ready.moves?cmdPlural(d.ready.moves,'movement'):''].filter(Boolean).join(', ')||'nothing waiting',"cmdGo('hires-recharge')");
+  if(cmdCan('outgoing')&&typeof allSalesInvoices!=='undefined')cell('Owed by clients',cmdMoney(d.owed.reduce((s,i)=>s+cmdNum(i.total),0)),cmdPlural(d.owed.length,'invoice')+' issued, not yet paid',"cmdGo('outgoing')");
   if(d.canM){const open=d.moves.filter(m=>['quoted','booked','in_progress'].includes(m.movement_status));cell('Movements in hand',cmdMoney(open.reduce((s,m)=>s+cmdNum(m.quote_total),0)),cmdPlural(open.length,'job')+' quoted or booked',"cmdGo('movements')");}
-  if(cmdCan('received'))cell('Supplier invoices to check',cmdMoney(d.invoices.reduce((s,i)=>s+cmdNum(i.total),0)),cmdPlural(d.invoices.length,'invoice')+' pending',"cmdGo('received')");
+  if(cmdCan('received'))cell('Supplier invoices to check',cmdMoney(d.invoices.reduce((s,i)=>s+cmdNum(i.total),0)),cmdPlural(d.invoices.length,'invoice')+' to check',"cmdGo('received')");
   return cells.length?'<section class="cmd-card cmd-moneycard"><header class="cmd-card-head"><h3>Money</h3></header><div class="cmd-moneys">'+cells.join('')+'</div></section>':'';
 }
 
