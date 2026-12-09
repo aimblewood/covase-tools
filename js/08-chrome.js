@@ -227,6 +227,8 @@ async function initRealtime(){
 // visible in a closed section). Other badge ids still exist, hidden, so the code that
 // fills them keeps working — counts are no longer shown as a staple (Simon, 8 Dec 2026).
 const SB_ITEMS={
+  'command-centre':{icon:sbIco('command-centre'),label:'Command centre',view:'command-centre',section:'Overview'},
+  'calendar':{icon:sbIco('calendar'),label:'Calendar',view:'calendar',section:'Overview'},
   'received':{icon:sbIco('received'),label:'Received invoices',view:'received',badge:'badge-pending'},
   'outgoing':{icon:sbIco('outgoing'),label:'Outgoing invoices',view:'outgoing'},
   'new-invoice':{button:true,label:'+ New invoice',action:'openGenerator()'},
@@ -254,6 +256,7 @@ const SB_ITEMS={
   'gocardless':{icon:sbIco('gocardless'),label:'GoCardless',disabled:true}
 };
 const DEFAULT_SB_LAYOUT={sections:[
+  {label:'Overview',items:['command-centre','calendar']},
   {label:'Billing',items:['received','outgoing','new-invoice']},
   {label:'Short Hires',items:['hires-dashboard','hires-pipeline','hires-recharge']},
   {label:'Logistics',items:['movements']},
@@ -282,6 +285,13 @@ function sbCloneLayout(src){
   Object.keys(SB_ITEMS).filter(k=>!used.has(k)&&SB_ITEMS[k].home).forEach(k=>{
     const sec=sections.find(x=>x.items.includes(SB_ITEMS[k].home));
     if(sec){sec.items.splice(sec.items.indexOf(SB_ITEMS[k].home),0,k);used.add(k);}
+  });
+  // new modules with a `section` open their own section at the top of a saved
+  // layout that predates them (command centre + calendar, 9 Dec 2026)
+  Object.keys(SB_ITEMS).filter(k=>!used.has(k)&&SB_ITEMS[k].section).forEach(k=>{
+    let sec=sections.find(x=>x.label===SB_ITEMS[k].section);
+    if(!sec){sec={label:SB_ITEMS[k].section,items:[]};sections.unshift(sec);}
+    sec.items.push(k);used.add(k);
   });
   const missing=Object.keys(SB_ITEMS).filter(k=>!used.has(k));
   if(missing.length){

@@ -61,6 +61,7 @@ const ICON_PATHS={
   'upload':'<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14"/>',
   'lock':'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle class="ac" cx="12" cy="15.5" r="1.5"/>',
   'bolt':'<path d="M13 3 5.5 13.5H12L11 21l7.5-10.5H12Z"/>',
+  'command-centre':'<circle cx="12" cy="12" r="8.2"/><path d="M12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3"/><circle class="ac" cx="12" cy="12" r="2.6"/>',
   'calendar':'<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/><circle class="ac" cx="15.5" cy="15" r="1.5"/>',
   'camera':'<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.5-2h5L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5Z"/><circle cx="12" cy="12.8" r="3.3"/>',
   'video':'<rect x="3.5" y="6.5" width="12" height="11" rx="2"/><path d="m15.5 10.5 5-3v9l-5-3"/>',

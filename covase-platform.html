@@ -16,7 +16,7 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
 <link rel="icon" href="img/orbis-icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/orbis-icon-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/platform.css?v=b996597203">
+<link rel="stylesheet" href="css/platform.css?v=d139ea850f">
 </head>
 <body>
 
@@ -1461,7 +1461,7 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
       <div class="form-row trio">
         <div class="form-field" style="grid-column:1/3"><label>Company name *</label><input id="acf-company" placeholder="e.g. Woodland Trust"></div>
         <div class="form-field"><label>Account type *</label>
-          <select id="acf-type" onchange="toggleAcfBookingEmail();toggleAcfOrdering()"><option value="client">Client</option><option value="funder">Funder</option><option value="supplier">Supplier</option><option value="dealer">Dealer</option></select>
+          <select id="acf-type" onchange="toggleAcfBookingEmail();toggleAcfOrdering();if(typeof acfColourRender==='function')acfColourRender()"><option value="client">Client</option><option value="funder">Funder</option><option value="supplier">Supplier</option><option value="dealer">Dealer</option></select>
         </div>
       </div>
       <div class="form-row">
@@ -1469,6 +1469,11 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
           <select id="acf-status"><option value="active">Active</option><option value="inactive">Inactive</option></select>
         </div>
         <div class="form-field"><label>MHA reference</label><input id="acf-mha" placeholder="MHA ref if applicable"></div>
+      </div>
+      <div class="form-row" id="acf-colour-wrap">
+        <div class="form-field" style="grid-column:1/-1"><label>Calendar colour <span style="font-weight:400;color:var(--n400);text-transform:none;letter-spacing:0">— how this client shows on the calendar and command centre</span></label>
+          <input type="hidden" id="acf-colour"><div id="acf-colour-pick"></div>
+        </div>
       </div>
       <div class="form-row" id="acf-booking-email-wrap" style="display:none">
         <div class="form-field"><label>Booking request email <span style="font-size:10px;color:var(--n400);font-weight:400">(where supplier booking requests are sent)</span></label><input type="email" id="acf-booking-email" placeholder="bookings@supplier.co.uk"></div>
@@ -1841,17 +1846,17 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
 
 <div class="toast" id="toast"></div>
 
-<script src="js/00-icons.js?v=8f30c42eec"></script>
+<script src="js/00-icons.js?v=1c9aeeed59"></script>
 <script src="js/orbis-sky.js?v=33c7e418db"></script>
 <script src="js/00-auth.js?v=025ba7207b"></script>
 <script src="js/01-core.js?v=4a210e3b21"></script>
 <script src="js/02-invoices.js?v=69553f6e76"></script>
 <script src="js/03-hires.js?v=1cfa11d399"></script>
 <script src="js/04-movements.js?v=0a0659e95a"></script>
-<script src="js/05-crm.js?v=aaec5e40a9"></script>
+<script src="js/05-crm.js?v=914172f978"></script>
 <script src="js/06-claims.js?v=47f621a081"></script>
 <script src="js/07-fines.js?v=f4d9186dfb"></script>
-<script src="js/08-chrome.js?v=1345bf4c18"></script>
+<script src="js/08-chrome.js?v=281a370a61"></script>
 <script src="js/09-documents.js?v=a4f1ede814"></script>
 <script src="js/10-orders.js?v=5e0dea503f"></script>
 <script src="js/11-fleet.js?v=13a4156cbd"></script>
@@ -1865,5 +1870,7 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
 <script src="js/19-settings.js?v=29b1d4e6c1"></script>
 <script src="js/20-ask.js?v=b8658e3568"></script>
 <script src="js/21-whatsapp.js?v=a08d8c48a1"></script>
+<script src="js/22-calendar.js?v=acfa65d366"></script>
+<script src="js/23-command-centre.js?v=3937b2f86d"></script>
 </body>
 </html>
