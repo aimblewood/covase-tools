@@ -95,6 +95,12 @@ function cmdOrbit(){
     +'<g class="o3"><circle cx="200" cy="278" r="4.5" fill="'+cols[2]+'"/><path d="M200 278A78 78 0 0 0 255 255" stroke="'+cols[2]+'" class="trail"/></g>'
     +'</svg>';
 }
+function cmdHeroWaiting(){
+  const me=window.covaseMe,name=me?String(me.full_name||'').trim().split(/\s+/)[0]:'';
+  const hr=new Date().getHours(),greet=hr<12?'Good morning':(hr<18?'Good afternoon':'Good evening');
+  return '<section class="cmd-hero cmd-hero-wait">'+cmdOrbit()+'<div class="cmd-hero-in"><div class="cmd-date">'+esc(new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}))+'</div>'
+    +'<h2 class="cmd-greet">'+greet+(name?', '+esc(name):'')+'</h2><p class="cmd-sum">Gathering today\u2019s picture…</p></div></section>';
+}
 function cmdHero(d,needs){
   const me=window.covaseMe,name=me?String(me.full_name||'').trim().split(/\s+/)[0]:'';
   const hr=new Date().getHours(),greet=hr<12?'Good morning':(hr<18?'Good afternoon':'Good evening');
@@ -289,6 +295,9 @@ function cmdMoneyCard(d){
 
 function renderCommandCentre(){
   const el=document.getElementById('cmd-body');if(!el)return;
+  // Opened as the start screen: until the first bookings have arrived, say so rather than show a row of noughts.
+  // …and until we know who has signed in, show nothing they might not be allowed to see.
+  if((cmdIsStart&&!window.covaseMe)||(cmdCan('hires-pipeline')&&!hiresLoaded&&!(allHires||[]).length)){el.innerHTML=cmdHeroWaiting();return;}
   const d=cmdData(),needs=cmdNeeds(d);
   const sy=document.scrollingElement?document.scrollingElement.scrollTop:0;
   el.innerHTML=cmdHero(d,needs)+cmdTiles(d)
@@ -299,3 +308,35 @@ function renderCommandCentre(){
 // Onboarding and WhatsApp aren't covered by updateBadges() — refresh on their own changes too.
 RT_TABLES.covase_onboarding_cases=(prev=>()=>{if(prev)prev();if(typeof currentViewId!=='undefined'&&currentViewId==='command-centre')cmdLoadExtras(true);})(RT_TABLES.covase_onboarding_cases);
 window.EXTRA_VIEW_LOADERS=Object.assign(window.EXTRA_VIEW_LOADERS||{},{'command-centre':loadCommandCentre});
+
+// ── Start screen (Simon, 9 Dec 2026) ──
+// The command centre is the first screen after sign-in. It is put up straight away, before anything is painted, so the
+// Bookings board never flashes first. Who is signed in isn't known yet at that point, so once the profile arrives
+// (covaseAfterAuthChange) a login that can't see the command centre is moved to Bookings, or its first allowed screen.
+let cmdIsStart=false;
+function cmdShowDirect(id){ // no permission toast, no sidebar click — used only for the start screen
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(n=>n.classList.remove('active'));
+  const v=document.getElementById('view-'+id);if(v)v.classList.add('active');
+  window._sbCurrentView=id;currentViewId=id;
+  const it=document.querySelector('.sb-item[data-view="'+id+'"]');if(it)it.classList.add('active');
+  try{if(typeof sbLayout!=='undefined'&&sbLayout)renderSidebar();}catch(e){}
+  loadCurrentView();
+}
+function cmdStartFallback(){
+  const order=['hires-pipeline'];
+  try{sbLayout.sections.forEach(sec=>sec.items.forEach(k=>{const it=SB_ITEMS[k];if(it&&it.view&&!sbLayout.hidden.includes(k))order.push(it.view);}));}catch(e){}
+  return order.find(v=>covaseCanSee(v))||'hires-pipeline';
+}
+if(!window._sbCurrentView&&location.hash!=='#claude-todo'){cmdIsStart=true;cmdShowDirect('command-centre');}
+{const _after=covaseAfterAuthChange;covaseAfterAuthChange=function(){
+  const r=_after.apply(this,arguments);
+  try{
+    if(cmdIsStart&&window.covaseMe){
+      cmdIsStart=false;
+      if(currentViewId==='command-centre'&&!covaseCanSee('command-centre'))cmdShowDirect(cmdStartFallback());
+    }
+    if(currentViewId==='command-centre')renderCommandCentre(); // the greeting now knows the name
+  }catch(e){}
+  return r;
+};}

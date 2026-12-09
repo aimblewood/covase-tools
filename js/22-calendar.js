@@ -102,10 +102,12 @@ function ccPickerHtml(current,autoHex,onpick){
 
 // ─── CALENDAR ───
 const CAL_VIEWS=[['month','Month'],['timeline','Timeline'],['agenda','Agenda']];
-const CAL_KINDS={out:{label:'Delivery',plural:'Deliveries'},back:{label:'Collection',plural:'Collections'},move:{label:'Movement',plural:'Movements'}};
+const CAL_KINDS={out:{label:'Delivery',plural:'Deliveries'},back:{label:'Collection',plural:'Collections'},move:{label:'Movement',plural:'Movements'},ol:{label:'Outlook',plural:'Outlook'}};
+// 'ol' = entries from Simon's chosen Outlook calendars (24-outlook-calendar.js). Calendar screen only.
+function calOlOn(){return typeof olActive==='function'&&olActive();}
 const CAL_STATE_LABEL={tbc:'Not confirmed yet',live:'',done:'Completed'};
 let calView=(function(){try{const v=localStorage.getItem('covase_cal_view');if(CAL_VIEWS.some(x=>x[0]===v))return v;}catch(e){}return window.matchMedia&&window.matchMedia('(max-width:700px)').matches?'agenda':'month';})();
-let calCursor=null,calOff=new Set(),calKinds={out:true,back:true,move:true},calAgendaMonth='';
+let calCursor=null,calOff=new Set(),calKinds={out:true,back:true,move:true,ol:true},calAgendaMonth='';
 const calPad=n=>String(n).padStart(2,'0');
 function calKey(d){return d.getFullYear()+'-'+calPad(d.getMonth()+1)+'-'+calPad(d.getDate());}
 function calDate(k){const p=String(k).slice(0,10).split('-');return new Date(+p[0],+p[1]-1,+p[2]);}
@@ -117,6 +119,7 @@ function calIco(kind){
   // tiny glyphs in the text colour: out = leaves us, back = returns, move = truck
   if(kind==='out')return '<svg class="cal-g" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5 11 5M6.2 4.6H11.4V9.8"/></svg>';
   if(kind==='back')return '<svg class="cal-g" viewBox="0 0 16 16" aria-hidden="true"><path d="M11.5 4.5 5 11M9.8 11.4H4.6V6.2"/></svg>';
+  if(kind==='ol')return '<svg class="cal-g" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.6" width="11" height="9.9" rx="1.8"/><path d="M2.5 6.9h11M5.6 2.2v2.6M10.4 2.2v2.6"/></svg>';
   return '<svg class="cal-g" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 4.5h7v6h-7zM8.8 6.6h2.6l2 2.1v1.8H8.8"/><circle cx="4.6" cy="11.4" r="1.15"/><circle cx="11.2" cy="11.4" r="1.15"/></svg>';
 }
 // End of a hire for calendar purposes: the requested collection once an
@@ -129,7 +132,9 @@ function calPlace(town,pc){return [town,pc].map(v=>String(v||'').trim()).filter(
 function calMoveRoute(m){const a=calPlace(m.pickup_town,m.pickup_postcode),b=calPlace(m.dropoff_town,m.dropoff_postcode);return (a||b)?(a||'?')+' → '+(b||'?'):'';}
 function calMoveLabel(m){return calMoveRoute(m)||m.vehicle_reg||m.job_ref||'Movement';}
 // Every dated thing as a flat list. Cancelled jobs never appear.
-function calEvents(){
+// withOutlook: the calendar screen also asks for Outlook entries; the command
+// centre does not (it would cost an n8n run every time the start screen opens).
+function calEvents(withOutlook){
   ccReset();const ev=[];
   if(calCan('hires-pipeline'))(allHires||[]).forEach(h=>{
     if(h.hire_status==='cancelled')return;
@@ -141,8 +146,10 @@ function calEvents(){
     if(m.movement_status==='cancelled'||!m.movement_date)return;
     ev.push({kind:'move',date:calK(m.movement_date),time:'',id:m.id,rec:m,c:ccClient(m),state:calMoveState(m)});
   });
-  const ord={out:0,back:1,move:2};
-  return ev.sort((a,b)=>a.date.localeCompare(b.date)||(a.time||'99').localeCompare(b.time||'99')||ord[a.kind]-ord[b.kind]||String(a.id).localeCompare(String(b.id)));
+  if(withOutlook&&calOlOn())olEvents().forEach(e=>ev.push(e));
+  // Covase jobs first on each day, then Outlook entries, each by time
+  const ord={out:0,back:1,move:2,ol:3},grp=e=>e.kind==='ol'?1:0;
+  return ev.sort((a,b)=>a.date.localeCompare(b.date)||grp(a)-grp(b)||(a.time||'99').localeCompare(b.time||'99')||ord[a.kind]-ord[b.kind]||String(a.id).localeCompare(String(b.id)));
 }
 function calShown(e){return calKinds[e.kind]&&!calOff.has(e.c.key);}
 // Hires on hire on a given day (open-ended ones count until they are off-hired).
@@ -156,6 +163,7 @@ function calOnHire(key){
 }
 function calTipFor(ev){
   const r=ev.rec,l=[];
+  if(ev.kind==='ol')return olTip(ev);
   if(ev.kind==='move'){
     l.push('Movement · '+ev.c.name);
     const route=calMoveRoute(r);if(route)l.push(route);
@@ -174,13 +182,14 @@ function calTipFor(ev){
 }
 // One event as a chip. Client colour = left edge + soft fill; text stays in ink.
 function calChip(ev){
-  const label=ev.kind==='move'?calMoveLabel(ev.rec):calHireLabel(ev.rec);
+  const label=ev.kind==='ol'?ev.rec.subject:(ev.kind==='move'?calMoveLabel(ev.rec):calHireLabel(ev.rec));
   return '<button type="button" class="cal-chip cal-k-'+ev.kind+' is-'+ev.state+'" style="--cc:'+ev.c.colour+';--cc-bg:'+ccTint(ev.c.colour,ev.state==='done'?.07:.13)+'"'
-    +(ev.kind==='move'?'':' data-hire="'+esc(ev.id)+'"')+' data-tip="'+esc(calTipFor(ev))+'" onclick="calOpen(\''+ev.kind+'\',\''+esc(ev.id)+'\')">'
+    +(ev.kind==='move'||ev.kind==='ol'?'':' data-hire="'+esc(ev.id)+'"')+' data-tip="'+esc(calTipFor(ev))+'" onclick="calOpen(\''+ev.kind+'\',\''+esc(ev.id)+'\')">'
     +calIco(ev.kind)+'<span class="cal-chip-tx">'+(ev.time?'<b>'+esc(ev.time)+'</b> ':'')+esc(label)+'</span></button>';
 }
 function calOpen(kind,id){
   const dm=document.getElementById('cal-day-modal');if(dm)dm.classList.remove('open');
+  if(kind==='ol'){olOpenEvent(id);return;}
   if(kind==='move'){if((allMovements||[]).some(x=>x.id===id))openEditMovement(id);}
   else if((allHires||[]).some(x=>x.id===id))openEditHire(id);
 }
@@ -195,7 +204,8 @@ lsInjectView('view-calendar',`
       <div class="cal-title" id="cal-title"></div>
     </div>
     <div class="seg" id="cal-view-seg">${CAL_VIEWS.map(v=>'<button class="seg-btn" data-cv="'+v[0]+'" onclick="calSetView(\''+v[0]+'\')">'+v[1]+'</button>').join('')}</div>
-    <button class="topbar-btn" onclick="openClientColours()"><span class="cal-dots"><i></i><i></i><i></i></span> Client colours</button>
+    <button class="topbar-btn" id="cal-ol-btn" style="display:none" onclick="openOutlookCalendars()" title="Outlook calendars — choose which of yours show here"><svg class="cal-g" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.6" width="11" height="9.9" rx="1.8"/><path d="M2.5 6.9h11M5.6 2.2v2.6M10.4 2.2v2.6"/></svg> <span class="cal-ol-btn-tx">Outlook</span></button>
+    <button class="topbar-btn" onclick="openClientColours()" title="Choose each client's colour"><span class="cal-dots"><i></i><i></i><i></i></span><span class="cal-cc-tx">Client colours</span></button>
     <button class="topbar-btn" id="cal-new-mv" onclick="openNewMovement()">+ Movement</button>
     <button class="topbar-btn primary" id="cal-new-hire" onclick="openNewHire()">+ New hire</button>
   </div>
@@ -218,6 +228,7 @@ async function loadCalendar(){
   if(calCan('hires-pipeline')&&!hiresLoaded)jobs.push(loadHires());
   if(calCan('movements')&&!movementsLoaded)jobs.push(loadMovements());
   if(!Array.isArray(allAccounts)||!allAccounts.length)jobs.push(sbReq('covase_accounts?order=company_name.asc&limit=500').then(r=>{allAccounts=r||[];}).catch(()=>{}));
+  if(typeof olLoadRows==='function')jobs.push(olLoadRows());
   if(jobs.length){try{await Promise.all(jobs);}catch(e){}}
   renderCalendar();
 }
@@ -226,11 +237,12 @@ function calNav(d){if(!calCursor)calGoToday(true);calCursor=new Date(calCursor.g
 function calGoToday(quiet){const t=new Date();calCursor=new Date(t.getFullYear(),t.getMonth(),1);calAgendaMonth='';if(quiet!==true)renderCalendar();}
 function calToggleClient(key){if(calOff.has(key))calOff.delete(key);else calOff.add(key);renderCalendar();}
 function calToggleKind(k){calKinds[k]=!calKinds[k];renderCalendar();}
-function calShowAll(){calOff.clear();calKinds={out:true,back:true,move:true};renderCalendar();}
+function calShowAll(){calOff.clear();calKinds={out:true,back:true,move:true,ol:true};renderCalendar();}
 // Open the calendar showing only one client (used by the command centre).
 function calSolo(key){
-  ccReset();const keys=new Set();calEvents().forEach(e=>keys.add(e.c.key));
+  ccReset();const keys=new Set();calEvents(true).forEach(e=>keys.add(e.c.key));
   calOff=new Set([...keys].filter(k=>k!==key));
+  if(typeof olSoloFor==='function')olSoloFor(key); // also hides Outlook calendars that have not loaded yet
   window._sbCurrentView='calendar';showView('calendar',document.querySelector('.sb-item[data-view="calendar"]'));
 }
 function calMonthKeys(){
@@ -242,7 +254,8 @@ function calMonthKeys(){
 function renderCalendar(){
   const body=document.getElementById('cal-body');if(!body)return;
   if(!calCursor)calGoToday(true);
-  const all=calEvents();
+  if(typeof olEnsure==='function')olEnsure();
+  const all=calEvents(true);
   const title=document.getElementById('cal-title');if(title)title.textContent=calCursor.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
   document.querySelectorAll('#cal-view-seg .seg-btn').forEach(b=>b.classList.toggle('active',b.getAttribute('data-cv')===calView));
   const nh=document.getElementById('cal-new-hire'),nm=document.getElementById('cal-new-mv');
@@ -256,7 +269,9 @@ function renderCalendar(){
 function calRenderLegend(all){
   const el=document.getElementById('cal-legend');if(!el)return;
   const keys=calMonthKeys(),first=keys[0],last=keys[keys.length-1];
-  const inMonth=all.filter(e=>e.date>=first&&e.date<=last);
+  // an Outlook entry that runs over several days is counted once
+  const seen=new Set();
+  const inMonth=all.filter(e=>e.date>=first&&e.date<=last).filter(e=>{if(e.kind!=='ol')return true;if(seen.has(e.id))return false;seen.add(e.id);return true;});
   // clients with anything this month: an event, or a vehicle on hire
   const clients={};
   const add=(c,n)=>{(clients[c.key]=clients[c.key]||{c:c,n:0}).n+=n;};
@@ -266,18 +281,18 @@ function calRenderLegend(all){
     if(s&&s<=last&&(e?e>=first:h.hire_status!=='offhired'))add(ccClient(h),0);
   });
   const list=Object.values(clients).sort((a,b)=>a.c.name.localeCompare(b.c.name));
-  const kinds=Object.keys(CAL_KINDS).filter(k=>k==='move'?calCan('movements'):calCan('hires-pipeline')).map(k=>{
+  const kinds=Object.keys(CAL_KINDS).filter(k=>k==='ol'?calOlOn():(k==='move'?calCan('movements'):calCan('hires-pipeline'))).map(k=>{
     const n=inMonth.filter(e=>e.kind===k&&!calOff.has(e.c.key)).length;
-    return '<button type="button" class="cal-pill'+(calKinds[k]?' on':'')+'" onclick="calToggleKind(\''+k+'\')" aria-pressed="'+calKinds[k]+'" title="Show or hide '+CAL_KINDS[k].plural.toLowerCase()+'">'+calIco(k)+esc(CAL_KINDS[k].plural)+'<span class="cal-pill-n">'+n+'</span></button>';
+    return '<button type="button" class="cal-pill'+(calKinds[k]?' on':'')+'" onclick="calToggleKind(\''+k+'\')" aria-pressed="'+calKinds[k]+'" title="Show or hide '+(k==='ol'?'Outlook entries':CAL_KINDS[k].plural.toLowerCase())+'">'+calIco(k)+esc(CAL_KINDS[k].plural)+'<span class="cal-pill-n">'+n+'</span></button>';
   }).join('');
   const cl=list.map(x=>{
     const on=!calOff.has(x.c.key);
-    return '<button type="button" class="cal-client'+(on?' on':'')+'" style="--cc:'+x.c.colour+'" onclick="calToggleClient(\''+esc(x.c.key)+'\')" aria-pressed="'+on+'" title="'+esc(x.c.name)+' — click to '+(on?'hide':'show')+'"><i></i>'+esc(x.c.short)+(x.n?'<span class="cal-pill-n">'+x.n+'</span>':'')+'</button>';
+    return '<button type="button" class="cal-client'+(on?' on':'')+(x.c.outlook?' cal-client-ol':'')+'" style="--cc:'+x.c.colour+'" onclick="calToggleClient(\''+esc(x.c.key)+'\')" aria-pressed="'+on+'" title="'+esc(x.c.name)+(x.c.outlook?' (Outlook calendar)':'')+' — click to '+(on?'hide':'show')+'"><i></i>'+esc(x.c.short)+(x.n?'<span class="cal-pill-n">'+x.n+'</span>':'')+'</button>';
   }).join('');
   const anyOff=calOff.size||Object.values(calKinds).some(v=>!v);
   el.innerHTML='<div class="cal-legend-row"><div class="cal-pills">'+kinds+'</div>'
     +'<div class="cal-keys"><span class="cal-keyitem"><i class="k-tbc"></i>Not confirmed yet</span><span class="cal-keyitem"><i class="k-done"></i>Completed</span></div></div>'
-    +'<div class="cal-legend-row"><div class="cal-clients">'+(cl||'<span class="cal-none">Nothing booked this month.</span>')+(anyOff?'<button type="button" class="cal-reset" onclick="calShowAll()">Show everything</button>':'')+'</div></div>';
+    +'<div class="cal-legend-row"><div class="cal-clients">'+(cl||'<span class="cal-none">Nothing booked this month.</span>')+(anyOff?'<button type="button" class="cal-reset" onclick="calShowAll()">Show everything</button>':'')+'</div>'+(typeof olStatusHtml==='function'?olStatusHtml():'')+'</div>';
 }
 
 // ── Month ──
@@ -309,7 +324,7 @@ function calRenderMonth(el,evs){
   }
   const dow=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((x,i)=>'<div class="cal-dow'+(i>4?' cal-weekend':'')+'">'+x+'</div>').join('');
   el.innerHTML='<div class="cal-month"><div class="cal-dows">'+dow+'</div><div class="cal-grid" id="cal-grid" style="grid-template-rows:repeat('+weeks+',minmax(118px,1fr))">'+cells+'</div></div>'
-    +'<div class="cal-foot">Chips are key dates — a delivery, a collection or a movement. The coloured strip under each day is how many vehicles are out on hire, split by client. Point at a booking to see the days it runs across.</div>';
+    +'<div class="cal-foot">Chips are key dates — a delivery, a collection or a movement. The coloured strip under each day is how many vehicles are out on hire, split by client. Point at a booking to see the days it runs across.'+(calOlOn()?' Chips with a small calendar mark come from Outlook.':'')+'</div>';
   const grid=document.getElementById('cal-grid');
   grid.addEventListener('mouseover',e=>{const c=e.target.closest&&e.target.closest('.cal-chip[data-hire]');if(c)calSpan(c.getAttribute('data-hire'));});
   grid.addEventListener('mouseout',e=>{const c=e.target.closest&&e.target.closest('.cal-chip[data-hire]');if(c&&!c.contains(e.relatedTarget))calSpan(null);});
@@ -335,16 +350,20 @@ function calRenderTimeline(el,evs){
   const keys=calMonthKeys(),N=keys.length,first=keys[0],last=keys[N-1],today=calToday();
   const showHires=calCan('hires-pipeline')&&(calKinds.out||calKinds.back);
   const groups={};
-  const grp=c=>(groups[c.key]=groups[c.key]||{c:c,hires:[],moves:[]});
+  const grp=c=>(groups[c.key]=groups[c.key]||{c:c,hires:[],moves:[],ol:[]});
   if(showHires)(allHires||[]).forEach(h=>{
     if(h.hire_status==='cancelled')return;const s=calK(h.start_date);if(!s||s>last)return;
     const e=calHireEnd(h);if(e?e<first:h.hire_status==='offhired')return;
     const c=ccClient(h);if(calOff.has(c.key))return;
     grp(c).hires.push(h);
   });
-  evs.forEach(e=>{if(e.kind==='move'&&e.date>=first&&e.date<=last)grp(e.c).moves.push(e);});
+  evs.forEach(e=>{
+    if(e.date<first||e.date>last)return;
+    if(e.kind==='move')grp(e.c).moves.push(e);
+    else if(e.kind==='ol'){const g=grp(e.c);if(!g.ol.some(x=>x.id===e.id))g.ol.push(e);} // one bar per entry, however many days it covers
+  });
   const list=Object.values(groups).sort((a,b)=>a.c.name.localeCompare(b.c.name));
-  if(!list.length){el.innerHTML='<div class="cal-empty"><div class="cal-empty-t">Nothing on the timeline this month</div><div class="cal-empty-s">No hires or movements for the clients and types you have switched on.</div></div>';return;}
+  if(!list.length){el.innerHTML='<div class="cal-empty"><div class="cal-empty-t">Nothing on the timeline this month</div><div class="cal-empty-s">No hires, movements or Outlook entries for the clients and types you have switched on.</div></div>';return;}
   // weekend shading + day lines as one background, shared by every row
   const bands=[];keys.forEach((k,i)=>{const d=(calDate(k).getDay()+6)%7;if(d>4)bands.push('rgba(36,34,84,.035) '+(i/N*100).toFixed(4)+'% '+((i+1)/N*100).toFixed(4)+'%');else bands.push('transparent '+(i/N*100).toFixed(4)+'% '+((i+1)/N*100).toFixed(4)+'%');});
   const bg='linear-gradient(90deg,'+bands.join(',')+')';
@@ -353,7 +372,7 @@ function calRenderTimeline(el,evs){
   let rows='';
   list.forEach(g=>{
     const onNow=g.hires.filter(h=>{const s=calK(h.start_date),e=calHireEnd(h);return s<=today&&(e?e>=today:h.hire_status!=='offhired');}).length;
-    rows+='<div class="tl-row tl-client" style="--cc:'+g.c.colour+'"><div class="tl-label"><i></i><span class="tl-client-name">'+esc(g.c.short)+'</span></div><div class="tl-track tl-client-track"><span class="tl-client-meta">'+[g.hires.length?g.hires.length+' hire'+(g.hires.length===1?'':'s'):'',g.moves.length?g.moves.length+' movement'+(g.moves.length===1?'':'s'):'',first<=today&&today<=last&&onNow?onNow+' out today':''].filter(Boolean).join(' · ')+'</span></div></div>';
+    rows+='<div class="tl-row tl-client" style="--cc:'+g.c.colour+'"><div class="tl-label"><i></i><span class="tl-client-name">'+esc(g.c.short)+'</span></div><div class="tl-track tl-client-track"><span class="tl-client-meta">'+[g.hires.length?g.hires.length+' hire'+(g.hires.length===1?'':'s'):'',g.moves.length?g.moves.length+' movement'+(g.moves.length===1?'':'s'):'',g.ol.length?g.ol.length+' Outlook':'',first<=today&&today<=last&&onNow?onNow+' out today':''].filter(Boolean).join(' · ')+'</span></div></div>';
     g.hires.sort((a,b)=>String(a.start_date).localeCompare(String(b.start_date))||String(a.driver||'').localeCompare(String(b.driver||''))).forEach(h=>{
       const s=calK(h.start_date),e=calHireEnd(h),st=calHireState(h);
       const c1=col(s),c2=(!e||e>last)?N+1:col(e)+1;
@@ -369,6 +388,7 @@ function calRenderTimeline(el,evs){
         +g.moves.map(e=>'<button type="button" class="tl-mv is-'+e.state+'" style="grid-column:'+col(e.date)+';--cc:'+g.c.colour+';--on:'+ccOn(g.c.colour)+'" data-tip="'+esc(calTipFor(e))+'" onclick="calOpen(\'move\',\''+esc(e.id)+'\')" aria-label="Movement '+esc(fmtUK(e.date))+'">'+calIco('move')+'</button>').join('')
         +'</div></div>';
     }
+    if(g.ol.length)rows+=olTimelineRow(g,keys);
   });
   const ti=keys.indexOf(today);
   el.innerHTML='<div class="tl-scroll"><div class="tl" style="--n:'+N+';--tl-bg:'+bg+'">'+head+'<div class="tl-body">'+rows+(ti>=0?'<div class="tl-now" style="--i:'+ti+'"></div>':'')+'</div></div></div>'
@@ -377,11 +397,13 @@ function calRenderTimeline(el,evs){
 
 // ── Agenda ──
 function calStatusPill(ev){
+  if(ev.kind==='ol'){const l=olShowAs(ev.rec);return l?'<span class="cal-st is-ol is-'+ev.state+'">'+esc(l)+'</span>':'<span></span>';}
   const label=ev.kind==='move'?mvStatusLabel(ev.rec.movement_status):hireStatusLabel(ev.rec.hire_status);
   return '<span class="cal-st is-'+ev.state+'">'+esc(label)+'</span>';
 }
 function calAgendaRow(ev){
   const r=ev.rec;
+  if(ev.kind==='ol')return olAgendaRow(ev);
   const main=ev.kind==='move'?(calMoveRoute(r)||'Movement'):([r.driver,r.vehicle_reg].filter(Boolean).join(' · ')||'No driver or vehicle yet');
   const sub=ev.kind==='move'?[r.vehicle_reg,r.vehicle_makemodel,r.supplier,r.job_ref].filter(Boolean).join(' · ')
     :[r.make_model,ev.kind==='out'?calPlace(r.delivery_town,r.delivery_postcode):calPlace(r.collection_town||r.delivery_town,r.collection_postcode||r.delivery_postcode),r.supplier,r.job_ref].filter(Boolean).join(' · ');
@@ -400,10 +422,10 @@ function calRenderAgenda(el,evs){
   const keys=calMonthKeys(),first=keys[0],last=keys[keys.length-1],today=calToday();
   const by={};evs.forEach(e=>{if(e.date>=first&&e.date<=last)(by[e.date]=by[e.date]||[]).push(e);});
   const days=Object.keys(by).sort();
-  if(!days.length){el.innerHTML='<div class="cal-empty"><div class="cal-empty-t">Nothing in the diary this month</div><div class="cal-empty-s">No deliveries, collections or movements for the clients and types you have switched on.</div></div>';return;}
+  if(!days.length){el.innerHTML='<div class="cal-empty"><div class="cal-empty-t">Nothing in the diary this month</div><div class="cal-empty-s">No deliveries, collections, movements or Outlook entries for the clients and types you have switched on.</div></div>';return;}
   el.innerHTML='<div class="ag">'+days.map(k=>{
-    const h=calDayHeading(k),n=by[k].length;
-    return '<section class="ag-day'+(k===today?' ag-today':'')+(k<today?' ag-past':'')+'" data-date="'+k+'"><header class="ag-head"><span class="ag-date">'+(h.rel?'<b>'+h.rel+'</b> ':'')+esc(h.text)+'</span><span class="ag-count">'+n+' '+(n===1?'job':'jobs')+'</span></header>'+by[k].map(calAgendaRow).join('')+'</section>';
+    const h=calDayHeading(k),no=by[k].filter(e=>e.kind==='ol').length,n=by[k].length-no;
+    return '<section class="ag-day'+(k===today?' ag-today':'')+(k<today?' ag-past':'')+'" data-date="'+k+'"><header class="ag-head"><span class="ag-date">'+(h.rel?'<b>'+h.rel+'</b> ':'')+esc(h.text)+'</span><span class="ag-count">'+[n?n+' '+(n===1?'job':'jobs'):'',no?no+' Outlook':''].filter(Boolean).join(' · ')+'</span></header>'+by[k].map(calAgendaRow).join('')+'</section>';
   }).join('')+'</div>';
   // first look at the current month: start at today (or the next busy day)
   const mk=first.slice(0,7);
@@ -414,11 +436,11 @@ function calRenderAgenda(el,evs){
 
 // ── Day window: everything on one day ──
 function calOpenDay(key){
-  const all=calEvents().filter(e=>e.date===key);
+  const all=calEvents(true).filter(e=>e.date===key);
   const h=calDayHeading(key);
   document.getElementById('cal-day-title').textContent=(h.rel?h.rel+' · ':'')+h.text;
   const sec=(k)=>{const rows=all.filter(e=>e.kind===k);return rows.length?'<div class="cal-day-sec"><div class="cal-day-h">'+esc(CAL_KINDS[k].plural)+'<span>'+rows.length+'</span></div>'+rows.map(calAgendaRow).join('')+'</div>':'';};
-  let html=sec('out')+sec('back')+sec('move');
+  let html=sec('out')+sec('back')+sec('move')+sec('ol');
   const on=calOnHire(key);
   if(on.length){
     const g={};on.forEach(x=>{const c=ccClient(x);(g[c.key]=g[c.key]||{c:c,rows:[]}).rows.push(x);});
