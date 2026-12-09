@@ -494,45 +494,51 @@ function addSupp(){supps.push({id:hireSuppId(),type:'Fuel',cost_amount:null,upse
 function removeSupp(i){supps.splice(i,1);renderSupps();}
 function updateSupp(i,field,val){if(!supps[i])return;
   if(field==='cost_amount'||field==='upsell_amount')supps[i][field]=val===''?null:parseFloat(val);
+  else if(field==='date')supps[i].date=val||null;
   else supps[i][field]=val;
 }
 function renderSupps(){
   const wrap=document.getElementById('hf-supps');if(!wrap)return;
   if(!supps.length){wrap.innerHTML='<div style="font-size:11px;color:#9ca3af;padding:6px 0">No supplementary charges. Click "+ Add supplementary" above.</div>';return;}
+  const hint='<div class="supp-hint">Delivery is invoiced with the hire\'s first invoice, collection once the car has gone back. Anything else (tyre, fuel, damage…) is invoiced from its date, or straight away if it has none.</div>';
   wrap.innerHTML=supps.map((s,i)=>{
     // Migrate old single-amount rows on the fly for display
     const cost=s.cost_amount!=null?s.cost_amount:(s.amount!=null?s.amount:'');
     const upsell=s.upsell_amount!=null?s.upsell_amount:'';
     return `
-    <div class="form-row" style="align-items:end;gap:8px;margin-bottom:6px">
-      <div class="form-field" style="flex:0 0 170px">
+    <div class="supp-row">
+      <div class="form-field">
         <label>Type</label>
         <select onchange="updateSupp(${i},'type',this.value)">
           ${SUPP_TYPES.map(t=>`<option value="${esc(t)}"${s.type===t?' selected':''}>${esc(t)}</option>`).join('')}
         </select>
       </div>
-      <div class="form-field" style="flex:0 0 100px">
+      <div class="form-field">
+        <label title="When it happened. Leave blank for delivery (the hire's start) and collection (when the car goes back). Anything else is billed from this date.">Date</label>
+        <input type="date" value="${esc(s.date||'')}" onchange="updateSupp(${i},'date',this.value)">
+      </div>
+      <div class="form-field">
         <label>Cost £</label>
         <input type="number" step="0.01" value="${cost}" placeholder="0.00" onchange="updateSupp(${i},'cost_amount',this.value)">
       </div>
-      <div class="form-field" style="flex:0 0 100px">
+      <div class="form-field">
         <label>Upsell £</label>
         <input type="number" step="0.01" value="${upsell}" placeholder="0.00" onchange="updateSupp(${i},'upsell_amount',this.value)">
       </div>
-      <div class="form-field" style="flex:0 0 140px">
+      <button type="button" class="btn btn-delete supp-x" title="Remove this charge" onclick="removeSupp(${i})">✕</button>
+      <div class="form-field">
         <label>VAT status</label>
         <select onchange="updateSupp(${i},'vat_status',this.value)">
           <option value="full"${s.vat_status==='full'?' selected':''}>Full</option>
           <option value="outside_of_scope"${s.vat_status==='outside_of_scope'?' selected':''}>Outside of scope</option>
         </select>
       </div>
-      <div class="form-field" style="flex:1">
+      <div class="form-field supp-notes">
         <label>Notes</label>
-        <input value="${esc(s.notes||'')}" placeholder="e.g. Shell fuel 12/03" onchange="updateSupp(${i},'notes',this.value)">
+        <input value="${esc(s.notes||'')}" placeholder="e.g. Replacement tyre" onchange="updateSupp(${i},'notes',this.value)">
       </div>
-      <button type="button" class="btn btn-delete" onclick="removeSupp(${i})" style="flex:0 0 auto;margin-bottom:2px">✕</button>
     </div>`;
-  }).join('');
+  }).join('')+hint;
 }
 
 // Live preview for the rate inputs
@@ -563,7 +569,7 @@ async function saveHire(){
   // Clean supplementaries: drop rows with no cost AND no upsell
   const cleanSupps=supps
     .filter(s=>{const c=suppCost(s),u=suppUpsell(s);return (c||u);})
-    .map(s=>{const o={id:s.id||hireSuppId(),type:s.type||'Other',cost_amount:suppCost(s),upsell_amount:suppUpsell(s),vat_status:s.vat_status||'full',notes:(s.notes||'').trim()||null};if(s.billed_elsewhere)o.billed_elsewhere=true;return o;});
+    .map(s=>{const o={id:s.id||hireSuppId(),type:s.type||'Other',cost_amount:suppCost(s),upsell_amount:suppUpsell(s),vat_status:s.vat_status||'full',notes:(s.notes||'').trim()||null};if(s.date)o.date=s.date;if(s.billed_elsewhere)o.billed_elsewhere=true;return o;});
   // Strip ALL whitespace from reg + uppercase
   const regClean=(document.getElementById('hf-reg').value||'').replace(/\s+/g,'').toUpperCase()||null;
   const payload={customer:account.company_name,client_account_id:accountId,driver:document.getElementById('hf-driver').value.trim()||null,driver_contact_id:document.getElementById('hf-driver-contact-id').value||null,driver_mobile:document.getElementById('hf-mobile').value.trim()||null,reference:document.getElementById('hf-reference').value.trim()||null,hire_status:document.getElementById('hf-hire-status').value,billing_status:document.getElementById('hf-billing').value,delivery_address_line1:document.getElementById('hf-addr1').value.trim()||null,delivery_address_line2:document.getElementById('hf-addr2').value.trim()||null,delivery_town:document.getElementById('hf-town').value.trim()||null,delivery_county:document.getElementById('hf-county').value.trim()||null,delivery_postcode:(document.getElementById('hf-postcode').value||'').trim().toUpperCase()||null,vehicle_reg:regClean,make_model:document.getElementById('hf-makemodel').value.trim()||null,category:document.getElementById('hf-category').value||null,fuel_type:document.getElementById('hf-fuel').value||null,date_of_registration:document.getElementById('hf-reg-date').value||null,p11d_value:parseFloat(document.getElementById('hf-p11d').value)||null,co2_emissions:parseInt(document.getElementById('hf-co2').value,10)||null,engine_cc:parseInt(document.getElementById('hf-engine-cc').value,10)||null,ev_range:parseInt(document.getElementById('hf-ev-range').value,10)||null,supplier:document.getElementById('hf-supplier').value||null,supplier_ref:document.getElementById('hf-supplier-ref').value.trim()||null,start_date:document.getElementById('hf-start').value||null,end_date:document.getElementById('hf-end').value||null,tariff:document.getElementById('hf-tariff').value||null,preferred_start_time:document.getElementById('hf-start-time').value||null,cost_per_day:parseFloat(document.getElementById('hf-cost').value)||null,upsell_per_day:parseFloat(document.getElementById('hf-upsell').value)||null,rft_per_day:document.getElementById('hf-rft').value!==''?(parseFloat(document.getElementById('hf-rft').value)||0):null,vat_status:'full',supplementaries:cleanSupps,notes:document.getElementById('hf-notes').value.trim()||null,updated_at:new Date().toISOString()};

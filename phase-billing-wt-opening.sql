@@ -28,9 +28,21 @@ UPDATE public.covase_accounts
    SET billing = COALESCE(billing, '{}'::jsonb) || '{"bill_from":"2026-10-19"}'::jsonb
  WHERE id = 'acc-s006';
 
+-- 3. Delivery / collection charges that were already on 9149 are marked as
+--    invoiced elsewhere so they are not offered again: Kilner delivery (63.75),
+--    Siddiqui VO73JYA delivery + collection (107.50 as one line on 9149),
+--    Reed-Beale delivery (108.75).
+UPDATE public.covase_hires h SET supplementaries = (
+  SELECT jsonb_agg(CASE WHEN s->>'id' IN ('sp-a337791ee10b42218e9cb2d7b8206884','sp-adc4dc3c837e45e79a5ff3452d305da2',
+                                           'sp-4a5dd7dc1d104d42899d74a8099b575d','sp-8bf784b8e42e46c9bdde184382d439ad')
+                        THEN s || '{"billed_elsewhere":true}'::jsonb ELSE s END ORDER BY ord)
+    FROM jsonb_array_elements(h.supplementaries) WITH ORDINALITY t(s, ord))
+ WHERE h.job_ref IN ('CVB-0132','CVB-0131','CVB-0136') AND h.client_account_id = 'acc-s006';
+
 -- Rollback:
 --   UPDATE public.covase_hires SET invoiced_to = NULL
 --    WHERE client_account_id = 'acc-s006'
 --      AND job_ref IN ('CVB-0006','CVB-0028','CVB-0138','CVB-0131','CVB-0020','CVB-0030',
 --                      'CVB-0031','CVB-0142','CVB-0132','CVB-0136','CVB-0139');
 --   UPDATE public.covase_accounts SET billing = billing - 'bill_from' WHERE id = 'acc-s006';
+--   Step 3: use Undo beside each charge in Ready to bill → Show older or already-invoiced charges.
