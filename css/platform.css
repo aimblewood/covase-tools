@@ -935,6 +935,15 @@ body.ask-open #ask-panel{display:flex}
 .wa-content{display:flex;flex-direction:column}
 .wa-topnote{font-size:12px;font-weight:700;color:var(--tl-green-t);background:var(--tl-green-l);border-radius:20px;padding:4px 10px}
 .wa-topnote:empty{display:none}
+/* Our own number, for reading out to clients (Simon, 9 Dec 2026). Pill beside the title; a strip above the list on phones. */
+#view-whatsapp .topbar h1{flex:0 0 auto}
+.wa-top-gap{flex:1}
+.wa-num{display:inline-flex;align-items:center;gap:9px;padding:6px 16px 6px 10px;border:1px solid rgba(3,211,198,.55);background:var(--covase-l);border-radius:24px;cursor:pointer;font-family:var(--font-body);color:var(--indigo);transition:box-shadow .15s,transform .15s;white-space:nowrap}
+.wa-num:hover{box-shadow:0 3px 12px rgba(3,211,198,.28);transform:translateY(-1px)}
+.wa-num-ico{display:flex;font-size:17px}
+.wa-num-lbl{font-size:10.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--n500)}
+.wa-num b{font-family:var(--font-head);font-size:17px;font-weight:700;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+.wa-num-strip{display:none}
 /* height leaves room under the panel for the floating ✦ Ask button, which would otherwise sit on the send button */
 .wa-shell{display:flex;height:calc(100vh - 162px);height:calc(100dvh - 162px);min-height:440px;margin-top:18px;background:var(--card);border:1px solid var(--n200);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
 .wa-list-pane{width:350px;flex-shrink:0;border-right:1px solid var(--n200);display:flex;flex-direction:column;min-width:0}
@@ -981,6 +990,10 @@ body.ask-open #ask-panel{display:flex}
 @media(max-width:1024px){.wa-list-pane{width:300px}.wa-msgs{padding:14px 4%}}
 @media(max-width:700px){
   .wa-shell{height:calc(100dvh - 146px);min-height:380px;margin-top:10px}
+  .wa-num-top,.wa-top-gap{display:none}
+  #view-whatsapp .topbar h1{flex:1}
+  .wa-num-strip{display:flex;justify-content:center;border-radius:0;border-width:0 0 1px;padding:10px 12px;flex-shrink:0}
+  .wa-num-strip:hover{transform:none;box-shadow:none}
   .wa-list-pane{width:100%;border-right:none}
   .wa-shell.chat-open .wa-list-pane{display:none}
   .wa-shell:not(.chat-open) .wa-chat-pane{display:none}

@@ -21,13 +21,23 @@ let waConvs=[],waSel=null,waLoaded=false,waLoading=null,waTimer=null,waSending=f
 let waShown=new Set(),waLastDay=null,waRows=new Map();
 let waView='chats',waAcc=null,waContactsLoading=null,waUndoTimer=null,waUndoFn=null,waMedia=new Map();
 
+// The number clients message us on — shown on the screen so colleagues can read it out (Simon, 9 Dec 2026).
+const WA_NUMBER='07441 923775';
+function waNumberBtn(cls){return `<button type="button" class="wa-num ${cls||''}" onclick="waCopyNumber()" title="Our WhatsApp number — click to copy"><span class="wa-num-ico">${ico('whatsapp')}</span><span class="wa-num-lbl">Our WhatsApp number</span><b>${WA_NUMBER}</b></button>`;}
+function waCopyNumber(){
+  const done=()=>toast('Number copied — '+WA_NUMBER,'success'),fail=()=>toast('Our WhatsApp number is '+WA_NUMBER);
+  try{navigator.clipboard.writeText(WA_NUMBER).then(done,fail);}catch(e){fail();}
+}
 lsInjectView('view-whatsapp',`
   <div class="topbar"><h1>WhatsApp</h1>
+    ${waNumberBtn('wa-num-top')}
+    <span class="wa-top-gap"></span>
     <span class="wa-topnote" id="wa-topnote"></span>
     <button class="topbar-btn" onclick="waLoad()" title="Refresh">↻<span class="wa-refresh-lbl"> Refresh</span></button></div>
   <div class="content wa-content">
     <div class="wa-shell" id="wa-shell">
       <aside class="wa-list-pane">
+        ${waNumberBtn('wa-num-strip')}
         <div class="wa-search"><input id="wa-search" type="search" placeholder="Search name, number or message" autocomplete="off"></div>
         <div class="wa-tabs" role="tablist">
           <button type="button" class="wa-tab active" data-wa-tab="chats" role="tab">Chats</button>
