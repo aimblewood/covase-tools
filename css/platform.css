@@ -1602,3 +1602,10 @@ body.ask-open #ask-panel{display:flex}
   .bill-modal .modal-footer>span{margin-right:0!important;width:100%}
   body:has(#bill-modal.open) #ask-fab,body:has(#si-modal.open) #ask-fab,body:has(#bill-settings-modal.open) #ask-fab{display:none}
 }
+
+/* Supplementary charge rows on the hire form (date added 9 Dec 2026) */
+.supp-row{display:grid;grid-template-columns:1.5fr 1.3fr 1fr 1fr 34px;gap:8px 9px;align-items:end;padding:9px 0;border-bottom:1px solid var(--n100,#eef0f4)}
+.supp-row .supp-x{height:36px;padding:0;margin-bottom:1px}
+.supp-row .supp-notes{grid-column:2 / 5}
+.supp-hint{font-size:11px;color:#8a90a2;padding:8px 0 2px}
+@media(max-width:700px){.supp-row{grid-template-columns:1fr 1fr}.supp-row .supp-notes{grid-column:auto}.supp-row .supp-x{order:99;grid-column:1 / -1;justify-self:end;width:48px;height:40px}}

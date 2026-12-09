@@ -19,7 +19,7 @@
 // MOVEMENTS. Jobs at "Awaiting invoice" with no live invoice line: job price
 // (override or base, + markup), each supplementary, and fuel + its markup.
 // Issuing the invoice moves the job to Invoiced (25-billing.js).
-let brTab='hires',brUpTo=null,brHires=[],brMoves=[],brRunLoaded=false,brSel={},brToOv={},brRateOv={},brShowOld=false,brBusy=false,brKeys=[];
+let brTab='hires',brUpTo=null,brHires=[],brMoves=[],brRunLoaded=false,brSel={},brToOv={},brRateOv={},brShowOld=false,brShowWait=false,brBusy=false,brKeys=[];
 // Until this screen has been opened, counts elsewhere (sidebar, dashboards) work from the bookings and movements already loaded.
 function brPoolH(){return brRunLoaded?brHires:(typeof allHires!=='undefined'&&allHires||[]);}
 function brPoolM(){return brRunLoaded?brMoves:(typeof allMovements!=='undefined'&&allMovements||[]).filter(m=>m.movement_status==='completed_pending_fuel');}
@@ -66,16 +66,32 @@ function brHireRow(h){
   const rate=brRateOv[h.id]!=null?brRateOv[h.id]:brRate(h),days=billSpan(from,to);
   return {key:'h:'+h.id,h,acc,from,to,days,rate,amount:billR2(days*rate),final:!!last&&to===last,first:from===h.start_date};
 }
+// When a supplementary charge is due (Simon, 9 Dec 2026). Delivery: the hire's first invoice, since it
+// has happened. Collection (and the combined delivery/collection): only once the car has gone back, on
+// the invoice that reaches its last day, because the fee can change if the collection address does.
+// Anything else (tyre, fuel, fine, damage…): from its own date; with no date, as soon as it is on the booking.
+// Returns '' when due, otherwise the reason it is waiting.
+function brSuppWait(h,s){
+  const t=String(s.type||'').toLowerCase();
+  if(t.indexOf('collection')>=0){
+    if(h.hire_status!=='offhired'||!h.end_date)return 'waits until the car has gone back';
+    const d=brMax(s.date||null,h.end_date);
+    return d>brUpTo?'car went back '+fmtUK(h.end_date)+', after '+fmtUK(brUpTo):'';
+  }
+  const d=s.date||(t==='delivery'?h.start_date:null);
+  if(!d||d<=brUpTo)return '';
+  return (t==='delivery'?'delivery ':'dated ')+fmtUK(d)+', after '+fmtUK(brUpTo);
+}
 function brSuppRows(h){
   if(h.hire_status==='cancelled'||!Array.isArray(h.supplementaries))return [];
   const acc=brAcc(h.client_account_id),start=brStart(acc);
   return h.supplementaries.map((s,n)=>{
     const id=brSuppKey(s,n);
     if(billLinks.some(l=>l.hire_id===h.id&&l.supp_id===id&&billLive(l.invoice_id)))return null;
-    return {key:'s:'+h.id+':'+id,h,acc,s,n,id,amount:brSuppCharge(s),elsewhere:!!s.billed_elsewhere,old:!!(h.end_date&&start&&h.end_date<billAddDays(start,-62))};
+    return {key:'s:'+h.id+':'+id,h,acc,s,n,id,amount:brSuppCharge(s),elsewhere:!!s.billed_elsewhere,old:!!(h.end_date&&start&&h.end_date<billAddDays(start,-62)),wait:brSuppWait(h,s)};
   }).filter(Boolean);
 }
-function brOn(r){return brSel[r.key]!==undefined?brSel[r.key]:(r.amount>0&&!r.elsewhere&&!r.old);}
+function brOn(r){return brSel[r.key]!==undefined?brSel[r.key]:(r.amount>0&&!r.elsewhere&&!r.old&&!r.wait);}
 
 async function loadBillRun(){
   const el=document.getElementById('br-body');
@@ -98,14 +114,14 @@ function renderBillRun(){
 }
 function brGroups(){
   const g={};
-  const add=(r,kind)=>{const k=r.h.client_account_id||('name:'+(r.h.customer||'?'));(g[k]=g[k]||{key:k,acc:r.acc,name:(r.acc&&r.acc.company_name)||r.h.customer||'No client',hires:[],supps:[],hidden:[]})[kind].push(r);};
-  brHires.forEach(h=>{const r=brHireRow(h);if(r)add(r,'hires');brSuppRows(h).forEach(s=>add(s,(s.elsewhere||s.old)&&!brShowOld?'hidden':'supps'));});
+  const add=(r,kind)=>{const k=r.h.client_account_id||('name:'+(r.h.customer||'?'));(g[k]=g[k]||{key:k,acc:r.acc,name:(r.acc&&r.acc.company_name)||r.h.customer||'No client',hires:[],supps:[],hidden:[],waiting:[]})[kind].push(r);};
+  brHires.forEach(h=>{const r=brHireRow(h);if(r)add(r,'hires');brSuppRows(h).forEach(s=>add(s,(s.elsewhere||s.old)?(brShowOld?'supps':'hidden'):s.wait?(brShowWait?'supps':'waiting'):'supps'));});
   return Object.values(g).sort((a,b)=>a.name.localeCompare(b.name));
 }
 function brHiresHtml(){
-  const groups=brGroups(),hiddenN=groups.reduce((s,g)=>s+g.hidden.length,0),shown=groups.filter(g=>g.hires.length||g.supps.length);
+  const groups=brGroups(),hiddenN=groups.reduce((s,g)=>s+g.hidden.length,0),waitN=groups.reduce((s,g)=>s+g.waiting.length,0),shown=groups.filter(g=>g.hires.length||g.supps.length);
   const start=billSettings.start_date;
-  let html=`<div class="notes-box">Hire days not yet on an invoice, up to <strong>${fmtUK(brUpTo)}</strong>${start?`. Days before <strong>${fmtUK(start)}</strong> were invoiced the old way and are left out (change that in Invoices → Billing set-up, or per hire with "already invoiced to")`:''}. Supplementary charges appear as soon as they are on a booking and not yet invoiced. Nothing is sent from here — each button makes a draft invoice for you to check.</div>`;
+  let html=`<div class="notes-box">Hire days not yet on an invoice, up to <strong>${fmtUK(brUpTo)}</strong>${start?`. Days before <strong>${fmtUK(start)}</strong> were invoiced the old way and are left out, unless the client has its own start date (Invoices → Billing set-up); "already invoiced to" sets it per hire`:''}. Extra charges: delivery goes on a hire's first invoice, collection once the car has gone back, anything else from its date. Nothing is sent from here — each button makes a draft invoice for you to check.</div>`;
   if(!shown.length)html+=`<div class="empty-state">Nothing to bill up to ${fmtUK(brUpTo)}.</div>`;
   shown.forEach(g=>{
     const monthly=brMode(g.acc)==='monthly',rows=g.hires.concat(g.supps),on=rows.filter(brOn),tot=on.reduce((s,r)=>s+r.amount,0),nHire=new Set(on.map(r=>r.h.id)).size;
@@ -122,11 +138,12 @@ function brHiresHtml(){
         <td><input type="date" class="br-in" value="${r.h.invoiced_to||''}" title="If this hire was invoiced outside ORBIS up to a date, put it here" onchange="brSetInvoicedTo('${r.h.id}',this.value)"></td></tr>`).join('')}</tbody></table>`;
     if(g.supps.length)html+=`<div class="br-sub">Supplementary charges</div><table class="bill-table br-table"><thead><tr><th></th><th>Driver</th><th>Vehicle</th><th>Charge</th><th>Notes</th><th class="num">Amount</th><th></th></tr></thead><tbody>${g.supps.map(r=>`<tr class="${brOn(r)?'':'off'}">
         <td><input type="checkbox" ${brOn(r)?'checked':''} ${r.elsewhere?'disabled':''} onchange="brTick('${r.key}',this.checked)"></td>
-        <td>${esc(r.h.driver||'—')}</td><td>${esc(r.h.vehicle_reg||'—')}<div class="sub">${esc(r.h.job_ref||'')}</div></td><td>${esc(r.s.type||'Other')}</td><td class="sub">${esc(r.s.notes||'')}</td>
+        <td>${esc(r.h.driver||'—')}</td><td>${esc(r.h.vehicle_reg||'—')}<div class="sub">${esc(r.h.job_ref||'')}</div></td><td>${esc(r.s.type||'Other')}${r.s.date?`<div class="sub">${fmtUK(r.s.date)}</div>`:''}</td><td class="sub">${esc(r.s.notes||'')}${r.wait&&!r.elsewhere?`<div class="warn">Not due yet — ${esc(r.wait)}</div>`:''}</td>
         <td class="num"><strong>${fmtMoney(r.amount)}</strong><div class="sub">${r.s.vat_status==='outside_of_scope'?'no VAT':'+ VAT'}${r.amount?'':' · <span class="warn">no amount yet</span>'}</div></td>
         <td>${r.elsewhere?`<span class="sub">marked already invoiced</span> <button class="btn btn-edit" onclick="brSuppElsewhere('${r.h.id}','${r.id}',false)">Undo</button>`:`<button class="btn btn-edit" title="It was invoiced before billing moved into ORBIS" onclick="brSuppElsewhere('${r.h.id}','${r.id}',true)">Already invoiced</button>`}</td></tr>`).join('')}</tbody></table>`;
     html+='</div>';
   });
+  if(waitN||brShowWait)html+=`<div class="br-more"><button class="btn btn-edit" onclick="brShowWait=!brShowWait;renderBillRun()">${brShowWait?'Hide charges that are not due yet':'Show '+waitN+' charge'+(waitN===1?'':'s')+' not due yet'}</button> <span class="sub">Collection charges wait until the car has gone back; dated charges wait for their date. Tick one to bill it now anyway.</span></div>`;
   if(hiddenN||brShowOld)html+=`<div class="br-more"><button class="btn btn-edit" onclick="brShowOld=!brShowOld;renderBillRun()">${brShowOld?'Hide':'Show'} ${brShowOld?'':hiddenN+' '}older or already-invoiced supplementary charge${hiddenN===1&&!brShowOld?'':'s'}</button></div>`;
   return html;
 }
@@ -241,7 +258,7 @@ function billReadyCounts(){
   if(!billLoaded)return null;
   const keep=brUpTo;brUpTo=brUpTo||brDefaultUpTo();
   try{
-    let hires=0,supps=0,amount=0;brPoolH().forEach(h=>{const r=brHireRow(h);if(r&&r.amount>0){hires++;amount+=r.amount;}brSuppRows(h).forEach(s=>{if(!s.elsewhere&&!s.old&&s.amount>0){supps++;amount+=s.amount;}});});
+    let hires=0,supps=0,amount=0;brPoolH().forEach(h=>{const r=brHireRow(h);if(r&&r.amount>0){hires++;amount+=r.amount;}brSuppRows(h).forEach(s=>{if(!s.elsewhere&&!s.old&&!s.wait&&s.amount>0){supps++;amount+=s.amount;}});});
     const mv=brMoveRows(),mvAmount=billR2(mv.reduce((s,r)=>s+r.amount,0));
     return {hires,supps,moves:mv.length,hireAmount:billR2(amount),moveAmount:mvAmount,amount:billR2(amount+mvAmount)};
   }finally{brUpTo=keep;}
@@ -250,7 +267,7 @@ function billReadyCounts(){
 function billHireReady(h){
   if(!billLoaded)return 0;
   const keep=brUpTo;brUpTo=brUpTo||brDefaultUpTo();
-  try{let a=0;const r=brHireRow(h);if(r)a+=r.amount;brSuppRows(h).forEach(s=>{if(!s.elsewhere&&!s.old)a+=s.amount;});return billR2(a);}
+  try{let a=0;const r=brHireRow(h);if(r)a+=r.amount;brSuppRows(h).forEach(s=>{if(!s.elsewhere&&!s.old&&!s.wait)a+=s.amount;});return billR2(a);}
   finally{brUpTo=keep;}
 }
 
