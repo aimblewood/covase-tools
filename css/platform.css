@@ -1628,6 +1628,31 @@ body.ask-open #ask-panel{display:flex}
 .sm-foot span{flex:1 1 260px}
 .sm-refs{margin-top:3px}
 .sm-ref{background:#ecfdfb;color:#0a6d66;border:1px solid #99e9e2}
+/* GoCardless — Direct Debit collections (js/31-gocardless.js) */
+.bill-banner.gc-strip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.bill-banner.gc-strip.todo{background:#fff7e0;color:#7a5600}
+.bill-banner.gc-strip.go{background:#e6faf8;color:#0a5f59}
+.bill-banner.gc-strip.ok{background:#dcfce7;color:#166534}
+.bill-banner.gc-strip.bad{background:#fff0eb;color:#b93815}
+.gc-btns{display:flex;gap:6px;flex-wrap:wrap}
+.gc-btn{padding:5px 11px;border-radius:7px;border:1px solid var(--n200);background:#fff;color:var(--n700);font-size:12px;font-weight:600;font-family:var(--font-body);cursor:pointer;white-space:nowrap}
+.gc-btn:hover{border-color:var(--covase)}
+.gc-btn.on{background:var(--indigo);border-color:var(--indigo);color:#fff}
+.gc-btn:disabled{opacity:.5;cursor:default}
+.gc-test{display:inline-block;padding:1px 7px;border-radius:10px;background:#fde68a;color:#7a5600;font-size:10.5px;font-weight:700;letter-spacing:.02em}
+.badge-sm.gc-b.todo{background:#fff7e0;color:#7a5600;border-color:#f1e3a4}
+.badge-sm.gc-b.go{background:#e6faf8;color:#0a5f59;border-color:#b6ece7}
+.badge-sm.gc-b.ok{background:#dcfce7;color:#166534;border-color:#bbf0cd}
+.badge-sm.gc-b.bad{background:#ffe4dc;color:#b93815;border-color:#ffc9b9}
+.bill-ask .gc-ask-hint{flex-basis:100%;order:9;margin:0}
+.gc-setup-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--n700)}
+.gc-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--n300)}
+.gc-dot.ok{background:#16a34a}.gc-dot.bad{background:#e2552d}
+.gc-steps{margin:8px 0 4px 20px;padding:0;font-size:12.5px;line-height:1.6;color:var(--n700)}
+.gc-steps code{background:var(--n50);border:1px solid var(--n200);border-radius:5px;padding:1px 5px;font-size:11.5px}
+.gc-none{color:#b93815;font-size:12.5px}
+.gc-clients{margin-bottom:14px}
+.gc-link-table tr.void td{opacity:.55}
 .bill-chip.sm-gap-chip{margin-left:10px;border-style:dashed}
 .bill-chip.sm-gap-chip.on{border-style:solid}
 #si-list .sm-gaps tbody tr{cursor:default}

@@ -225,6 +225,7 @@ function cmdNeeds(d){
   if(d.ready&&(d.ready.hires+d.ready.supps+d.ready.moves)){const bits=[];if(d.ready.hires)bits.push(cmdPlural(d.ready.hires,'hire'));if(d.ready.supps)bits.push(cmdPlural(d.ready.supps,'extra charge'));if(d.ready.moves)bits.push(cmdPlural(d.ready.moves,'movement'));n.push({sev:2,icon:'hires-recharge',title:'Ready to bill — '+bits.join(', '),sub:cmdMoney(d.ready.amount)+' before VAT, not yet on an invoice',go:"cmdGo('hires-recharge')"});}
   {const late=d.owed.filter(i=>typeof billOverdue==='function'&&billOverdue(i));if(late.length)n.push({sev:2,icon:'outgoing',title:cmdPlural(late.length,'invoice')+' overdue',sub:cmdMoney(late.reduce((s,i)=>s+cmdNum(i.total),0))+' owed past its due date',go:"cmdGo('outgoing')"});}
   if(d.invoices.length)n.push({sev:2,icon:'received',title:cmdPlural(d.invoices.length,'supplier invoice')+' to check',sub:cmdMoney(d.invoices.reduce((s,i)=>s+cmdNum(i.total),0))+' in total',go:"cmdGo('received')"});
+  if(typeof gcNeeds==='function')gcNeeds(n);
   return n.sort((a,b)=>a.sev-b.sev||String(a.at||'9').localeCompare(String(b.at||'9')));
 }
 const CMD_SEV=[['urgent','Urgent'],['soon','Soon'],['later','When you can']];
