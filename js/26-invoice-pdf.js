@@ -37,7 +37,7 @@ async function billPdfBytes(inv,lines){
   const doc=await PDFDocument.create();doc.registerFontkit(fontkit);
   const F={r:await doc.embedFont(A.regular,{subset:true}),b:await doc.embedFont(A.bold,{subset:true}),i:await doc.embedFont(A.italic,{subset:true}),h:await doc.embedFont(A.netto)};
   const logo=await doc.embedPng(A.logo);
-  const W=595.28,H=841.89,TEAL=rgb(3/255,211/255,198/255),INK=rgb(.07,.07,.07),GREY=rgb(.6,.6,.6),PALE=rgb(.74,.74,.74),RULE=rgb(.35,.35,.35);
+  const W=595.28,H=841.89,TEAL=rgb(3/255,211/255,198/255),INK=rgb(.07,.07,.07),GREY=rgb(.6,.6,.6),PALE=rgb(.74,.74,.74),RULE=rgb(.35,.35,.35),TH=1.45; // TH: every teal rule on the Word-template invoices is about 1.45pt (measured off invoice 9149); the one grey hairline is under 'Prepared by'
   const credit=inv.kind==='credit',draft=!inv.invoice_number;
   const sets=new Map();
   // Anything the font has no glyph for would stop the PDF being made, so swap
@@ -65,7 +65,7 @@ async function billPdfBytes(inv,lines){
   };
   const TOP1=334,TOPN=113,BOT=786,LIMIT=762,LEAD=13.6,GAP=13.4,XD=173.8,XA=520.8,XR=434;
   let colTop=TOP1,y=0;
-  const closeColumn=to=>rule(XR,colTop,XR,to,TEAL,.9);
+  const closeColumn=to=>rule(XR+.6,colTop,XR+.6,to,TEAL,TH);
   const addPage=first=>{if(page)closeColumn(BOT);page=doc.addPage([W,H]);pages.push(page);chrome();colTop=first?TOP1:TOPN;y=first?375.2:124.2;};
 
   // ── Page 1: who it's to, the number box, the terms box ──
@@ -74,17 +74,17 @@ async function billPdfBytes(inv,lines){
   text(inv.bill_to_name||'',163,by,F.b,10);by+=LEAD;
   String(inv.bill_to_address||'').split('\n').map(s=>s.trim()).filter(Boolean).slice(0,7).forEach(l=>{text(l,163,by,F.r,10);by+=LEAD;});
   text(credit?'CREDIT NOTE':'INVOICE',330.9,193.4,F.h,11.5);
-  rule(320.7,196.4,537.6,196.4);
+  rule(320.7,196.85,537.6,196.85,TEAL,TH);
   const no=draft?'Draft':(credit?'CR ':'')+inv.invoice_number;
   text(credit?'Credit note no.':'Invoice no.',330.9,208.4,F.r,10);text(no,534.9,208.4,F.r,10,{right:true});
   text(credit?'Credit note date':'Invoice date',330.9,222.5,F.r,10);text(billPdfLongDate(inv.invoice_date),534.9,222.5,F.r,10,{right:true});
   text(credit?'Credit':'To pay',330.9,236.6,F.b,10);text(billPdfMoney(inv.total),534.9,236.6,F.b,10,{right:true});
-  rule(312.5,256.4,537.6,256.4);
+  rule(312.5,256.6,537.6,256.6,TEAL,TH);
   text('Prepared by',316.7,267.6,F.i,10);text(inv.prepared_by||'',534.2,267.6,F.b,10,{right:true});
-  rule(312.5,271.2,537.6,271.2);
+  rule(312.5,271.75,537.6,271.75,rgb(.5,.5,.5),.5);
   if(!credit){text('Payment terms',316.7,282.2,F.i,10);text(inv.payment_terms||'',534.2,282.2,F.i,10,{right:true});text('(from date of invoice)',316.7,293.4,F.i,7.4);}
   text('DESCRIPTION',XD,347.6,F.h,11.5);text('AMOUNT',476.6,347.6,F.h,11.5);
-  rule(168.6,351.4,524.3,351.4);
+  rule(168.6,351,524.3,351,TEAL,TH);
 
   // ── Lines ──
   let last=y-GAP-LEAD; // baseline of the last thing drawn in the table
@@ -105,7 +105,7 @@ async function billPdfBytes(inv,lines){
   const note=inv.footer_note?wrap(inv.footer_note,F.r,10,360):[];
   const need=41+28.2+68+(pay.length+(note.length?note.length+1:0))*LEAD;
   if(last+need>BOT+8){addPage(false);last=TOPN-17.5;}
-  rule(168.6,last+17.5,524.3,last+17.5,TEAL,.9);
+  rule(168.6,last+17.5,524.3,last+17.5,TEAL,TH);
   let ty=last+41;
   [['Net',inv.net],['VAT',inv.vat],['Total',inv.total]].forEach(([k,v],n)=>{text(k,430.8,ty+n*14.1,F.r,10,{right:true});text(billPdfMoney(v),XA,ty+n*14.1,F.r,10,{right:true});});
   ty+=28.2;closeColumn(ty+5);
