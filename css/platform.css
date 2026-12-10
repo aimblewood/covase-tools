@@ -460,6 +460,11 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--n800);line-he
 .mvcd-chip.pal{background:var(--covase-l);border-color:var(--covase)}
 .mvcd-chip .x{cursor:pointer;color:var(--n400);font-weight:700;font-size:10px}
 .mvcd-chip .x:hover{color:var(--tl-red-t)}
+.mvcd-chip.sbo-own{border-color:var(--covase)}
+.mvcd-chip .sbo-ren{font-weight:400;font-size:11px}
+.mvcd-chip .sbo-ren:hover{color:var(--covase-d,var(--n700))}
+.mvcd-chip.sbo-editing{cursor:default;border-color:var(--covase);padding:2px 6px 2px 9px}
+.mvcd-chip.sbo-editing input{border:0;outline:0;background:transparent;font:inherit;color:inherit;width:150px;padding:1px 0;user-select:text}
 .mvcd-chip.lbl{background:#fff;border-style:dashed;color:var(--n500);font-style:italic}
 .mvcd-line-handle{cursor:grab;color:var(--n300);font-size:14px;user-select:none;padding:0 2px}
 .mvcd-line-handle:hover{color:var(--n600)}
