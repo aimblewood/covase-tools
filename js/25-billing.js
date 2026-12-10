@@ -92,16 +92,16 @@ function renderBilling(){
   set('sbl-owed',fmtMoney(sum(owed,'total')));set('sbl-owed-sub',owed.length+' invoice'+(owed.length===1?'':'s'));
   set('sbl-over',fmtMoney(sum(over,'total')));set('sbl-over-sub',over.length?over.length+' past their due date':'nothing overdue');
   set('sbl-month',fmtMoney(sum(mon,'net')));set('sbl-month-sub',mon.length+' raised, before VAT');
-  const F=[['open','Open'],['draft','Drafts'],['unpaid','Awaiting payment'],['overdue','Overdue'],['paid','Paid'],['void','Void'],['all','Everything']];
+  const F=[['open','Open'],['draft','Drafts'],['unpaid','Awaiting payment'],['overdue','Overdue'],['paid','Paid'],['void','Void'],['all','Everything']].concat(typeof gcChip==='function'?gcChip():[]);
   document.getElementById('bill-filters').innerHTML=F.map(([k,l])=>`<button class="bill-chip${billFilter===k?' on':''}" onclick="billSetFilter('${k}')">${l}</button>`).join('');
   const q=(document.getElementById('bill-search').value||'').trim().toLowerCase();
-  let rows=all.filter(i=>billFilter==='all'||(billFilter==='open'&&i.status!=='paid'&&i.status!=='void')||(billFilter==='draft'&&i.status==='draft')||(billFilter==='unpaid'&&(i.status==='issued'||i.status==='sent'))||(billFilter==='overdue'&&billOverdue(i))||(billFilter==='paid'&&i.status==='paid')||(billFilter==='void'&&i.status==='void'));
+  let rows=all.filter(i=>billFilter==='all'||(billFilter==='open'&&i.status!=='paid'&&i.status!=='void')||(billFilter==='draft'&&i.status==='draft')||(billFilter==='unpaid'&&(i.status==='issued'||i.status==='sent'))||(billFilter==='overdue'&&billOverdue(i))||(billFilter==='paid'&&i.status==='paid')||(billFilter==='void'&&i.status==='void')||(billFilter==='dd'&&typeof gcWants==='function'&&gcWants(i)));
   if(q)rows=rows.filter(i=>[billNo(i),i.bill_to_name,i.customer,i.title,i.po_number].join(' ').toLowerCase().includes(q));
   rows.sort((a,b)=>(a.status==='draft'?0:1)-(b.status==='draft'?0:1)||(b.invoice_number||0)-(a.invoice_number||0)||String(b.created_at).localeCompare(String(a.created_at)));
   if(!rows.length){el.innerHTML=`<div class="empty-state">${all.length?'Nothing matches.':'No invoices yet. Use <strong>+ New invoice</strong>, or go to <strong>Ready to bill</strong> for short hires and movements.'}</div>`;return;}
   el.innerHTML=`<table class="bill-table"><thead><tr><th>No.</th><th>Date</th><th>Invoice to</th><th>Description</th><th class="num">Net</th><th class="num">VAT</th><th class="num">Total</th><th>Status</th></tr></thead><tbody>${rows.map(i=>{
     const od=billOverdue(i),st=od?'Overdue':BILL_STATUS[i.status]||i.status;
-    return `<tr onclick="billOpen('${i.id}')" class="${i.status==='void'?'void':''}"><td class="no">${esc(billNo(i))}</td><td>${i.invoice_date?fmtUK(i.invoice_date):'—'}</td><td>${esc(i.bill_to_name||'—')}${i.customer&&i.customer!==i.bill_to_name?`<div class="sub">for ${esc(i.customer)}</div>`:''}</td><td>${esc(i.title||'')}${i.payment_method==='direct_debit'?' <span class="badge badge-sm">DD</span>':''}</td><td class="num">${fmtMoney(sign(i)*i.net)}</td><td class="num">${fmtMoney(sign(i)*i.vat)}</td><td class="num"><strong>${fmtMoney(sign(i)*i.total)}</strong></td><td><span class="badge bill-st-${od?'overdue':i.status}">${st}</span>${i.status==='paid'&&i.paid_at?`<div class="sub">${fmtUK(i.paid_at)}</div>`:od||i.status==='issued'||i.status==='sent'?`<div class="sub">due ${i.due_date?fmtUK(i.due_date):'—'}</div>`:''}</td></tr>`;}).join('')}</tbody></table>`;
+    return `<tr onclick="billOpen('${i.id}')" class="${i.status==='void'?'void':''}"><td class="no">${esc(billNo(i))}</td><td>${i.invoice_date?fmtUK(i.invoice_date):'—'}</td><td>${esc(i.bill_to_name||'—')}${i.customer&&i.customer!==i.bill_to_name?`<div class="sub">for ${esc(i.customer)}</div>`:''}</td><td>${esc(i.title||'')}${typeof gcBadge==='function'?gcBadge(i):(i.payment_method==='direct_debit'?' <span class="badge badge-sm">DD</span>':'')}</td><td class="num">${fmtMoney(sign(i)*i.net)}</td><td class="num">${fmtMoney(sign(i)*i.vat)}</td><td class="num"><strong>${fmtMoney(sign(i)*i.total)}</strong></td><td><span class="badge bill-st-${od?'overdue':i.status}">${st}</span>${i.status==='paid'&&i.paid_at?`<div class="sub">${fmtUK(i.paid_at)}</div>`:od||i.status==='issued'||i.status==='sent'?`<div class="sub">due ${i.due_date?fmtUK(i.due_date):'—'}</div>`:''}</td></tr>`;}).join('')}</tbody></table>`;
 }
 
 // The register in the shape of the old invoice-log spreadsheet, plus the money columns the book-keeper needs.
@@ -461,10 +461,18 @@ async function saveBillSettings(){
       licence_price:billR2(billNum(document.getElementById('bs-lic-price').value))||10,licence_from:document.getElementById('bs-lic-from').value||null,licence_months:parseInt(document.getElementById('bs-lic-months').value,10)||11});
     await sbReq('covase_config',{method:'POST',body:{key:'billing_settings',value:billSettings,updated_at:new Date().toISOString()},prefer:'resolution=merge-duplicates,return=minimal'});
     for(const tr of document.querySelectorAll('#bill-settings-body tr[data-id]')){
-      const acc=(allAccounts||[]).find(a=>a.id===tr.dataset.id);if(!acc)continue;const b={};
-      tr.querySelectorAll('[data-f]').forEach(e=>{const val=e.type==='checkbox'?e.checked:e.value.trim();if(val!==''&&val!==false)b[e.dataset.f]=val;});
+      const acc=(allAccounts||[]).find(a=>a.id===tr.dataset.id);if(!acc)continue;const b={},boxes=[];
+      tr.querySelectorAll('[data-f]').forEach(e=>{boxes.push(e.dataset.f);const val=e.type==='checkbox'?e.checked:e.value.trim();if(val!==''&&val!==false)b[e.dataset.f]=val;});
       const was=acc.billing||{};if(!was.hire_mode&&b.hire_mode==='per_hire'&&Object.keys(b).length===1&&!acc.billing)continue;
-      if(JSON.stringify(was)!==JSON.stringify(b)){await sbReq('covase_accounts?id=eq.'+acc.id,{method:'PATCH',body:{billing:b},prefer:'return=minimal'});acc.billing=b;}
+      // Only this row's own boxes are compared and rewritten. Anything else kept on the client's billing
+      // profile (the GoCardless mandate link, say) is read fresh and carried over, so a set-up window left
+      // open on another computer can never wipe it.
+      const mine=o=>JSON.stringify(boxes.map(k=>o[k]===undefined?null:o[k]));
+      if(mine(was)!==mine(b)){
+        let fresh=was;try{const r=await sbReq('covase_accounts?id=eq.'+acc.id+'&select=billing');if(r[0])fresh=r[0].billing||{};}catch(e){}
+        const out={};Object.keys(fresh).forEach(k=>{if(!boxes.includes(k))out[k]=fresh[k];});Object.assign(out,b);
+        await sbReq('covase_accounts?id=eq.'+acc.id,{method:'PATCH',body:{billing:out},prefer:'return=minimal'});acc.billing=out;
+      }
     }
     document.getElementById('bill-settings-modal').classList.remove('open');toast('Billing set-up saved','success');billAfterChange();
   }catch(e){toast('Could not save — '+billErr(e),'error');}
