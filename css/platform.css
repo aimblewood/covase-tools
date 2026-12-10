@@ -1705,3 +1705,18 @@ body.ask-open #ask-panel{display:flex}
 .supp-row .supp-notes{grid-column:2 / 5}
 .supp-hint{font-size:11px;color:#8a90a2;padding:8px 0 2px}
 @media(max-width:700px){.supp-row{grid-template-columns:1fr 1fr}.supp-row .supp-notes{grid-column:auto}.supp-row .supp-x{order:99;grid-column:1 / -1;justify-self:end;width:48px;height:40px}}
+
+/* Dropdown lists (Settings) */
+.dd-table td{vertical-align:middle}
+.dd-table .dd-mv{width:76px;white-space:nowrap}
+.dd-table .dd-mv .btn{padding:3px 8px;font-size:10px;margin-right:3px}
+.dd-table .dd-mv .btn:disabled{opacity:.3;cursor:default}
+.dd-table .dd-name{font-size:13px}
+.dd-table .dd-act{text-align:right;white-space:nowrap}
+.dd-table tr.dd-off .dd-name{color:var(--n400,#9aa0b0);text-decoration:line-through}
+.dd-note{display:inline-block;margin-left:6px;font-size:10px;padding:1px 7px;border-radius:9px;background:var(--n100,#eef0f4);color:var(--n500,#6b7285);text-decoration:none}
+.dd-note.dd-yours{background:var(--covase-l,#e6fbf9);color:#0a7a72}
+.dd-add{display:flex;gap:8px;margin:8px 0 0}
+.dd-add input{flex:1;min-width:0}
+.dd-msg{font-size:12px;color:#b45309;min-height:16px;margin-top:6px}
+@media(max-width:700px){.dd-table .dd-mv .btn,.dd-table .dd-act .btn{padding:8px 10px}.dd-table .dd-mv{width:92px}}

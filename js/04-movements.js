@@ -714,7 +714,7 @@ function renderMovementSupps(){
       <div class="form-field" style="flex:0 0 170px">
         <label>Type</label>
         <select onchange="updateMovementSupp(${i},'type',this.value)">
-          ${MV_SUPP_TYPES.map(t=>`<option value="${esc(t)}"${s.type===t?' selected':''}>${esc(t)}</option>`).join('')}
+          ${ddWith(MV_SUPP_TYPES,s.type).map(t=>`<option value="${esc(t)}"${s.type===t?' selected':''}>${esc(t)}</option>`).join('')}
         </select>
       </div>
       <div class="form-field" style="flex:0 0 100px">

@@ -33,7 +33,8 @@ async function loadSettings(){
   const setup=[
     covaseCanSee('onboarding')?setBtn('🪪','Client onboarding policies','Steps, emails, documents and signature for each client\'s driver onboarding.','openOnbPolicies()'):'',
     covaseCanSee('crm-dashboard')||covaseCanSee('orders')?setBtn('📄','Funder rules','What each funder\'s worksheet wording means when a quote is read in.','openFunderRules()'):'',
-    covaseCanSee('choice-lists')?setBtn('🧮','Tax tables, fuel and energy prices','Used for choice lists and whole-life costs.','clOpenSettings()'):''
+    covaseCanSee('choice-lists')?setBtn('🧮','Tax tables, fuel and energy prices','Used for choice lists and whole-life costs.','clOpenSettings()'):'',
+    admin?setBtn('📋','Dropdown lists','Add your own items to the pick-lists on the forms, hide ones you don\'t use and set their order. Admins only.','openDropdownLists()'):''
   ].join('');
   el.innerHTML=
     setCard('Email templates','The wording Covase Tools starts from when it writes to suppliers and drivers. You can still change any email before it goes.',

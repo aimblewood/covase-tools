@@ -517,7 +517,7 @@ function renderSupps(){
       <div class="form-field">
         <label>Type</label>
         <select onchange="updateSupp(${i},'type',this.value)">
-          ${SUPP_TYPES.map(t=>`<option value="${esc(t)}"${s.type===t?' selected':''}>${esc(t)}</option>`).join('')}
+          ${ddWith(SUPP_TYPES,s.type).map(t=>`<option value="${esc(t)}"${s.type===t?' selected':''}>${esc(t)}</option>`).join('')}
         </select>
       </div>
       <div class="form-field">
