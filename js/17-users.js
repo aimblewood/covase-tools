@@ -14,7 +14,7 @@
 const USR_EXTRA_PERMS=[['settings','⚙','Settings — email templates, reply agents and other set-up']];
 // 'customise' is its own switch (covase_profiles.can_customise), never part of "Everything":
 // Simon wants it for himself only for now. Admins always have it.
-function usrPermLabel(k){const x=USR_EXTRA_PERMS.find(e=>e[0]===k);return x?x[2].split(' — ')[0]:(SB_ITEMS[k]?SB_ITEMS[k].label:k);}
+function usrPermLabel(k){const x=USR_EXTRA_PERMS.find(e=>e[0]===k);return x?x[2].split(' — ')[0]:(SB_ITEMS[k]?sbLabel(k):k);}
 
 // ── Account strip + what this person may change ──
 function covaseRenderAccountChip(){
@@ -91,7 +91,7 @@ function usrModuleList(){
 function usrModuleTicks(sel){
   const all=!Array.isArray(sel);
   return `<label class="usr-all"><input type="checkbox" id="usr-all" ${all?'checked':''} onchange="document.getElementById('usr-mods').style.display=this.checked?'none':''"> Everything (including new modules as they're added)</label>
-  <div id="usr-mods" class="usr-mods" style="${all?'display:none':''}">${usrModuleList().map(([g,items])=>`<div class="usr-group"><div class="usr-group-label">${esc(g)}</div>${items.map(k=>{const x=USR_EXTRA_PERMS.find(e=>e[0]===k);return `<label${x?' class="usr-wide"':''}><input type="checkbox" class="usr-mod" value="${esc(k)}" ${!all&&sel.includes(k)?'checked':''}> ${x?x[1]:(SB_ITEMS[k].icon||'')} ${esc(x?x[2]:SB_ITEMS[k].label)}</label>`;}).join('')}</div>`).join('')}</div>`;
+  <div id="usr-mods" class="usr-mods" style="${all?'display:none':''}">${usrModuleList().map(([g,items])=>`<div class="usr-group"><div class="usr-group-label">${esc(g)}</div>${items.map(k=>{const x=USR_EXTRA_PERMS.find(e=>e[0]===k);return `<label${x?' class="usr-wide"':''}><input type="checkbox" class="usr-mod" value="${esc(k)}" ${!all&&sel.includes(k)?'checked':''}> ${x?x[1]:(SB_ITEMS[k].icon||'')} ${esc(x?x[2]:sbLabel(k))}</label>`;}).join('')}</div>`).join('')}</div>`;
 }
 function usrReadModules(){if(document.getElementById('usr-all').checked)return null;return [...document.querySelectorAll('.usr-mod:checked')].map(x=>x.value);}
 

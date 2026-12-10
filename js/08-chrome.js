@@ -270,7 +270,9 @@ const DEFAULT_SB_LAYOUT={sections:[
   {label:'Reports',items:['reconciliation']},
   {label:'Integrations',items:['users','sage','gocardless']}
 ],hidden:[]};
-let sbLayout=null,sboDraft=null,sbDrag=null;
+let sbLayout=null,sboDraft=null,sbDrag=null,sboEdit=null,sboEditCancel=false;
+// An item's name: the one chosen in the organiser (layout.labels, shared with everyone) or its standard one.
+function sbLabel(k,layout){const it=SB_ITEMS[k];if(!it)return k;const l=layout||sbLayout,c=l&&l.labels&&l.labels[k];return c||it.label;}
 // Normalise any saved shape; unknown keys dropped, new modules auto-appended.
 function sbCloneLayout(src){
   const s=src||{};
@@ -301,7 +303,10 @@ function sbCloneLayout(src){
     if(!other){other={label:'Other',items:[]};sections.push(other);}
     other.items.push(...missing);
   }
-  return {sections:sections,hidden:hidden};
+  // own names for items (Simon, 10 Dec 2026): only kept when they differ from the standard name
+  const labels={};
+  if(s.labels&&typeof s.labels==='object')Object.keys(s.labels).forEach(k=>{const v=String(s.labels[k]==null?'':s.labels[k]).replace(/\s+/g,' ').trim().slice(0,40);if(SB_ITEMS[k]&&v&&v!==SB_ITEMS[k].label)labels[k]=v;});
+  return {sections:sections,hidden:hidden,labels:labels};
 }
 async function loadSidebarLayout(){
   try{
@@ -319,9 +324,9 @@ function renderSidebar(){
     if(!items.length)return '';
     const inner=items.map(k=>{
       const it=SB_ITEMS[k];if(!it)return '';
-      if(it.button)return '<button class="sb-new-btn" onclick="'+it.action+'">'+esc(it.label)+'</button>';
-      if(it.disabled)return '<div class="sb-item disabled" title="Coming soon"><span class="icon">'+it.icon+'</span> '+esc(it.label)+'</div>';
-      return '<div class="sb-item'+(it.view===cur?' active':'')+'" data-view="'+esc(it.view)+'" onclick="window._sbCurrentView=\''+it.view+'\';showView(\''+it.view+'\',this)"><span class="icon">'+it.icon+'</span> '+esc(it.label)
+      if(it.button)return '<button class="sb-new-btn" onclick="'+it.action+'">'+esc(sbLabel(k))+'</button>';
+      if(it.disabled)return '<div class="sb-item disabled" title="Coming soon"><span class="icon">'+it.icon+'</span> '+esc(sbLabel(k))+'</div>';
+      return '<div class="sb-item'+(it.view===cur?' active':'')+'" data-view="'+esc(it.view)+'" onclick="window._sbCurrentView=\''+it.view+'\';showView(\''+it.view+'\',this)"><span class="icon">'+it.icon+'</span> '+esc(sbLabel(k))
         +(it.badge?(it.alert?' <span class="sb-badge sb-alert" id="'+it.badge+'" data-zero></span>':'<span class="sb-count" id="'+it.badge+'" hidden></span>'):'')+'</div>';
     }).join('');
     const closed=sbClosedSections().includes(sec.label);
@@ -357,14 +362,25 @@ function sbUpdateAllToggle(){
   b.textContent=anyOpen?'Collapse all':'Expand all';b.title=anyOpen?'Hide every section':'Show every section';
 }
 // ── Organiser modal ──
-function openSbOrganiser(){sboDraft=sbCloneLayout(sbLayout);sboRender();const cp=document.getElementById('config-panel');if(cp)cp.classList.remove('open');document.getElementById('sb-organiser-modal').classList.add('open');}
+function openSbOrganiser(){sboDraft=sbCloneLayout(sbLayout);sboEdit=null;sboRender();const cp=document.getElementById('config-panel');if(cp)cp.classList.remove('open');document.getElementById('sb-organiser-modal').classList.add('open');}
 function closeSbOrganiser(){document.getElementById('sb-organiser-modal').classList.remove('open');}
-function sboResetDefault(){sboDraft=sbCloneLayout(null);sboRender();}
+function sboResetDefault(){sboDraft=sbCloneLayout(null);sboEdit=null;sboRender();}
 function sboAddSection(){sboDraft.sections.push({label:'New section',items:[]});sboRender();}
 function sboItemChip(k,loc){
   const it=SB_ITEMS[k];if(!it)return '';
-  return '<span class="mvcd-chip" draggable="true" ondragstart="sboDragStart(event,\'item\',\''+k+'\',\''+loc+'\')" ondragover="sboChipOver(event)" ondrop="sboDropOnItem(event,\''+loc+'\',\''+k+'\')">'+(it.icon?it.icon+' ':'')+esc(it.label)
+  const name=sbLabel(k,sboDraft),own=name!==it.label;
+  // being renamed: a text box in place of the chip (Enter or click away keeps it, Esc leaves it, empty = standard name)
+  if(sboEdit===k)return '<span class="mvcd-chip sbo-editing">'+(it.icon?it.icon+' ':'')+'<input id="sbo-rename" class="no-ico" maxlength="40" value="'+esc(name)+'" placeholder="'+esc(it.label)+'" onkeydown="sboRenameKey(event)" onblur="sboRenameDone(\''+k+'\',this.value)"></span>';
+  return '<span class="mvcd-chip'+(own?' sbo-own':'')+'" draggable="true"'+(own?' title="Standard name: '+esc(it.label)+'"':'')+' ondragstart="sboDragStart(event,\'item\',\''+k+'\',\''+loc+'\')" ondragover="sboChipOver(event)" ondrop="sboDropOnItem(event,\''+loc+'\',\''+k+'\')" ondblclick="sboRename(event,\''+k+'\')">'+(it.icon?it.icon+' ':'')+esc(name)
+    +' <span class="x sbo-ren" title="Rename" onclick="sboRename(event,\''+k+'\')">✎</span>'
     +(loc!=='hidden'?' <span class="x" title="Hide from sidebar" onclick="sboHide(event,\''+k+'\')">🚫</span>':'')+'</span>';
+}
+function sboRename(e,k){if(e)e.stopPropagation();sboEdit=k;sboEditCancel=false;sboRender();const i=document.getElementById('sbo-rename');if(i){i.focus();i.select();}}
+function sboRenameKey(e){if(e.key==='Enter'){e.preventDefault();e.target.blur();}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();sboEditCancel=true;e.target.blur();}}
+function sboRenameDone(k,v){
+  if(sboEdit!==k)return;sboEdit=null;
+  if(!sboEditCancel){const t=String(v||'').replace(/\s+/g,' ').trim().slice(0,40);sboDraft.labels=sboDraft.labels||{};if(!t||t===SB_ITEMS[k].label)delete sboDraft.labels[k];else sboDraft.labels[k]=t;}
+  sboEditCancel=false;sboRender();
 }
 function sboRender(){
   const wrap=document.getElementById('sbo-sections');if(!wrap)return;
@@ -403,7 +419,7 @@ function sboDropOnItem(e,loc,target){
 function sboDropHidden(e){e.preventDefault();if(!sbDrag||sbDrag.kind!=='item')return;const k=sbDrag.key;sbDrag=null;sboStrip(k);sboDraft.hidden.push(k);sboRender();}
 function sboHide(e,k){e.stopPropagation();sboStrip(k);sboDraft.hidden.push(k);sboRender();}
 async function saveSbOrganiser(){
-  const layout={sections:sboDraft.sections.map(s=>({label:s.label,items:s.items.slice()})),hidden:sboDraft.hidden.slice()};
+  const layout={sections:sboDraft.sections.map(s=>({label:s.label,items:s.items.slice()})),hidden:sboDraft.hidden.slice(),labels:Object.assign({},sboDraft.labels||{})};
   sbLayout=sbCloneLayout(layout);
   try{
     await sbReq('covase_config',{method:'POST',body:{key:'sidebar_layout',value:layout,updated_at:new Date().toISOString()},prefer:'resolution=merge-duplicates,return=minimal'});
