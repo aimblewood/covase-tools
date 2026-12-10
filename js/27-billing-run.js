@@ -34,7 +34,7 @@ function brKeyIx(k){let i=brKeys.indexOf(k);if(i<0){brKeys.push(k);i=brKeys.leng
 lsInjectView('view-hires-recharge',`
   <div class="topbar">
     <h1>Ready to bill</h1>
-    <div class="bill-tabs"><button id="br-tab-hires" onclick="brSetTab('hires')">Short hires</button><button id="br-tab-moves" onclick="brSetTab('moves')">Movements</button></div>
+    <div class="bill-tabs"><button id="br-tab-hires" onclick="brSetTab('hires')">Short hires</button><button id="br-tab-moves" onclick="brSetTab('moves')">Movements</button><button id="br-tab-lic" onclick="brSetTab('lic')">Licence checks</button></div>
     <label class="br-upto" id="br-upto-wrap">Bill hire days up to <input type="date" id="br-upto" onchange="brUpTo=this.value||brDefaultUpTo();brToOv={};renderBillRun()"></label>
     <button class="topbar-btn" onclick="loadBillRun()">Refresh</button>
   </div>
@@ -118,17 +118,20 @@ async function loadBillRun(){
     const [h,m]=await Promise.all([
       sbReq('covase_hires?select=id,job_ref,customer,client_account_id,driver,vehicle_reg,supplier,reference,start_date,end_date,hire_status,billing_status,cost_per_day,upsell_per_day,rft_per_day,vat_status,supplementaries,replaces_hire_id,invoiced_to,preferred_start_time,collection_time&hire_status=neq.cancelled&order=start_date.asc&limit=5000'),
       sbReq('covase_movements?select=*&movement_status=eq.completed_pending_fuel&order=movement_date.asc&limit=1000'),
-      loadBillingData()]);
+      loadBillingData(),
+      typeof lbLoad==='function'?lbLoad().catch(e=>console.warn('licence checks',e)):null]); // 29-licence-billing.js
     brHires=h;brMoves=m;brRunLoaded=true;renderBillRun();if(typeof updateBadges==='function')updateBadges();
   }catch(e){if(el)el.innerHTML=`<div class="empty-state">Could not load — ${esc(e.message)}</div>`;}
 }
 function renderBillRun(){
   const el=document.getElementById('br-body');if(!el)return;
-  ['hires','moves'].forEach(t=>{const b=document.getElementById('br-tab-'+t);if(b)b.classList.toggle('on',brTab===t);});
+  const lc=typeof lbCounts==='function'?lbCounts():null,lt=document.getElementById('br-tab-lic');
+  if(lt)lt.textContent='Licence checks'+(lc&&(lc.bill+lc.needs)?' ('+(lc.bill+lc.needs)+')':'');
+  ['hires','moves','lic'].forEach(t=>{const b=document.getElementById('br-tab-'+t);if(b)b.classList.toggle('on',brTab===t);});
   const up=document.getElementById('br-upto');if(up&&brUpTo)up.value=brUpTo;
   document.getElementById('br-upto-wrap').style.visibility=brTab==='hires'?'visible':'hidden';
   if(!billLoaded){el.innerHTML='<div class="empty-state">Loading…</div>';return;}
-  el.innerHTML=brTab==='hires'?brHiresHtml():brMovesHtml();
+  el.innerHTML=brTab==='hires'?brHiresHtml():brTab==='lic'&&typeof lbHtml==='function'?lbHtml():brMovesHtml();
 }
 function brGroups(){
   const g={};

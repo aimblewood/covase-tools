@@ -1582,6 +1582,19 @@ body.ask-open #ask-panel{display:flex}
 .br-rate{width:78px;text-align:right}
 .br-sub{padding:9px 16px 7px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--n500);background:var(--n50);border-top:1px solid var(--n100);border-bottom:1px solid var(--n100)}
 .br-more{text-align:center;margin:4px 0 20px}
+/* Ready to bill → Licence checks (29-licence-billing.js) */
+.lb-tally{font-size:12px;color:var(--n500);margin:-4px 2px 14px}
+.br-sub.lb-needs{background:#fff7ed;color:#9a3412;border-color:#fed7aa;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.lb-all{text-transform:none;letter-spacing:0;font-weight:500;font-size:11.5px}
+.br-mode.lb-warn{color:#9a3412;background:#ffedd5}
+.lb-kind{max-width:190px;margin-top:3px}
+.lb-imp{border:1px solid var(--n100);border-radius:var(--radius);padding:13px 15px;margin-bottom:12px;background:var(--card)}
+.lb-imp>strong{font-family:var(--font-head);font-size:14.5px;color:var(--n800)}
+.lb-imp .sub{font-size:11px;color:var(--n400)}
+.lb-imp-line{font-size:12.5px;color:var(--n600);margin:8px 0 10px;line-height:1.5}
+.lb-imp-err{font-size:12px;color:#c2410c}
+.lb-cost{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.lb-cost span{font-size:12px;color:var(--n500);white-space:nowrap;min-width:86px}
 #si-rebill .bill-table{margin-top:10px}
 
 @media(max-width:1024px){

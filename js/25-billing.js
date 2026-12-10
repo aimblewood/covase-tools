@@ -19,7 +19,7 @@
 const BILL_CO={name:'Covase Ltd',addr:['Woodgreen Farm Barns','Mead Lane, Upper Basildon','Berkshire, RG8 8NA'],tel:'0345 369 7100',email:'admin@covase.co.uk',web:'www.covase.co.uk',vat:'866 3107 19',reg:'5569777',bank:{name:'Covase Ltd',sort:'30 67 53',acc:'21384560'},small:'Covase Ltd. is a credit broker, not a lender and is a member of the BVRLA (membership number 2181).'};
 const BILL_TERMS=['7 days','14 days','28 days','30 days','45 days','60 days'];
 const BILL_STATUS={draft:'Draft',issued:'Issued',sent:'Sent',paid:'Paid',void:'Void'};
-const BILL_LINE_TAG={hire:'Hire',hire_supp:'Hire extra',movement:'Movement',movement_supp:'Movement extra',movement_fuel:'Fuel',rebill:'Rebill'};
+const BILL_LINE_TAG={hire:'Hire',hire_supp:'Hire extra',movement:'Movement',movement_supp:'Movement extra',movement_fuel:'Fuel',rebill:'Rebill',licence_check:'Licence checks'};
 let allSalesInvoices=[],billLinks=[],billLoaded=false,billFilter='open',billEdit=null,_billPrevTimer=null,_billPrevSeq=0,_billPrevUrl=null;
 // start_date: hire days before it were invoiced the old way. count_end_day: true = the collection day is
 // charged, false = it is not, 'clock' = only when the car goes back later in the day than it was delivered
@@ -431,13 +431,20 @@ async function openBillSettings(){
       <div class="form-field"><label>Bill short hires from</label><input id="bs-start" type="date" value="${esc(billSettings.start_date||'')}"><div class="bill-hint">Hire days before this date were invoiced the old way and are never offered here. A client's own date below overrides it.</div></div>
       <div class="form-field"><label>Collection day</label><select id="bs-endday"><option value="clock"${billSettings.count_end_day==='clock'?' selected':''}>By the clock (24-hour days from the delivery time)</option><option value="1"${billSettings.count_end_day!==false&&billSettings.count_end_day!=='clock'?' selected':''}>Always charged (delivery day and collection day both count)</option><option value="0"${billSettings.count_end_day===false?' selected':''}>Never charged</option></select><div class="bill-hint">By the clock: a hire day runs 24 hours from the delivery time, so the collection day is only charged when the car goes back more than 29 minutes later in the day than it was delivered. If a time is missing on the booking the day is charged and flagged. When a replacement car arrives the day the old one goes back, that day is only charged once.</div></div>
     </div>
+    <div class="form-section-label">Licence checks</div>
+    <div class="form-row trio">
+      <div class="form-field"><label>Charge per check (£)</label><input id="bs-lic-price" inputmode="decimal" value="${(Number(billSettings.licence_price)>0?Number(billSettings.licence_price):10).toFixed(2)}"><div class="bill-hint">One price for every check charged on to a client, whatever it cost us.</div></div>
+      <div class="form-field"><label>Bill licence checks from</label><input id="bs-lic-from" type="date" value="${esc(billSettings.licence_from||'2026-11-01')}"><div class="bill-hint">Checks before this date were invoiced the old way. They are never offered, but still count as a driver's last check.</div></div>
+      <div class="form-field"><label>A fleet driver's check is extra if within (months)</label><input id="bs-lic-months" type="number" min="1" max="24" value="${parseInt(billSettings.licence_months,10)>0?parseInt(billSettings.licence_months,10):11}"><div class="bill-hint">…of their last covered check. The yearly check is covered by the management fee; 11 rather than 12 leaves room for a yearly re-check that lands a few days early.</div></div>
+    </div>
     <div class="form-section-label">How each client is invoiced</div>
     <div class="bill-hint" style="margin-bottom:8px">These fill in the invoice automatically. Leave the name blank to use the company name.</div>
-    <table class="bill-table bill-clients"><thead><tr><th>Client</th><th>Invoice to</th><th>Invoice address</th><th>Email</th><th>PO number</th><th>Short hires</th><th>Bill from</th></tr></thead><tbody>${clients.map(a=>{const b=a.billing||{};return `<tr data-id="${a.id}"><td><strong>${esc(a.company_name)}</strong><div class="sub">${esc(a.payment_method||'BACS')} · ${esc(a.payment_terms||'')}</div></td>
+    <table class="bill-table bill-clients"><thead><tr><th>Client</th><th>Invoice to</th><th>Invoice address</th><th>Email</th><th>PO number</th><th>Licence check PO</th><th>Short hires</th><th>Bill from</th></tr></thead><tbody>${clients.map(a=>{const b=a.billing||{};return `<tr data-id="${a.id}"><td><strong>${esc(a.company_name)}</strong><div class="sub">${esc(a.payment_method||'BACS')} · ${esc(a.payment_terms||'')}</div></td>
       <td><input data-f="invoice_name" value="${esc(b.invoice_name||'')}" placeholder="${esc(a.company_name)}"></td>
       <td><textarea data-f="invoice_address" rows="3" placeholder="One line per row">${esc(b.invoice_address||'')}</textarea></td>
       <td><input data-f="invoice_email" value="${esc(b.invoice_email||'')}" placeholder="${esc(a.contact_email||'')}"></td>
       <td><input data-f="po_number" value="${esc(b.po_number||'')}"></td>
+      <td><input data-f="licence_po" value="${esc(b.licence_po||'')}" title="Printed on licence-check invoices only"></td>
       <td><select data-f="hire_mode"><option value="per_hire"${b.hire_mode!=='monthly'?' selected':''}>One invoice per hire</option><option value="monthly"${b.hire_mode==='monthly'?' selected':''}>One invoice for the month</option></select><label class="bill-tick"><input type="checkbox" data-f="summary_sheet"${b.summary_sheet?' checked':''}> with summary sheet</label></td>
       <td><input type="date" data-f="bill_from" value="${esc(b.bill_from||'')}"></td></tr>`;}).join('')}</tbody></table>`;
   document.getElementById('bill-settings-modal').classList.add('open');
@@ -446,7 +453,9 @@ async function saveBillSettings(){
   try{
     const nx=document.getElementById('bs-next');
     if(!nx.disabled&&nx.value&&String(nx.value)!==String(nx.dataset.was))await billRpc('covase_billing_set_next_number',{p_next:parseInt(nx.value,10)});
-    billSettings={start_date:document.getElementById('bs-start').value||null,count_end_day:(v=>v==='clock'?'clock':v==='1')(document.getElementById('bs-endday').value)};
+    // Object.assign keeps any setting this window has no box for.
+    billSettings=Object.assign({},billSettings,{start_date:document.getElementById('bs-start').value||null,count_end_day:(v=>v==='clock'?'clock':v==='1')(document.getElementById('bs-endday').value),
+      licence_price:billR2(billNum(document.getElementById('bs-lic-price').value))||10,licence_from:document.getElementById('bs-lic-from').value||null,licence_months:parseInt(document.getElementById('bs-lic-months').value,10)||11});
     await sbReq('covase_config',{method:'POST',body:{key:'billing_settings',value:billSettings,updated_at:new Date().toISOString()},prefer:'resolution=merge-duplicates,return=minimal'});
     for(const tr of document.querySelectorAll('#bill-settings-body tr[data-id]')){
       const acc=(allAccounts||[]).find(a=>a.id===tr.dataset.id);if(!acc)continue;const b={};
