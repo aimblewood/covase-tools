@@ -1533,6 +1533,7 @@ body.ask-open #ask-panel{display:flex}
 .bill-line{display:grid;grid-template-columns:minmax(0,1fr) 104px 96px auto;gap:6px;align-items:start;margin-bottom:6px}
 .bill-line textarea,.bill-line input,.bill-line select{background:var(--n50);border:1px solid var(--n200);color:var(--n800);padding:8px 10px;border-radius:8px;font-size:13px;font-family:var(--font-body);outline:none;width:100%;transition:border-color .15s}
 .bill-line textarea{resize:none;overflow:hidden;line-height:1.45;min-height:36px;display:block}
+.form-field textarea.bill-grow{resize:none;overflow:hidden;line-height:1.3;min-height:0;display:block}
 .bill-line textarea:focus,.bill-line input:focus,.bill-line select:focus{border-color:var(--covase);background:#fff}
 .bill-line :disabled{background:transparent;border-color:var(--n100);color:var(--n700);opacity:1;-webkit-text-fill-color:var(--n700)}
 .bill-line-amt{text-align:right;font-variant-numeric:tabular-nums}

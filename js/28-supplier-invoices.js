@@ -163,29 +163,29 @@ function siShow(){
     ${on.length?`<div class="bill-banner">Rebilled on ${on.map(i=>`<a href="#" onclick="event.preventDefault();siGoInvoice('${i.id}')">${esc(billNo(i))}${i.status==='draft'?' (draft)':''}</a> to ${esc(i.bill_to_name||'')}`).join(', ')}.</div>`:''}
     <div class="form-section-label">The supplier's invoice</div>
     <div class="form-row">
-      <div class="form-field"><label>Supplier</label><input id="sf-vendor" value="${v('vendor')}"></div>
+      <div class="form-field"><label>Supplier</label><textarea class="bill-grow" rows="1" id="sf-vendor" oninput="billLineGrow(this)" onkeydown="if(event.key==='Enter')event.preventDefault()">${v('vendor')}</textarea></div>
       <div class="form-field"><label>Supplier account (CRM)</label><select id="sf-account">${lsOptions((allAccounts||[]).filter(a=>a.type!=='client').map(a=>[a.id,a.company_name]),r.supplier_account_id,'— not linked —')}</select></div>
     </div>
     <div class="form-row quad">
-      <div class="form-field"><label>Their invoice no.</label><input id="sf-number" value="${v('invoice_number')}"></div>
+      <div class="form-field"><label>Their invoice no.</label><textarea class="bill-grow" rows="1" id="sf-number" oninput="billLineGrow(this)" onkeydown="if(event.key==='Enter')event.preventDefault()">${v('invoice_number')}</textarea></div>
       <div class="form-field"><label>Invoice date</label><input type="date" id="sf-date" value="${v('invoice_date')}"></div>
       <div class="form-field"><label>Due</label><input type="date" id="sf-due" value="${v('due_date')}"></div>
-      <div class="form-field"><label>Our PO / ref</label><input id="sf-po" value="${v('customer_po')}"></div>
+      <div class="form-field"><label>Our PO / ref</label><textarea class="bill-grow" rows="1" id="sf-po" oninput="billLineGrow(this)" onkeydown="if(event.key==='Enter')event.preventDefault()">${v('customer_po')}</textarea></div>
     </div>
     <div class="form-row quad">
       <div class="form-field"><label>Net</label><input id="sf-net" inputmode="decimal" value="${r.subtotal==null?'':Number(r.subtotal).toFixed(2)}"></div>
       <div class="form-field"><label>VAT</label><input id="sf-vat" inputmode="decimal" value="${r.vat_amount==null?'':Number(r.vat_amount).toFixed(2)}"></div>
       <div class="form-field"><label>Total</label><input id="sf-total" inputmode="decimal" value="${r.total==null?'':Number(r.total).toFixed(2)}"></div>
-      <div class="form-field"><label>Terms</label><input id="sf-terms" value="${v('payment_terms')}"></div>
+      <div class="form-field"><label>Terms</label><textarea class="bill-grow" rows="1" id="sf-terms" oninput="billLineGrow(this)" onkeydown="if(event.key==='Enter')event.preventDefault()">${v('payment_terms')}</textarea></div>
     </div>
-    <div class="form-field"><label>What it is for</label><input id="sf-desc" value="${v('description')}"></div>
+    <div class="form-field"><label>What it is for</label><textarea class="bill-grow" rows="1" id="sf-desc" oninput="billLineGrow(this)" onkeydown="if(event.key==='Enter')event.preventDefault()">${v('description')}</textarea></div>
     <div class="form-section-label" style="display:flex;justify-content:space-between;align-items:center"><span>Lines</span><button class="btn btn-edit" onclick="siAddLine()">+ Add line</button></div>
     <div id="si-lines"></div>
     <div class="bill-totals" id="si-check"></div>
     <div id="si-match"></div>
     <div class="form-field"><label>Notes</label><textarea id="sf-notes" rows="2">${v('notes')}</textarea></div>
     <div id="si-rebill"></div>`;
-  siRenderLines();siFoot();if(siEdit.rebill)siRebillShow();
+  siRenderLines();siFoot();if(siEdit.rebill)siRebillShow();billGrowAll(document.getElementById('si-modal'));
 }
 function siRenderLines(){
   document.getElementById('si-lines').innerHTML=siEdit.lines.map(l=>`<div class="bill-line" data-k="${l._k}">
@@ -193,11 +193,11 @@ function siRenderLines(){
     <input class="bill-line-amt" inputmode="decimal" placeholder="0.00" value="${l.net==null||l.net===''?'':Number(l.net).toFixed(2)}" oninput="siCheck()">
     <select class="bill-line-vat" onchange="siCheck()"><option value="0"${l.vat_exempt?'':' selected'}>VAT 20%</option><option value="1"${l.vat_exempt?' selected':''}>No VAT</option></select>
     <span class="bill-line-btns"><button title="Remove line" onclick="siRemoveLine(${l._k})">✕</button></span></div>`).join('')||'<div class="bill-empty">No lines. Add them if you want to rebill line by line; otherwise the net total is used as one line.</div>';
-  siCheck();
+  siCheck();billGrowAll(document.getElementById('si-modal'));
 }
 function siReadForm(){
-  const r=siEdit.row,g=id=>document.getElementById(id).value.trim(),num=id=>{const s=g(id);return s===''?null:billR2(billNum(s));};
-  Object.assign(r,{vendor:g('sf-vendor')||null,supplier_account_id:g('sf-account')||null,invoice_number:g('sf-number')||null,invoice_date:g('sf-date')||null,due_date:g('sf-due')||null,customer_po:g('sf-po')||null,subtotal:num('sf-net'),vat_amount:num('sf-vat'),total:num('sf-total'),payment_terms:g('sf-terms')||null,description:g('sf-desc')||null,notes:g('sf-notes')||null});
+  const r=siEdit.row,g=id=>document.getElementById(id).value.replace(/\s*\n\s*/g,' ').trim(),num=id=>{const s=g(id);return s===''?null:billR2(billNum(s));};
+  Object.assign(r,{vendor:g('sf-vendor')||null,supplier_account_id:g('sf-account')||null,invoice_number:g('sf-number')||null,invoice_date:g('sf-date')||null,due_date:g('sf-due')||null,customer_po:g('sf-po')||null,subtotal:num('sf-net'),vat_amount:num('sf-vat'),total:num('sf-total'),payment_terms:g('sf-terms')||null,description:g('sf-desc')||null,notes:document.getElementById('sf-notes').value.trim()||null});
   document.querySelectorAll('#si-lines .bill-line').forEach(row=>{const l=siEdit.lines.find(x=>x._k==row.dataset.k);if(!l)return;l.description=row.querySelector('textarea').value;const a=row.querySelector('.bill-line-amt').value.trim();l.net=a===''?null:billR2(billNum(a));l.vat_exempt=row.querySelector('.bill-line-vat').value==='1';});
 }
 // Do the lines add up to the net? Shown, never "fixed".
