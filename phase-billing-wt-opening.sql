@@ -39,6 +39,23 @@ UPDATE public.covase_hires h SET supplementaries = (
     FROM jsonb_array_elements(h.supplementaries) WITH ORDINALITY t(s, ord))
  WHERE h.job_ref IN ('CVB-0132','CVB-0131','CVB-0136') AND h.client_account_id = 'acc-s006';
 
+-- 4. 10 Dec 2026 — settled. Fourways told Simon a hire day is 24 hours from the
+--    delivery time (09:00 to 09:00 = one day), with 29 minutes' grace. So 28 days
+--    from 21 Sep were up on 19 Oct and the 19th itself starts day 29, which 9149
+--    did not charge. Jones, Endall and Johnson go back a day. Reed-Beale: the
+--    booking's ML26VCJ is right, the supplier's invoice was wrong.
+--    (Undo: set these three back to '2026-10-19'.)
+UPDATE public.covase_hires SET invoiced_to = '2026-10-18'
+ WHERE client_account_id = 'acc-s006' AND job_ref IN ('CVB-0020','CVB-0030','CVB-0031')
+   AND invoiced_to = '2026-10-19';
+
+-- 5. 10 Dec 2026 — the collection day is now counted by the clock (see
+--    brEndDay in js/27-billing-run.js). Old code reads 'clock' as "charged".
+--    (Undo: set count_end_day back to true, or Invoices → Billing set-up.)
+UPDATE public.covase_config
+   SET value = value || '{"count_end_day":"clock"}'::jsonb, updated_at = now()
+ WHERE key = 'billing_settings';
+
 -- Rollback:
 --   UPDATE public.covase_hires SET invoiced_to = NULL
 --    WHERE client_account_id = 'acc-s006'

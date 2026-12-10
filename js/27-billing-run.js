@@ -10,10 +10,15 @@
 // is always known. Supplementary charges (damage, fuel, delivery…) are offered
 // whenever one exists that is not on an invoice yet, so they follow a month
 // later once the supplier has billed them.
-//   Days are whole calendar days, both ends counted: delivery day and
-//   collection day are charged (setting), except that when a replacement car
-//   starts the day the old one goes back, that day is charged once, on the
-//   new car. Checked against invoice 9149 line by line.
+//   Days are whole calendar days. The delivery day is always charged. The
+//   collection day follows the setting (Invoices → Billing set-up): charged,
+//   not charged, or "by the clock" — Fourways' rule as told to Simon, 10 Dec
+//   2026: a day is 24 hours from the delivery time (09:00 to 09:00 = one day)
+//   with 29 minutes' grace, so the collection day is charged only when the car
+//   goes back more than 29 minutes later in the day than it was delivered.
+//   With a time missing on the booking the day is charged and the row says so.
+//   When a replacement car starts the day the old one goes back, that day is
+//   charged once, on the new car. Checked against invoice 9149 line by line.
 //   A client set to "one invoice for the month" gets every ticked row on one
 //   draft (+ summary sheet); otherwise one draft per hire.
 // MOVEMENTS. Jobs at "Awaiting invoice" with no live invoice line: job price
@@ -44,11 +49,24 @@ function brRate(h){return billR2((Number(h.cost_per_day)||0)+(Number(h.upsell_pe
 function brSuppKey(s,n){return s&&s.id?s.id:'i'+n;}
 function brSuppCharge(s){return billR2((parseFloat(s.cost_amount)||0)+(parseFloat(s.upsell_amount)||0));}
 function brMax(a,b){return !a?b:!b?a:(a>b?a:b);}
+function brClock(t){const m=/^(\d{1,2}):(\d{2})/.exec(String(t||''));return m?(+m[1])*60+(+m[2]):null;}
+function brHHMM(t){return String(t||'').slice(0,5);}
+// Is the collection day charged? {charged, note, check} — note is shown on the row, check marks a guess.
+function brEndDay(h,pool){
+  if(!h.end_date)return {charged:true,note:''};
+  if((pool||brPoolH()).some(x=>x.replaces_hire_id===h.id&&x.hire_status!=='cancelled'&&x.start_date===h.end_date))return {charged:false,note:fmtUK(h.end_date)+' is charged on the replacement car'};
+  const mode=billSettings.count_end_day;
+  if(mode===false)return {charged:false,note:'collection day '+fmtUK(h.end_date)+' not charged'};
+  if(mode!=='clock')return {charged:true,note:''};
+  const d=brClock(h.preferred_start_time),c=brClock(h.collection_time);
+  if(d==null||c==null)return {charged:true,check:true,note:'no '+(d==null&&c==null?'delivery or collection time':d==null?'delivery time':'collection time')+' on the booking — last day charged, check it'};
+  const times='back '+brHHMM(h.collection_time)+', delivered '+brHHMM(h.preferred_start_time);
+  return c>d+29?{charged:true,note:times}:{charged:false,note:'collection day '+fmtUK(h.end_date)+' not charged — '+times};
+}
 // Last day that is charged, or null while the car is still out.
 function brLastDay(h,pool){
   if(!h.end_date)return null;
-  const swap=(pool||brPoolH()).some(x=>x.replaces_hire_id===h.id&&x.hire_status!=='cancelled'&&x.start_date===h.end_date);
-  const e=(billSettings.count_end_day===false||swap)?billAddDays(h.end_date,-1):h.end_date;
+  const e=brEndDay(h,pool).charged?h.end_date:billAddDays(h.end_date,-1);
   return e<h.start_date?h.start_date:e;
 }
 // Latest day already covered: by an invoice line here (drafts count unless liveOnly) or by "already invoiced to".
@@ -64,7 +82,7 @@ function brHireRow(h){
   let to=brToOv[h.id]||brUpTo;if(last&&to>last)to=last;
   if(from>to)return null;
   const rate=brRateOv[h.id]!=null?brRateOv[h.id]:brRate(h),days=billSpan(from,to);
-  return {key:'h:'+h.id,h,acc,from,to,days,rate,amount:billR2(days*rate),final:!!last&&to===last,first:from===h.start_date};
+  return {key:'h:'+h.id,h,acc,from,to,days,rate,amount:billR2(days*rate),final:!!last&&to===last,first:from===h.start_date,end:brEndDay(h)};
 }
 // When a supplementary charge is due (Simon, 9 Dec 2026). Delivery: the hire's first invoice, since it
 // has happened. Collection (and the combined delivery/collection): only once the car has gone back, on
@@ -98,7 +116,7 @@ async function loadBillRun(){
   try{
     if(!brUpTo)brUpTo=brDefaultUpTo();
     const [h,m]=await Promise.all([
-      sbReq('covase_hires?select=id,job_ref,customer,client_account_id,driver,vehicle_reg,supplier,reference,start_date,end_date,hire_status,billing_status,cost_per_day,upsell_per_day,rft_per_day,vat_status,supplementaries,replaces_hire_id,invoiced_to&hire_status=neq.cancelled&order=start_date.asc&limit=5000'),
+      sbReq('covase_hires?select=id,job_ref,customer,client_account_id,driver,vehicle_reg,supplier,reference,start_date,end_date,hire_status,billing_status,cost_per_day,upsell_per_day,rft_per_day,vat_status,supplementaries,replaces_hire_id,invoiced_to,preferred_start_time,collection_time&hire_status=neq.cancelled&order=start_date.asc&limit=5000'),
       sbReq('covase_movements?select=*&movement_status=eq.completed_pending_fuel&order=movement_date.asc&limit=1000'),
       loadBillingData()]);
     brHires=h;brMoves=m;brRunLoaded=true;renderBillRun();if(typeof updateBadges==='function')updateBadges();
@@ -131,7 +149,7 @@ function brHiresHtml(){
         <td><input type="checkbox" ${brOn(r)?'checked':''} onchange="brTick('${r.key}',this.checked)"></td>
         <td><strong>${esc(r.h.vehicle_reg||'—')}</strong><div class="sub">${esc(r.h.job_ref||'')}${r.h.supplier?' · '+esc(r.h.supplier):''}</div></td><td>${esc(r.h.driver||'—')}</td>
         <td>${fmtUK(r.from)}${r.first?'<div class="sub">delivery</div>':''}</td>
-        <td><input type="date" class="br-in" value="${r.to}" min="${r.from}" onchange="brSetTo('${r.h.id}',this.value)">${r.final?'<div class="sub">last day of hire</div>':r.h.end_date?'':'<div class="sub">still out</div>'}</td>
+        <td><input type="date" class="br-in" value="${r.to}" min="${r.from}" onchange="brSetTo('${r.h.id}',this.value)">${r.final?`<div class="sub">last day of hire</div>${r.end.note?`<div class="sub${r.end.check?' warn':''}">${esc(r.end.note)}</div>`:''}`:r.h.end_date?'':'<div class="sub">still out</div>'}</td>
         <td class="num">${r.days}</td>
         <td class="num"><input class="br-in br-rate" inputmode="decimal" value="${r.rate.toFixed(2)}" onchange="brSetRate('${r.h.id}',this.value)">${r.rate?'':'<div class="sub warn">no day rate</div>'}</td>
         <td class="num"><strong>${fmtMoney(r.amount)}</strong><div class="sub">${r.h.vat_status==='outside_of_scope'?'no VAT':'+ VAT'}</div></td>
@@ -245,7 +263,7 @@ async function brCreateMoves(ix,together){
 // paid when every one of those invoices is paid, pending again otherwise.
 async function billSyncHires(ids){
   if(!ids||!ids.length)return;
-  const list=ids.join(','),hs=await sbReq(`covase_hires?id=in.(${list})&select=id,start_date,end_date,hire_status,billing_status,invoiced_to,replaces_hire_id`),reps=await sbReq(`covase_hires?replaces_hire_id=in.(${list})&select=id,start_date,hire_status,replaces_hire_id`);
+  const list=ids.join(','),hs=await sbReq(`covase_hires?id=in.(${list})&select=id,start_date,end_date,hire_status,billing_status,invoiced_to,replaces_hire_id,preferred_start_time,collection_time`),reps=await sbReq(`covase_hires?replaces_hire_id=in.(${list})&select=id,start_date,hire_status,replaces_hire_id`);
   for(const h of hs){
     const last=brLastDay(h,reps),cov=brCovered(h,true),full=h.hire_status==='offhired'&&!!last&&!!cov&&cov>=last;
     const invs=[...new Set(billLinks.filter(l=>l.hire_id===h.id&&billLive(l.invoice_id)).map(l=>l.invoice_id))].map(billInv).filter(i=>i.status!=='draft');
