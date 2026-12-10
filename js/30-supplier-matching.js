@@ -414,7 +414,7 @@ function smGapsHtml(){
   if(!smSince)smSince=smSinceDefault();
   const today=billToday(),inv=x=>[...new Set(x.map(y=>y.r))].map(r=>`<a href="#" onclick="event.preventDefault();siOpen('${esc(r.id)}')">${esc(r.invoice_number||r.vendor||'invoice')}</a>`).join(', ');
   const moves=smMoves.filter(m=>['completed_pending_fuel','invoiced','paid'].includes(m.movement_status)&&m.movement_date&&m.movement_date>=smSince).map(m=>({m,c:smMoveCheck(m)})).sort((a,b)=>a.m.movement_date<b.m.movement_date?1:-1);
-  const hires=smHires.filter(h=>h.start_date&&h.start_date<=today&&['active','offhired'].includes(h.hire_status)&&(!h.end_date||h.end_date>=smSince)).map(h=>({h,t:smHireTotals(h)})).sort((a,b)=>(a.h.customer||'').localeCompare(b.h.customer||'')||(a.h.start_date<b.h.start_date?1:-1));
+  const hires=smHires.filter(h=>h.billing_status!=='direct'&&h.start_date&&h.start_date<=today&&['active','offhired'].includes(h.hire_status)&&(!h.end_date||h.end_date>=smSince)).map(h=>({h,t:smHireTotals(h)})).sort((a,b)=>(a.h.customer||'').localeCompare(b.h.customer||'')||(a.h.start_date<b.h.start_date?1:-1));
   const mState=x=>!x.c.all.length?'<span class="warn">No supplier invoice yet</span>':x.c.ok?'<span class="sm-ok">Agrees</span>':'<span class="warn">Differs — open the invoice</span>';
   const hState=x=>{const t=x.t,h=x.h;if(!t.invoices.length)return '<span class="warn">No supplier invoice yet</span>';
     const done=h.hire_status==='offhired'&&t.last&&t.sTo&&t.sTo>=t.last&&t.cTo&&t.cTo>=t.last;

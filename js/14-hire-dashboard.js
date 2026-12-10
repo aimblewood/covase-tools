@@ -16,9 +16,10 @@ function hdNum(v){const n=parseFloat(v);return isNaN(n)?0:n;}
 function hdDays(h){return h._days!=null?h._days:(daysOn(h)||0);}
 // Extras (supplementaries) belong to the booking once — on its first slice only.
 function hdExtras(h,fn){return h._slice&&!h._first?0:fn(h);}
-function hdCost(h){return hdDays(h)*hdNum(h.cost_per_day)+hdExtras(h,suppTotal);}
-function hdProfit(h){return hdDays(h)*hdNum(h.upsell_per_day)+hdExtras(h,suppUpsellTotal);}
-function hdCharge(h){return hdDays(h)*(hdNum(h.cost_per_day)+hdNum(h.upsell_per_day)+hdNum(h.rft_per_day))+hdExtras(h,suppTotal)+hdExtras(h,suppUpsellTotal);}
+// A booking billed direct by the supplier / a third party (hireDirect) costs us nothing and earns nothing.
+function hdCost(h){return hireDirect(h)?0:hdDays(h)*hdNum(h.cost_per_day)+hdExtras(h,suppTotal);}
+function hdProfit(h){return hireDirect(h)?0:hdDays(h)*hdNum(h.upsell_per_day)+hdExtras(h,suppUpsellTotal);}
+function hdCharge(h){return hireDirect(h)?0:hdDays(h)*(hdNum(h.cost_per_day)+hdNum(h.upsell_per_day)+hdNum(h.rft_per_day))+hdExtras(h,suppTotal)+hdExtras(h,suppUpsellTotal);}
 const hdSum=fn=>rows=>rows.reduce((s,h)=>s+fn(h),0);
 const HIRE_METRICS={
   count:{label:'Number of bookings',fn:rows=>rows.length,fmt:v=>String(v)},
@@ -28,7 +29,7 @@ const HIRE_METRICS={
   charge:{label:'Client charge to date (£)',fn:hdSum(hdCharge),fmt:v=>fmtMoney(v)},
   profit:{label:'Profit to date (£)',fn:hdSum(hdProfit),fmt:v=>fmtMoney(v)},
   margin:{label:'Margin on cost (%)',fn:rows=>{const c=rows.reduce((s,h)=>s+hdCost(h),0);return c?rows.reduce((s,h)=>s+hdProfit(h),0)/c*100:null;},fmt:v=>v==null?'—':v.toFixed(1)+'%'},
-  avg_upsell:{label:'Average upsell per day (£)',fn:rows=>{const r=rows.filter(h=>h.upsell_per_day!=null&&h.upsell_per_day!=='');return r.length?r.reduce((s,h)=>s+hdNum(h.upsell_per_day),0)/r.length:null;},fmt:v=>v==null?'—':fmtMoney(v)}
+  avg_upsell:{label:'Average upsell per day (£)',fn:rows=>{const r=rows.filter(h=>h.upsell_per_day!=null&&h.upsell_per_day!==''&&!hireDirect(h));return r.length?r.reduce((s,h)=>s+hdNum(h.upsell_per_day),0)/r.length:null;},fmt:v=>v==null?'—':fmtMoney(v)}
 };
 const HD_BANDS=[[7,'Up to a week'],[14,'1–2 weeks'],[28,'2–4 weeks'],[56,'1–2 months'],[Infinity,'Over 2 months']];
 // Split each booking into one slice per calendar month it was on hire, so
@@ -56,7 +57,7 @@ const HIRE_GROUPS={
   customer:{label:'Client',key:h=>h.customer||'—'},
   supplier:{label:'Supplier',key:h=>h.supplier||'Not recorded'},
   status:{label:'Status',key:h=>hireStatusLabel(h.hire_status)||'—'},
-  billing:{label:'Billing status',key:h=>({'pending':'Billing pending','invoiced-in':'Invoiced in','recharged':'Recharged','paid':'Paid'}[h.billing_status]||'Billing pending')},
+  billing:{label:'Billing status',key:h=>({'pending':'Billing pending','invoiced-in':'Invoiced in','recharged':'Recharged','paid':'Paid','direct':'Not billed by us'}[h.billing_status]||'Billing pending')},
   month_on:{label:'Month (days on hire)',ordered:true,expand:hdMonthSlices,key:h=>h._month||'Unknown'},
   month:{label:'Month started',ordered:true,key:h=>h.start_date?String(h.start_date).slice(0,7):'Unknown'},
   driver:{label:'Driver',key:h=>h.driver||'—'},
@@ -158,7 +159,7 @@ function hdTiles(){
   const t=hdToday(),n=new Date();
   const onHire=rows.filter(h=>h.hire_status==='active');
   const monthStart=Date.UTC(n.getFullYear(),n.getMonth(),1);
-  const monthProfit=hdMonthSlices(rows.filter(h=>h.hire_status!=='cancelled')).filter(s=>hdDate(s._month+'-01')===monthStart).reduce((s,h)=>s+h._days*hdNum(h.upsell_per_day),0);
+  const monthProfit=hdMonthSlices(rows.filter(h=>h.hire_status!=='cancelled'&&!hireDirect(h))).filter(s=>hdDate(s._month+'-01')===monthStart).reduce((s,h)=>s+h._days*hdNum(h.upsell_per_day),0);
   const fin=rows.filter(h=>h.hire_status==='offhired'&&hdDate(h.end_date)!=null&&hdDate(h.end_date)>=t-365*HD_DAY);
   const avg=fin.length?fin.reduce((s,h)=>s+(daysOn(h)||0),0)/fin.length:null;
   const rech=HIRE_LISTS.recharge.rows(rows,t);
