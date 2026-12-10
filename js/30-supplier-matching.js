@@ -1,0 +1,433 @@
+// ─── SUPPLIER INVOICES ↔ THE JOBS ALREADY ON THE SYSTEM ───
+// Simon, 10 Dec 2026: "IVS logistics have emailed in an invoice today for a
+// movement that's on the system … I still need to reconcile supplier invoices
+// against ones we are sending out."
+//
+// A supplier invoice line can be matched to the booking (CVB-) or movement
+// (CVM-) it is for, and to which part of it: a movement's job price, its fuel /
+// charging, or an extra; a hire's days, RFT, delivery, collection, or another
+// charge. The match is kept on the line itself (covase_invoices.line_items[n]
+// .match = {kind, id, part, supp, ref}) — no new table.
+//  • Suggested on opening, unique match or nothing: our job number on the line,
+//    then the supplier's own reference (a hire's FVSL number), then the
+//    registration within the dates; lines with nothing of their own follow the
+//    one job the rest of the invoice is for. Shown as "matched automatically —
+//    check" until the invoice is saved.
+//  • Under the lines, one card per job compares what the job holds with what
+//    the supplier charged and what the client is (or was) charged. A difference
+//    is never corrected silently: each has its own button.
+//  • Matched lines are billed through the job (Ready to bill), so they start
+//    unticked in "Rebill to a client" and a fully matched invoice does not sit
+//    under "To rebill".
+//  • "Jobs without a supplier invoice" lists the other direction: movements and
+//    hires, what the supplier has invoiced and what the client has been billed.
+let smHires=[],smMoves=[],smLoaded=false,smLoading=null,smPickK=null,smPickQ='',_smIdx=null,smSince=null,smBusy=false;
+const SM_PARTS={movement:[['job','Job price'],['fuel','Fuel / charging'],['extra','Extra charge']],hire:[['days','Hire days'],['rft','RFT'],['delivery','Delivery'],['collection','Collection'],['extra','Other charge']]};
+
+function smLoad(force){
+  if(smLoaded&&!force)return Promise.resolve();
+  if(smLoading)return smLoading;
+  return smLoading=Promise.all([
+    sbReq('covase_hires?select=id,job_ref,customer,client_account_id,driver,vehicle_reg,supplier,reference,start_date,end_date,hire_status,billing_status,cost_per_day,upsell_per_day,rft_per_day,vat_status,supplementaries,replaces_hire_id,invoiced_to,preferred_start_time,collection_time&hire_status=neq.cancelled&order=start_date.desc&limit=5000'),
+    sbReq('covase_movements?select=*&movement_status=neq.cancelled&order=movement_date.desc&limit=3000'),
+    typeof loadBillingData==='function'&&!billLoaded?loadBillingData():null
+  ]).then(([h,m])=>{smHires=h;smMoves=m;smLoaded=true;}).finally(()=>{smLoading=null;});
+}
+function smJob(kind,id){return (kind==='hire'?smHires:smMoves).find(j=>j.id===id)||null;}
+function smAl(s){return String(s||'').toUpperCase().replace(/[^A-Z0-9]+/g,'');}
+function smSame(a,b){return Math.abs(billR2(a)-billR2(b))<0.011;}
+function smNet(l){return billR2(Number(l.net)||0);}
+function smSupps(j){return Array.isArray(j.supplementaries)?j.supplementaries:[];}
+function smRate(n){return '£'+(Number(n)||0).toFixed(2);}
+function smTidy(d){return String(d||'').replace(/^\s*\d{2,4}\s*[-–:]\s*/,'').replace(/\s+/g,' ').trim().slice(0,90);}
+function smShort(kind,j){return [j.job_ref||(kind==='hire'?'Booking':'Movement'),j.vehicle_reg||'',kind==='hire'?(j.driver||''):''].filter(Boolean).join(' · ');}
+function smLong(kind,j){
+  return kind==='hire'
+    ?[j.vehicle_reg||'no reg yet',j.driver,j.customer,(j.start_date?fmtUK(j.start_date):'?')+' – '+(j.end_date?fmtUK(j.end_date):'still out'),[j.supplier,j.reference].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
+    :[j.vehicle_reg,j.customer,(j.pickup_town||j.pickup_postcode||'?')+' to '+(j.dropoff_town||j.dropoff_postcode||'?'),j.movement_date?fmtUK(j.movement_date):'',j.supplier].filter(Boolean).join(' · ');
+}
+function smStatus(kind,j){return kind==='hire'?(typeof hireStatusLabel==='function'?hireStatusLabel(j.hire_status):j.hire_status):(typeof mvStatusLabel==='function'?mvStatusLabel(j.movement_status):j.movement_status);}
+
+// ── Which lines are matched to which job ──
+function smDirty(){_smIdx=null;}
+function smIndex(){
+  if(_smIdx)return _smIdx;const ix={};
+  (typeof allInvoices!=='undefined'&&allInvoices||[]).forEach(r=>{if(r.status==='rejected')return;siLines(r).forEach(l=>{if(l.match&&l.match.id){const k=l.match.kind+':'+l.match.id;(ix[k]=ix[k]||[]).push({r,l});}});});
+  return _smIdx=ix;
+}
+// In the open window, what is on screen stands in for that invoice's saved lines.
+function smFor(kind,id){
+  const live=typeof siEdit!=='undefined'&&siEdit?siEdit:null;
+  const out=(smIndex()[kind+':'+id]||[]).filter(x=>!live||x.r.id!==live.row.id);
+  if(live&&live.row.status!=='rejected')live.lines.forEach(l=>{if(l.match&&l.match.kind===kind&&l.match.id===id)out.push({r:live.row,l,here:true});});
+  return out;
+}
+function smRefsOf(r){const o=[];siLines(r).forEach(l=>{if(l.match&&l.match.id&&!o.some(x=>x.id===l.match.id))o.push(l.match);});return o;}
+function smAllMatched(r){const ls=siLines(r).filter(l=>Number(l.net));return ls.length>0&&ls.every(l=>l.match&&l.match.id);}
+function smSupplierNo(r){return r.invoice_number||r.vendor||'supplier invoice';}
+
+// ── Suggesting a match: unique or nothing ──
+function smJobRefs(text){const o=[];String(text||'').replace(/\bCV([BM])[\s\-–_:#]*0*(\d{1,6})\b/gi,(x,k,n)=>{o.push('CV'+k.toUpperCase()+'-'+parseInt(n,10));return x;});return [...new Set(o)];}
+function smRefKey(ref){const m=/^\s*CV([BM])[\s\-–]*0*(\d+)\s*$/i.exec(String(ref||''));return m?'CV'+m[1].toUpperCase()+'-'+parseInt(m[2],10):null;}
+function smRegs(text){const o=[];String(text||'').toUpperCase().replace(/\b([A-Z]{2}\d{2}\s?[A-Z]{3})\b/g,(x,r)=>{o.push(r.replace(/\s/g,''));return x;});return [...new Set(o)];}
+function smLineText(l){return [l.description,l.reference,l.job_ref].filter(Boolean).join(' ');}
+function smUniq(a){const k=[...new Set(a.map(x=>x.kind+':'+x.id))];return k.length===1?a[0]:null;}
+function smByJobRef(text){
+  const out=[];smJobRefs(text).forEach(k=>{const hire=k.charAt(2)==='B';(hire?smHires:smMoves).forEach(j=>{if(smRefKey(j.job_ref)===k)out.push({kind:hire?'hire':'movement',id:j.id});});});return out;
+}
+function smBySupplierRef(text){const t=smAl(text);if(t.length<6)return [];return smHires.filter(h=>{const r=smAl(h.reference);return r.length>=6&&t.indexOf(r)>=0;}).map(h=>({kind:'hire',id:h.id}));}
+function smSupplierIs(j,row){
+  if(row.supplier_account_id&&j.supplier_account_id)return j.supplier_account_id===row.supplier_account_id;
+  const a=siNorm(row.vendor),b=siNorm(j.supplier);return !!a&&!!b&&(a===b||a.indexOf(b)>=0||b.indexOf(a)>=0);
+}
+function smByReg(l,row){
+  const regs=[...new Set((l.registration?[smAl(l.registration)]:[]).concat(smRegs(l.description)))];if(!regs.length)return [];
+  const ref=row.invoice_date||billToday(),lo=billAddDays(ref,-75),hi=billAddDays(ref,7);let c=[];
+  smMoves.forEach(m=>{if(regs.indexOf(smAl(m.vehicle_reg))>=0&&m.movement_date&&m.movement_date>=lo&&m.movement_date<=hi)c.push({kind:'movement',id:m.id,j:m});});
+  smHires.forEach(h=>{if(regs.indexOf(smAl(h.vehicle_reg))<0||!h.start_date)return;const pf=l.period_from||lo,pt=l.period_to||hi;if(h.start_date<=pt&&(!h.end_date||h.end_date>=pf))c.push({kind:'hire',id:h.id,j:h});});
+  if(c.length>1){const s=c.filter(x=>smSupplierIs(x.j,row));if(s.length)c=s;}
+  return c;
+}
+function smGuessPart(kind,l,own){
+  const d=String(l.description||'').toLowerCase();
+  if(kind==='movement'){
+    if(/wait/.test(d))return 'extra';
+    if(/fuel|petrol|diesel|unleaded|electric|charging|charge cost/.test(d))return 'fuel';
+    return own?'job':'extra';
+  }
+  if(/\brft\b|re-?fuel/.test(d))return 'rft';
+  if(/collect/.test(d))return 'collection';
+  if(/deliver/.test(d))return 'delivery';
+  if(/damage|tyre|fine|pcn|penalt|excess|valet|clean|fuel|admin|screen|repair/.test(d))return 'extra';
+  if(/rental|hire|daily|\bdays?\b|weekly|monthly/.test(d)||(Number(l.quantity)>1&&l.unit_price!=null)||l.period_from)return 'days';
+  return 'extra';
+}
+function smMatchOf(kind,id,l,own,auto){const j=smJob(kind,id),m={kind,id,part:smGuessPart(kind,l,own),ref:j&&j.job_ref||''};if(auto)m.auto=true;return m;}
+// A movement invoice always has a job-price line: when none was told apart, the biggest "extra" is it.
+function smFixParts(lines){
+  const by={};lines.forEach(l=>{if(l.match&&l.match.kind==='movement')(by[l.match.id]=by[l.match.id]||[]).push(l);});
+  Object.keys(by).forEach(id=>{const ls=by[id];if(ls.some(l=>l.match.part==='job')||smFor('movement',id).some(x=>!x.here&&x.l.match.part==='job'))return;
+    const ex=ls.filter(l=>l.match.part==='extra'&&l.match.auto).sort((a,b)=>smNet(b)-smNet(a));if(ex.length)ex[0].match.part='job';});
+}
+// Fills l.match on the lines nobody has looked at yet (match undefined). Returns how many it matched.
+function smSuggest(row,lines){
+  if(!smLoaded)return 0;
+  const todo=lines.filter(l=>l.match===undefined);if(!todo.length)return 0;
+  const rd=row.read_data||{},head=[row.customer_po,row.description,rd.supplier_reference,Array.isArray(rd.our_job_refs)?rd.our_job_refs.join(' '):'',rd.summary].filter(Boolean).join(' ');
+  const found=new Map();
+  todo.forEach(l=>{const t=smLineText(l),hit=smUniq(smByJobRef(t))||smUniq(smBySupplierRef(t))||smUniq(smByReg(l,row));if(hit)found.set(l,hit);});
+  const jobs=new Set();lines.forEach(l=>{if(l.match&&l.match.id)jobs.add(l.match.kind+':'+l.match.id);});found.forEach(v=>jobs.add(v.kind+':'+v.id));
+  if(!jobs.size){const hit=smUniq(smByJobRef(head))||smUniq(smBySupplierRef(head));if(hit)jobs.add(hit.kind+':'+hit.id);}
+  let only=null;if(jobs.size===1){const k=[...jobs][0],n=k.indexOf(':');only={kind:k.slice(0,n),id:k.slice(n+1)};}
+  let n=0;
+  todo.forEach(l=>{const hit=found.get(l);if(hit){l.match=smMatchOf(hit.kind,hit.id,l,true,true);n++;}else if(only){l.match=smMatchOf(only.kind,only.id,l,false,true);n++;}});
+  smFixParts(lines);
+  return n;
+}
+// Called by siOpen once the window is up.
+async function smOnOpen(id){
+  try{await smLoad();}catch(e){console.warn('jobs for matching',e);return;}
+  if(typeof siEdit==='undefined'||!siEdit||siEdit.row.id!==id)return;
+  siReadForm();
+  if(siEdit.row.status!=='rejected'&&smSuggest(siEdit.row,siEdit.lines)){
+    // The supplier account, when the invoice has none and every matched job names the same one.
+    const sel=document.getElementById('sf-account');
+    if(sel&&!sel.value){const ids=[...new Set(siEdit.lines.map(l=>l.match&&l.match.kind==='movement'&&(smJob('movement',l.match.id)||{}).supplier_account_id).filter(Boolean))];if(ids.length===1&&[...sel.options].some(o=>o.value===ids[0]))sel.value=ids[0];}
+  }
+  siRenderLines();
+}
+
+// ── The strip under each line ──
+function smLineHtml(l){
+  const m=l.match&&l.match.id?l.match:null;
+  if(!m&&!smLoaded)return '';
+  let h='<div class="sm-strip">';
+  if(m){const j=smJob(m.kind,m.id);
+    h+=`<button type="button" class="sm-chip" title="Change the job this line is for" onclick="smPickOpen(${l._k})">${esc(j?smShort(m.kind,j):(m.ref||'Job'))}</button><select class="sm-part" title="Which part of the job this line is" onchange="smSetPart(${l._k},this.value)">${SM_PARTS[m.kind].map(p=>`<option value="${p[0]}"${m.part===p[0]?' selected':''}>${p[1]}</option>`).join('')}</select><button type="button" class="sm-x" title="This line is not for that job" onclick="smClear(${l._k})">✕</button>${m.auto?'<span class="sm-auto">matched automatically — check</span>':''}`;
+  }else h+=`<button type="button" class="sm-link" onclick="smPickOpen(${l._k})">Match to a job…</button>`;
+  if(smPickK===l._k)h+=`<div class="sm-pick"><input id="sm-pick-q" placeholder="Job number, registration, driver, client…" value="${esc(smPickQ)}" oninput="smPickFilter(this.value)"><div id="sm-pick-list">${smPickList()}</div></div>`;
+  return h+'</div>';
+}
+function smLineOf(k){return siEdit?siEdit.lines.find(x=>x._k===k):null;}
+function smPickOpen(k){siReadForm();smPickK=smPickK===k?null:k;smPickQ='';siRenderLines();const i=document.getElementById('sm-pick-q');if(i)i.focus();}
+function smPickFilter(v){smPickQ=v;const el=document.getElementById('sm-pick-list');if(el)el.innerHTML=smPickList();}
+function smPickList(){
+  const l=smLineOf(smPickK);if(!l||!smLoaded)return '<div class="sub">Loading the jobs…</div>';
+  const q=smPickQ.trim().toLowerCase().split(/\s+/).filter(Boolean),regs=[...new Set((l.registration?[smAl(l.registration)]:[]).concat(smRegs(l.description)))];
+  const mk=(kind,j,date)=>({kind,j,date:date||'',text:[j.job_ref,j.vehicle_reg,smAl(j.vehicle_reg),j.customer,j.supplier,j.reference,smAl(j.reference),j.driver,j.driver_name,j.pickup_town,j.dropoff_town].filter(Boolean).join(' ').toLowerCase()});
+  let list=smMoves.map(j=>mk('movement',j,j.movement_date)).concat(smHires.map(j=>mk('hire',j,j.start_date)));
+  if(q.length)list=list.filter(c=>q.every(w=>c.text.indexOf(w)>=0));
+  list.forEach(c=>{c.score=(regs.indexOf(smAl(c.j.vehicle_reg))>=0?2:0)+(smSupplierIs(c.j,siEdit.row)?1:0);});
+  list.sort((a,b)=>b.score-a.score||(a.date<b.date?1:a.date>b.date?-1:0));
+  if(!list.length)return '<div class="sub">No booking or movement matches that.</div>';
+  return list.slice(0,8).map(c=>`<button type="button" class="sm-opt" onclick="smPickSet('${c.kind}','${esc(c.j.id)}')"><strong>${esc(c.j.job_ref||'—')}</strong> ${esc(smLong(c.kind,c.j))}<span class="sub"> · ${esc(smStatus(c.kind,c.j))}</span></button>`).join('')+(list.length>8?`<div class="sub">${list.length-8} more — type to narrow it down.</div>`:'');
+}
+function smPickSet(kind,id){
+  const l=smLineOf(smPickK);if(!l)return;siReadForm();
+  l.match=smMatchOf(kind,id,l,true,false);smPickK=null;
+  // Lines nobody has looked at follow, when this is the only job on the invoice.
+  const jobs=new Set(siEdit.lines.filter(x=>x.match&&x.match.id).map(x=>x.match.kind+':'+x.match.id));
+  if(jobs.size===1)siEdit.lines.forEach(x=>{if(x.match===undefined)x.match=smMatchOf(kind,id,x,false,true);});
+  smFixParts(siEdit.lines);siRenderLines();
+}
+function smSetPart(k,v){const l=smLineOf(k);if(!l||!l.match)return;siReadForm();l.match.part=v;delete l.match.supp;delete l.match.auto;siRenderLines();}
+function smClear(k){const l=smLineOf(k);if(!l)return;siReadForm();l.match=null;smPickK=null;siRenderLines();}
+
+// ── Movement: the job against the supplier's invoice ──
+function smMoveCost(m){return billR2(Number(m.price_override)>0?Number(m.price_override):Number(m.base_charge)||0);}
+function smMoveSuppCharge(s){const u=parseFloat(s.upsell_amount);return billR2(!isNaN(u)?u:(parseFloat(s.cost_amount)||0));}
+function smFindSupp(j,x){const S=smSupps(j),m=x.l.match;return (m.supp&&S.find(s=>s.id===m.supp))||S.find(s=>s.src&&s.src.inv===x.r.id&&s.src.line===x.l.id)||null;}
+function smMoveCheck(m){
+  const all=smFor('movement',m.id),part=p=>all.filter(x=>(x.l.match.part||'job')===p),sum=a=>billR2(a.reduce((s,x)=>s+smNet(x.l),0));
+  const billed=billLinksFor('movement_id',m.id),onInv=[...new Set(billed.map(l=>l.invoice_id))].map(billInv).filter(Boolean),bsum=t=>billR2(billed.filter(l=>l.line_type===t).reduce((s,l)=>s+(Number(l.amount)||0),0));
+  const st=(ours,theirs)=>theirs==null?'none':!(ours>0)?'missing':smSame(ours,theirs)?'ok':'diff',rows=[];
+  const cost=smMoveCost(m),job=part('job'),jt=job.length?sum(job):null;
+  rows.push({key:'job',label:'Job price',ours:cost,theirs:jt,lines:job,state:st(cost,jt),client:billed.length?bsum('movement'):billR2(cost+(Number(m.markup_flat)||0))});
+  const fuel=part('fuel'),fo=billR2(Number(m.actual_fuel_cost)||0),ft=fuel.length?sum(fuel):null;
+  if(fuel.length||fo>0){const mk=m.fuel_markup_amount!=null&&fo>0?Number(m.fuel_markup_amount):fo*(Number(m.fuel_markup_pct)||0)/100;
+    rows.push({key:'fuel',label:'Fuel / charging',ours:fo,theirs:ft,lines:fuel,state:st(fo,ft),client:billed.length?bsum('movement_fuel'):(fo>0?billR2(fo+mk):null),pct:Number(m.fuel_markup_pct)||0});}
+  const used=new Set();
+  part('extra').forEach(x=>{const s=smFindSupp(m,x);if(s)used.add(s);const ours=s?billR2(parseFloat(s.cost_amount)||0):0;
+    rows.push({key:'x:'+x.r.id+':'+x.l.id,label:smTidy(x.l.description)||'Extra charge',ours:s?ours:null,theirs:smNet(x.l),lines:[x],supp:s,state:!s?'missing':smSame(ours,smNet(x.l))?'ok':'diff',client:s?smMoveSuppCharge(s):null,extra:true});});
+  smSupps(m).forEach(s=>{if(used.has(s))return;const c=billR2(parseFloat(s.cost_amount)||0);if(!c&&!smMoveSuppCharge(s))return;rows.push({key:'s:'+(s.id||s.type),label:(s.type||'Extra')+(s.notes?' – '+s.notes:''),ours:c,theirs:null,lines:[],state:'none',client:smMoveSuppCharge(s),extra:true});});
+  const invs=[...new Set(all.map(x=>x.r))],others=invs.filter(r=>!all.some(x=>x.r===r&&x.here));
+  const dupe=[...new Set(job.map(x=>x.r))].length>1;
+  const theirs=sum(all),clientTotal=billed.length?billR2(billed.reduce((s,l)=>s+(Number(l.amount)||0),0)):(typeof brMoveLines==='function'?billR2(brMoveLines(m).reduce((s,l)=>s+l.amount,0)):null);
+  return {m,rows,all,invs,others,dupe,billed,onInv,theirs,clientTotal,ok:all.length>0&&!dupe&&rows.every(r=>r.state==='ok'||r.state==='none')};
+}
+function smStateCell(kind,id,r,locked){
+  if(r.state==='ok')return '<span class="sm-ok">Agrees</span>';
+  if(r.state==='none')return '<span class="sub">not on a supplier invoice yet</span>';
+  if(r.state==='unknown')return `<span class="sub">${r.unknownText||'nothing to compare'}</span>`;
+  const what=kind==='hire'?'booking':'job',d=billR2(r.theirs-r.ours),btn=t=>locked||!t?'':` <button type="button" class="btn btn-edit" ${smBusy?'disabled':''} onclick="smApply('${kind}','${esc(id)}','${esc(r.key)}')">${t}</button>`;
+  if(r.state==='missing')return `<span class="warn">${r.missText||'Not on the '+what}</span>${btn(r.addLabel||'Add to the '+what)}`;
+  return `<span class="warn">${r.diffText||fmtMoney(Math.abs(d))+(d>0?' more than the ':' less than the ')+what+' says'}</span>${btn(r.fixLabel||'Use the supplier\'s figure')}`;
+}
+function smCardHead(kind,j,extra){
+  return `<div class="sm-head"><div><strong>${esc(j.job_ref||'')}</strong> <span class="badge badge-sm">${esc(smStatus(kind,j))}</span><div class="sub">${esc(smLong(kind,j))}</div></div><div class="sm-head-r">${extra||''}<button type="button" class="btn btn-edit" onclick="smOpenJob('${kind}','${esc(j.id)}')">Open the ${kind==='hire'?'booking':'job'}</button></div></div>`;
+}
+function smOtherInvs(c){return c.others.length?`<div class="sm-note">Also on ${c.others.map(r=>`${esc(r.vendor||'supplier')} invoice <a href="#" onclick="event.preventDefault();siOpen('${esc(r.id)}')">${esc(r.invoice_number||'(no number)')}</a>`).join(', ')}.</div>`:'';}
+function smOnInvText(invs){return invs.map(i=>`<a href="#" onclick="event.preventDefault();siGoInvoice('${i.id}')">${esc(billNo(i))}${i.status==='draft'?' (draft)':''}</a>`).join(', ');}
+function smMoveCard(id){
+  const m=smJob('movement',id);if(!m)return '<div class="sm-card"><div class="sm-note warn">That movement is no longer on the system (cancelled or deleted). Take the match off the line.</div></div>';
+  const c=smMoveCheck(m),locked=c.onInv.length>0,draft=locked&&c.onInv.every(i=>i.status==='draft');
+  let h=`<div class="sm-card">${smCardHead('movement',m)}`;
+  if(m.supplier&&siEdit.row.vendor&&!smSupplierIs(m,siEdit.row))h+=`<div class="sm-note">The job was given to <strong>${esc(m.supplier)}</strong>; this invoice is from <strong>${esc(siEdit.row.vendor)}</strong>. Fine if they are the same firm — link the supplier account above so it is recognised next time.</div>`;
+  if(c.dupe)h+='<div class="sm-note warn">The job price for this movement is on more than one supplier invoice — check it has not been charged twice.</div>';
+  h+=smOtherInvs(c);
+  if(locked)h+=`<div class="sm-note">${draft?'This job is already on draft invoice ':'The client has already been invoiced for this job on '}${smOnInvText(c.onInv)}. ${draft?'To change the job, delete the draft, put the figures right here, then make the draft again.':'Anything the supplier has charged on top goes to the client with “Rebill to a client…” below.'}</div>`;
+  h+=`<table class="bill-table sm-table"><thead><tr><th>Charge</th><th class="num">On the job</th><th class="num">This supplier</th><th></th><th class="num">Client ${locked&&!draft?'was':'is'} charged</th></tr></thead><tbody>${c.rows.map(r=>`<tr><td>${esc(r.label)}${r.key==='fuel'&&r.pct&&!locked?`<div class="sub">+ ${r.pct}% markup to the client</div>`:''}</td><td class="num">${r.ours==null||(!r.ours&&r.state==='missing')?'—':fmtMoney(r.ours)}</td><td class="num">${r.theirs==null?'—':fmtMoney(r.theirs)}</td><td>${smStateCell('movement',m.id,r,locked)}</td><td class="num">${r.client==null?(r.extra&&locked?'<span class="warn">not charged</span>':'—'):fmtMoney(r.client)}</td></tr>`).join('')}
+    <tr class="tot"><td>Total</td><td></td><td class="num">${fmtMoney(c.theirs)}</td><td>${c.clientTotal!=null?'margin '+fmtMoney(c.clientTotal-c.theirs):''}</td><td class="num">${c.clientTotal!=null?fmtMoney(c.clientTotal):'—'}</td></tr></tbody></table>`;
+  const before=['quoted','booked','in_progress'].includes(m.movement_status);
+  h+=`<div class="sm-foot">${locked?'':before?`<span>This job is still at <strong>${esc(smStatus('movement',m))}</strong>, so it is not in Ready to bill yet.</span><button type="button" class="btn btn-edit" ${smBusy?'disabled':''} onclick="smMoveOn('${esc(m.id)}')">Move it to Awaiting invoice</button>`:c.ok?'<span class="sm-ok">Everything the supplier charged is on the job.</span><button type="button" class="btn-primary-modal" onclick="smGoBill(\'movement\')">Bill this job</button>':'<span>Put the differences right (or leave them), then bill the job from Ready to bill.</span><button type="button" class="btn btn-edit" onclick="smGoBill(\'movement\')">Ready to bill</button>'}</div></div>`;
+  return h;
+}
+
+// ── Hire: the booking against the supplier's invoice ──
+function smOverlap(a1,a2,b1,b2){const s=a1>b1?a1:b1,e=a2<b2?a2:b2;return e>=s?billSpan(s,e):0;}
+// The calendar days a supplier's line covers, counted the way the client is billed. The supplier's "to" date is
+// where its 24-hour block ends; it is a charged day only when it is the hire's own last charged day.
+function smWindow(h,l){
+  if(!l.period_from||!l.period_to||!h.start_date)return null;
+  const from=l.period_from>h.start_date?l.period_from:h.start_date,last=brLastDay(h,smHires),final=!!(h.end_date&&l.period_to>=h.end_date);
+  let to=l.period_to===l.period_from?l.period_to:billAddDays(l.period_to,-1);
+  if(final&&last)to=last;
+  return to>=from?{from,to,days:billSpan(from,to),final}:null;
+}
+function smClientDays(h,from,to){
+  let n=0;const invs=new Set();
+  billLinks.forEach(l=>{if(l.hire_id!==h.id||l.line_type!=='hire'||!l.period_from||!l.period_to||!billLive(l.invoice_id))return;const o=smOverlap(l.period_from,l.period_to,from,to);if(o){n+=o;invs.add(l.invoice_id);}});
+  const before=h.invoiced_to&&h.start_date?smOverlap(h.start_date,h.invoiced_to,from,to):0;
+  return {days:n+before,before,invs:[...invs].map(billInv).filter(Boolean)};
+}
+function smHireSuppFor(h,x,claimed){
+  const S=smSupps(h),m=x.l.match;let s=(m.supp&&S.find(q=>q.id===m.supp))||null;
+  if(!s&&(m.part==='delivery'||m.part==='collection')){const re=m.part==='delivery'?/deliver/i:/collect/i,c=S.filter(q=>re.test(q.type||'')&&!claimed.has(q));
+    s=c.find(q=>(q.type||'').toLowerCase()===m.part)||c[0]||null;}
+  return s;
+}
+function smHireCheck(h){
+  const all=smFor('hire',h.id),here=all.filter(x=>x.here),src=here.length?here:all,part=p=>src.filter(x=>x.l.match.part===p),rows=[],cost=billR2(Number(h.cost_per_day)||0);
+  let dayCount=0,dayKnown=true;
+  part('days').forEach(x=>{
+    const l=x.l,q=Number(l.quantity)>0?Number(l.quantity):null,net=smNet(l),rate=l.unit_price!=null&&l.unit_price!==''?billR2(l.unit_price):(q?billR2(net/q):null),w=smWindow(h,l),cd=w?smClientDays(h,w.from,w.to):null;
+    if(q)dayCount+=q;else dayKnown=false;
+    rows.push({key:'d:'+x.r.id+':'+l.id,kind:'days',label:'Hire days',x,q,rate,net,w,cd,ours:cost,theirs:rate,state:rate==null?'unknown':!(cost>0)?'missing':Math.abs(rate-cost)<0.005?'ok':'diff',dayDiff:q!=null&&w&&q!==w.days,end:w&&w.final?brEndDay(h,smHires):null,unknownText:'no day rate printed',missText:'No cost per day on the booking',
+      diffText:rate!=null?'Day rate is '+smRate(Math.abs(rate-cost))+(rate>cost?' more':' less')+' than the booking':'',addLabel:'Set the cost to '+smRate(rate)+' a day',fixLabel:'Change the cost to '+smRate(rate)+' a day'});
+  });
+  const rft=part('rft');
+  if(rft.length){const net=billR2(rft.reduce((s,x)=>s+smNet(x.l),0)),per=dayKnown&&dayCount?billR2(net/dayCount):null,ours=billR2(Number(h.rft_per_day)||0);
+    rows.push({key:'rft',kind:'rft',label:'RFT',net,per,days:dayCount,ours,theirs:per,state:per==null?'unknown':!(ours>0)?'missing':Math.abs(per-ours)<0.005?'ok':'diff',unknownText:'days not printed, so no daily figure',missText:'No RFT on the booking',
+      diffText:per!=null?'RFT is '+smRate(Math.abs(per-ours))+' a day'+(per>ours?' more':' less')+' than the booking':'',addLabel:'Set RFT to '+smRate(per)+' a day',fixLabel:'Change RFT to '+smRate(per)+' a day'});}
+  const claimed=new Set();
+  src.filter(x=>['delivery','collection','extra'].includes(x.l.match.part)).forEach(x=>{
+    const s=smHireSuppFor(h,x,claimed);if(s)claimed.add(s);const ours=s?billR2(parseFloat(s.cost_amount)||0):null,net=smNet(x.l);
+    const link=s&&s.id?billLinks.find(l=>l.hire_id===h.id&&l.supp_id===s.id&&billLive(l.invoice_id)):null;
+    rows.push({key:'x:'+x.r.id+':'+x.l.id,kind:'supp',label:x.l.match.part==='delivery'?'Delivery':x.l.match.part==='collection'?'Collection':(smTidy(x.l.description)||'Other charge'),x,supp:s,ours,theirs:net,state:!s?'missing':smSame(ours,net)?'ok':'diff',link,
+      client:s?billR2((parseFloat(s.cost_amount)||0)+(parseFloat(s.upsell_amount)||0)):null});
+  });
+  const others=[...new Set(all.map(x=>x.r))].filter(r=>!all.some(x=>x.r===r&&x.here));
+  return {h,rows,all,others,tot:smHireTotals(h,all),ok:src.length>0&&rows.every(r=>r.state==='ok'&&!r.dayDiff)};
+}
+// Across every supplier invoice matched to the hire: days charged, how far they run, what it came to; and the client side.
+function smHireTotals(h,all){
+  all=all||smFor('hire',h.id);const d=all.filter(x=>x.l.match.part==='days');let days=0,known=true,to=null;
+  d.forEach(x=>{const q=Number(x.l.quantity)>0?Number(x.l.quantity):null;if(q)days+=q;else known=false;const w=smWindow(h,x.l);if(w&&(!to||w.to>to))to=w.to;});
+  let cDays=0;billLinks.forEach(l=>{if(l.hire_id===h.id&&l.line_type==='hire'&&billLive(l.invoice_id))cDays+=Number(l.days)||(l.period_from&&l.period_to?billSpan(l.period_from,l.period_to):0);});
+  if(h.invoiced_to&&h.start_date&&h.invoiced_to>=h.start_date)cDays+=billSpan(h.start_date,h.invoiced_to);
+  return {invoices:[...new Set(all.map(x=>x.r))],sDays:d.length&&known?days:null,sTo:to,sNet:billR2(all.reduce((s,x)=>s+smNet(x.l),0)),cDays,cTo:brCovered(h),last:brLastDay(h,smHires)};
+}
+function smHireCard(id){
+  const h=smJob('hire',id);if(!h)return '<div class="sm-card"><div class="sm-note warn">That booking is no longer on the system (cancelled or deleted). Take the match off the line.</div></div>';
+  const c=smHireCheck(h),t=c.tot;
+  let html=`<div class="sm-card">${smCardHead('hire',h)}${smOtherInvs(c)}`;
+  html+=`<table class="bill-table sm-table"><thead><tr><th>Charge</th><th>On the booking</th><th>This supplier</th><th></th><th>Client</th></tr></thead><tbody>${c.rows.map(r=>{
+    if(r.kind==='days'){
+      const cl=!r.cd?'—':r.cd.days>=r.w.days?`billed all ${r.w.days} day${r.w.days===1?'':'s'}${r.cd.invs.length?' on '+smOnInvText(r.cd.invs):''}${r.cd.before&&!r.cd.invs.length?' (invoiced before)':''}`:r.cd.days?`billed ${r.cd.days} of ${r.w.days} days${r.cd.invs.length?' on '+smOnInvText(r.cd.invs):''}`:'<span class="sub">not billed yet</span>';
+      return `<tr><td>Hire days<div class="sub">${r.x.l.period_from?fmtUK(r.x.l.period_from)+' – '+fmtUK(r.x.l.period_to||''):'no dates on the line'}</div></td>
+        <td>${r.w?r.w.days+' day'+(r.w.days===1?'':'s')+' × ':''}${r.ours>0?smRate(r.ours):'<span class="warn">no cost</span>'}${r.w&&r.ours>0?'<div class="sub">'+fmtMoney(r.w.days*r.ours)+'</div>':''}</td>
+        <td>${r.q!=null?r.q+' day'+(r.q===1?'':'s')+' × ':''}${r.rate!=null?smRate(r.rate):'—'}<div class="sub">${fmtMoney(r.net)}</div></td>
+        <td>${smStateCell('hire',h.id,r,false)}${r.dayDiff?`<div class="warn">Supplier charged ${r.q} day${r.q===1?'':'s'}; by the booking this stretch is ${r.w.days}${r.end&&r.end.note?' ('+esc(r.end.note)+')':''}.</div>`:''}</td><td>${cl}</td></tr>`;
+    }
+    if(r.kind==='rft')return `<tr><td>RFT</td><td>${r.ours>0?smRate(r.ours)+' a day':'<span class="warn">none</span>'}</td><td>${r.per!=null?smRate(r.per)+' a day':'—'}<div class="sub">${fmtMoney(r.net)}</div></td><td>${smStateCell('hire',h.id,r,false)}</td><td><span class="sub">inside the day rate</span></td></tr>`;
+    return `<tr><td>${esc(r.label)}</td><td>${r.ours==null?'—':fmtMoney(r.ours)}</td><td>${fmtMoney(r.theirs)}</td><td>${smStateCell('hire',h.id,r,false)}</td><td>${r.link?'billed '+fmtMoney(r.link.amount)+' on '+smOnInvText([billInv(r.link.invoice_id)].filter(Boolean)):r.supp&&r.supp.billed_elsewhere?'<span class="sub">invoiced before</span>':r.client!=null?fmtMoney(r.client)+'<div class="sub">not billed yet</div>':'—'}${r.link&&r.state!=='ok'&&r.supp?'<div class="warn">already billed at the old figure</div>':''}</td></tr>`;
+  }).join('')}</tbody></table>`;
+  html+=`<div class="sm-foot"><span>${t.sDays!=null?`Supplier has charged <strong>${t.sDays} day${t.sDays===1?'':'s'}</strong>${t.sTo?' up to '+fmtUK(t.sTo):''} over ${t.invoices.length} invoice${t.invoices.length===1?'':'s'}`:'Supplier\'s days are not all printed'}; the client has been billed <strong>${t.cDays} day${t.cDays===1?'':'s'}</strong>${t.cTo?' up to '+fmtUK(t.cTo):''}. Changing a rate here changes what is billed from now on — days already invoiced stay as they were.</span><button type="button" class="btn btn-edit" onclick="smGoBill('hire')">Ready to bill</button></div></div>`;
+  return html;
+}
+
+function smRender(){
+  const el=document.getElementById('si-match');if(!el||typeof siEdit==='undefined'||!siEdit)return;
+  const jobs=[];siEdit.lines.forEach(l=>{if(l.match&&l.match.id&&!jobs.some(x=>x.kind===l.match.kind&&x.id===l.match.id))jobs.push({kind:l.match.kind,id:l.match.id});});
+  const head='<div class="form-section-label">Jobs on the system</div>';
+  if(!smLoaded){el.innerHTML=jobs.length?head+'<div class="bill-empty">Loading the jobs…</div>':'';return;}
+  if(!jobs.length){el.innerHTML=head+`<div class="bill-empty">${siEdit.lines.length?'No line is matched to a booking or movement. If this invoice is for one, use “Match to a job…” under the line.':'Add a line for each charge, then match it to the booking or movement it is for.'}</div>`;return;}
+  el.innerHTML=head+jobs.map(x=>x.kind==='movement'?smMoveCard(x.id):smHireCard(x.id)).join('');
+}
+
+// ── Putting a figure right on the job ──
+function smVatPct(m){
+  const S=smSupps(m),vatable=smMoveCost(m)+(Number(m.markup_flat)||0)+S.filter(s=>(s.vat_status||'full')==='full').reduce((a,s)=>a+smMoveSuppCharge(s),0),v=parseFloat(m.vat_total);
+  const p=vatable>0&&v>0?Math.round(v/vatable*1000)/10:20;return isFinite(p)&&p>0&&p<=25?p:20;
+}
+// The totals a movement keeps, worked out the way the movement form does.
+function smMoveStored(m,pct){
+  const S=smSupps(m),vatable=smMoveCost(m)+(Number(m.markup_flat)||0)+S.filter(s=>(s.vat_status||'full')==='full').reduce((a,s)=>a+smMoveSuppCharge(s),0),exempt=S.filter(s=>s.vat_status==='outside_of_scope').reduce((a,s)=>a+smMoveSuppCharge(s),0);
+  const vat=vatable*pct/100,quote=vatable+exempt+vat,fuel=Number(m.actual_fuel_cost)||0,mk=fuel*(Number(m.fuel_markup_pct)||0)/100;
+  return {vat_total:billR2(vat),quote_total:billR2(quote),fuel_markup_amount:fuel>0?billR2(mk):null,invoice_total:fuel>0?billR2(quote+(fuel+mk)*(1+pct/100)):null};
+}
+function smNewSuppId(){return 'sp-'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+function smSpread(kind,j){ // the same job as other screens hold it
+  const pools=kind==='hire'?[typeof allHires!=='undefined'?allHires:null,typeof brHires!=='undefined'?brHires:null]:[typeof allMovements!=='undefined'?allMovements:null,typeof brMoves!=='undefined'?brMoves:null];
+  pools.forEach(p=>{const o=p&&p.find(x=>x.id===j.id);if(o)Object.assign(o,j);});
+}
+async function smFresh(kind,id){
+  const sel=kind==='hire'?'covase_hires?select=id,job_ref,customer,client_account_id,driver,vehicle_reg,supplier,reference,start_date,end_date,hire_status,billing_status,cost_per_day,upsell_per_day,rft_per_day,vat_status,supplementaries,replaces_hire_id,invoiced_to,preferred_start_time,collection_time&id=eq.':'covase_movements?select=*&id=eq.';
+  const j=(await sbReq(sel+encodeURIComponent(id)))[0];if(!j)throw new Error('that job is no longer there');
+  const pool=kind==='hire'?smHires:smMoves,n=pool.findIndex(x=>x.id===id);if(n>=0)pool[n]=j;else pool.push(j);return j;
+}
+async function smApply(kind,id,key){
+  if(smBusy||!siEdit)return;smBusy=true;
+  try{
+    if(!(await siSave(null,true)))return;                // the match itself is saved first
+    const j=await smFresh(kind,id),c=kind==='hire'?smHireCheck(j):smMoveCheck(j),r=c.rows.find(x=>x.key===key);
+    if(!r||(r.state!=='diff'&&r.state!=='missing')){siRenderLines();toast('Nothing to change — it already agrees','success');return;}
+    const tbl=kind==='hire'?'covase_hires':'covase_movements',body={updated_at:new Date().toISOString()};let link=null,said='';
+    if(kind==='movement'){
+      if(c.onInv.length){toast('This job is already on an invoice — it was not changed','error');siRenderLines();return;}
+      const pct=smVatPct(j),S=smSupps(j).map(s=>Object.assign({},s));
+      if(key==='job'){body.price_override=r.theirs;said='Job price is now '+fmtMoney(r.theirs);}
+      else if(key==='fuel'){body.actual_fuel_cost=r.theirs;if(j.fuel_markup_pct==null)body.fuel_markup_pct=0;said='Fuel of '+fmtMoney(r.theirs)+' is on the job';}
+      else{
+        const x=r.lines[0],at=r.supp?smSupps(j).indexOf(r.supp):-1;
+        if(at>=0){const old=S[at],was=billR2(parseFloat(old.cost_amount)||0);if(smSame(smMoveSuppCharge(old),was))old.upsell_amount=r.theirs;old.cost_amount=r.theirs;if(!old.id)old.id=smNewSuppId();link={l:x.l,supp:old.id};}
+        else{const s={id:smNewSuppId(),type:'Other',notes:smTidy(x.l.description)||null,vat_status:x.l.vat_exempt?'outside_of_scope':'full',cost_amount:r.theirs,upsell_amount:r.theirs,src:{inv:x.r.id,line:x.l.id}};S.push(s);link={l:x.l,supp:s.id};}
+        body.supplementaries=S;said=(smTidy(x.l.description)||'Extra charge')+' is on the job at '+fmtMoney(r.theirs);
+      }
+      Object.assign(body,smMoveStored(Object.assign({},j,body),pct));
+    }else{
+      if(r.kind==='days'){if(r.rate==null)return;body.cost_per_day=r.rate;said='Cost is now '+smRate(r.rate)+' a day';}
+      else if(r.kind==='rft'){if(r.per==null)return;body.rft_per_day=r.per;said='RFT is now '+smRate(r.per)+' a day';}
+      else{
+        const S=smSupps(j).map(s=>Object.assign({},s)),x=r.x,at=r.supp?smSupps(j).indexOf(r.supp):-1,p=x.l.match.part;
+        if(at>=0){S[at].cost_amount=r.theirs;if(!S[at].id)S[at].id=smNewSuppId();link={l:x.l,supp:S[at].id};}
+        else{const s={id:smNewSuppId(),type:p==='delivery'?'Delivery':p==='collection'?'Collection':'Other',notes:p==='extra'?(smTidy(x.l.description)||null):null,vat_status:x.l.vat_exempt?'outside_of_scope':'full',cost_amount:r.theirs,upsell_amount:0};
+          if(p==='extra'&&(x.l.period_from||x.r.invoice_date))s.date=x.l.period_from||x.r.invoice_date;S.push(s);link={l:x.l,supp:s.id};}
+        body.supplementaries=S;said=r.label+' is on the booking at '+fmtMoney(r.theirs);
+      }
+    }
+    await sbReq(tbl+'?id=eq.'+encodeURIComponent(id),{method:'PATCH',body,prefer:'return=minimal'});
+    Object.assign(j,body);smSpread(kind,j);
+    if(link&&link.l.match){link.l.match.supp=link.supp;await siSave(null,true);}
+    toast(said,'success');if(typeof updateBadges==='function')updateBadges();
+  }catch(e){toast('Could not change the '+(kind==='hire'?'booking':'job')+' — '+billErr(e),'error');}
+  finally{smBusy=false;if(siEdit)siRenderLines();}
+}
+async function smMoveOn(id){
+  if(smBusy)return;smBusy=true;
+  try{await sbReq('covase_movements?id=eq.'+encodeURIComponent(id)+'&movement_status=in.(quoted,booked,in_progress)',{method:'PATCH',body:{movement_status:'completed_pending_fuel',updated_at:new Date().toISOString()},prefer:'return=minimal'});
+    const j=await smFresh('movement',id);smSpread('movement',j);toast('Moved to Awaiting invoice','success');if(typeof updateBadges==='function')updateBadges();}
+  catch(e){toast('Could not move it — '+billErr(e),'error');}
+  finally{smBusy=false;if(siEdit)siRenderLines();}
+}
+async function smGoBill(kind){
+  if(siEdit&&!(await siSave(null,true)))return;
+  siClose();showView('hires-recharge');if(typeof brSetTab==='function')brSetTab(kind==='hire'?'hires':'moves');
+}
+async function smOpenJob(kind,id){
+  if(siEdit&&!(await siSave(null,true)))return;
+  siClose();
+  try{
+    if(kind==='hire'){if(!(allHires||[]).some(x=>x.id===id))await loadHires();if(!(allHires||[]).some(x=>x.id===id)){toast('That booking is older than the ones Bookings loads — search for it there','error');return;}showView('hires-pipeline');openEditHire(id);}
+    else{if(!(allMovements||[]).some(x=>x.id===id))await loadMovements();showView('movements');openEditMovement(id);}
+  }catch(e){toast('Could not open it — '+billErr(e),'error');}
+}
+// The client a matched invoice would be rebilled to, when every matched job has the same one.
+function smClientOf(lines){const ids=[...new Set(lines.map(l=>{const j=l.match&&l.match.id?smJob(l.match.kind,l.match.id):null;return j&&j.client_account_id;}).filter(Boolean))];return ids.length===1?ids[0]:'';}
+
+// ── On the other screens ──
+// Supplier invoices list: the jobs an invoice is matched to.
+function smListCell(r){
+  const refs=smRefsOf(r);if(!refs.length)return '';
+  return '<div class="sm-refs">'+refs.map(m=>`<span class="badge badge-sm sm-ref">${esc(m.ref||(m.kind==='hire'?'Booking':'Movement'))}</span>`).join(' ')+'</div>';
+}
+// "Rebilled on" column: client invoices the matched jobs are on.
+function smJobInvoices(r){
+  const ids=new Set();smRefsOf(r).forEach(m=>billLinksFor(m.kind==='hire'?'hire_id':'movement_id',m.id).forEach(l=>ids.add(l.invoice_id)));
+  return [...ids].map(billInv).filter(Boolean);
+}
+// Ready to bill → Movements: what the supplier has invoiced for the job.
+function smBillCell(m){
+  const all=smFor('movement',m.id);if(!all.length)return '<span class="sub">not in yet</span>';
+  const c=smMoveCheck(m);
+  return `${[...new Set(all.map(x=>x.r))].map(r=>`<a href="#" onclick="event.preventDefault();smOpenInvoice('${esc(r.id)}')">${esc(r.invoice_number||r.vendor||'invoice')}</a>`).join(', ')}<div class="sub">${fmtMoney(c.theirs)}${c.ok?' · agrees':''}</div>${c.ok?'':'<div class="sub warn">differs from the job — check</div>'}`;
+}
+// Ready to bill → Short hires: how far the supplier's invoices run.
+function smBillHire(h){const t=smFor('hire',h.id);if(!t.length)return '';const d=t.filter(x=>x.l.match.part==='days'&&x.l.period_to).map(x=>x.l.period_to).sort().pop();return `<div class="sub">${esc(h.supplier||'Supplier')} has invoiced${d?' to '+fmtUK(d):''}</div>`;}
+async function smOpenInvoice(id){showView('received');if(!(allInvoices||[]).some(x=>x.id===id))await loadSupplierInvoices();siOpen(id);}
+
+// ── Jobs without a supplier invoice (and how each side stands) ──
+function smSinceDefault(){const s=(billSettings&&billSettings.start_date)||billToday();return billAddDays(s.slice(0,8)+'01',-1).slice(0,8)+'01';}
+function smSetSince(v){smSince=v||smSinceDefault();renderSupplierInvoices();}
+function smGapsHtml(){
+  if(!smLoaded){smLoad().then(()=>{if(siFilter==='gaps')renderSupplierInvoices();}).catch(e=>{const el=document.getElementById('si-list');if(el)el.innerHTML=`<div class="empty-state">Could not load the jobs — ${esc(e.message)}</div>`;});return '<div class="empty-state">Loading the jobs…</div>';}
+  if(!smSince)smSince=smSinceDefault();
+  const today=billToday(),inv=x=>[...new Set(x.map(y=>y.r))].map(r=>`<a href="#" onclick="event.preventDefault();siOpen('${esc(r.id)}')">${esc(r.invoice_number||r.vendor||'invoice')}</a>`).join(', ');
+  const moves=smMoves.filter(m=>['completed_pending_fuel','invoiced','paid'].includes(m.movement_status)&&m.movement_date&&m.movement_date>=smSince).map(m=>({m,c:smMoveCheck(m)})).sort((a,b)=>a.m.movement_date<b.m.movement_date?1:-1);
+  const hires=smHires.filter(h=>h.start_date&&h.start_date<=today&&['active','offhired'].includes(h.hire_status)&&(!h.end_date||h.end_date>=smSince)).map(h=>({h,t:smHireTotals(h)})).sort((a,b)=>(a.h.customer||'').localeCompare(b.h.customer||'')||(a.h.start_date<b.h.start_date?1:-1));
+  const mState=x=>!x.c.all.length?'<span class="warn">No supplier invoice yet</span>':x.c.ok?'<span class="sm-ok">Agrees</span>':'<span class="warn">Differs — open the invoice</span>';
+  const hState=x=>{const t=x.t,h=x.h;if(!t.invoices.length)return '<span class="warn">No supplier invoice yet</span>';
+    const done=h.hire_status==='offhired'&&t.last&&t.sTo&&t.sTo>=t.last&&t.cTo&&t.cTo>=t.last;
+    if(done&&t.sDays!=null)return t.sDays===t.cDays?`<span class="sm-ok">Agrees — ${t.sDays} days</span>`:`<span class="warn">Client billed ${t.cDays} days, supplier charged ${t.sDays}</span>`;
+    if(t.sTo&&t.cTo&&t.cTo>t.sTo)return `<span class="sub">Client billed ahead of the supplier (to ${fmtUK(t.cTo)}; supplier to ${fmtUK(t.sTo)})</span>`;
+    if(t.sTo&&(!t.cTo||t.sTo>t.cTo))return `<span class="warn">Supplier has invoiced to ${fmtUK(t.sTo)}; client ${t.cTo?'only to '+fmtUK(t.cTo):'not billed yet'}</span>`;
+    return '<span class="sub">In step so far</span>';};
+  const mNo=moves.filter(x=>!x.c.all.length).length,hNo=hires.filter(x=>!x.t.invoices.length).length;
+  let h=`<div class="notes-box">Every movement that has been done and every hire that has been out since <input type="date" class="br-in" value="${smSince}" onchange="smSetSince(this.value)">, with what the supplier has invoiced (from the supplier invoices matched to it) beside what the client has been billed. <strong>${mNo}</strong> movement${mNo===1?'':'s'} and <strong>${hNo}</strong> hire${hNo===1?'':'s'} have no supplier invoice matched yet.</div>`;
+  h+=`<div class="br-client"><div class="br-sub" style="border-top:none">Movements</div>${moves.length?`<table class="bill-table sm-gaps"><thead><tr><th>Job</th><th>Date</th><th>Vehicle</th><th>Client</th><th>Supplier</th><th class="num">Cost on the job</th><th class="num">Supplier invoiced</th><th class="num">Billed to client</th><th></th></tr></thead><tbody>${moves.map(x=>{const m=x.m,c=x.c,cost=billR2(smMoveCost(m)+(Number(m.actual_fuel_cost)||0)+smSupps(m).reduce((s,q)=>s+(parseFloat(q.cost_amount)||0),0));
+      return `<tr><td><strong>${esc(m.job_ref||'')}</strong><div class="sub">${esc(smStatus('movement',m))}</div></td><td>${fmtUK(m.movement_date)}</td><td>${esc(m.vehicle_reg||'—')}</td><td>${esc(m.customer||'—')}</td><td>${esc(m.supplier||'—')}</td><td class="num">${fmtMoney(cost)}</td><td class="num">${c.all.length?fmtMoney(c.theirs)+'<div class="sub">'+inv(c.all)+'</div>':'—'}</td><td class="num">${c.billed.length?fmtMoney(c.clientTotal)+'<div class="sub">'+smOnInvText(c.onInv)+'</div>':'<span class="sub">not yet</span>'}</td><td>${mState(x)}</td></tr>`;}).join('')}</tbody></table>`:'<div class="bill-empty" style="margin:12px 16px">No movements done since then.</div>'}</div>`;
+  h+=`<div class="br-client"><div class="br-sub" style="border-top:none">Short hires</div>${hires.length?`<table class="bill-table sm-gaps"><thead><tr><th>Booking</th><th>Vehicle</th><th>Client</th><th>Supplier</th><th>On hire</th><th>Supplier has invoiced</th><th>Client has been billed</th><th></th></tr></thead><tbody>${hires.map(x=>{const b=x.h,t=x.t;
+      return `<tr><td><strong>${esc(b.job_ref||'')}</strong><div class="sub">${esc(smStatus('hire',b))}</div></td><td>${esc(b.vehicle_reg||'—')}<div class="sub">${esc(b.driver||'')}</div></td><td>${esc(b.customer||'—')}</td><td>${esc(b.supplier||'—')}<div class="sub">${esc(b.reference||'')}</div></td><td>${fmtUK(b.start_date)} – ${b.end_date?fmtUK(b.end_date):'still out'}</td>
+        <td>${t.invoices.length?(t.sDays!=null?t.sDays+' days':'days not printed')+(t.sTo?' to '+fmtUK(t.sTo):'')+'<div class="sub">'+fmtMoney(t.sNet)+' · '+inv(smFor('hire',b.id))+'</div>':'—'}</td><td>${t.cDays?t.cDays+' days'+(t.cTo?' to '+fmtUK(t.cTo):''):'<span class="sub">not yet</span>'}</td><td>${hState(x)}</td></tr>`;}).join('')}</tbody></table>`:'<div class="bill-empty" style="margin:12px 16px">No hires out since then.</div>'}</div>`;
+  return h;
+}

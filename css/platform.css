@@ -1596,6 +1596,43 @@ body.ask-open #ask-panel{display:flex}
 .lb-cost{display:flex;align-items:center;gap:8px;margin-bottom:5px}
 .lb-cost span{font-size:12px;color:var(--n500);white-space:nowrap;min-width:86px}
 #si-rebill .bill-table{margin-top:10px}
+/* Supplier invoice lines matched to bookings / movements (30-supplier-matching.js) */
+.sm-strip{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 2px 2px}
+.sm-strip .sm-chip{border:1px solid #99e9e2;background:#ecfdfb;color:#0a6d66;font-weight:600;font-size:11.5px;padding:3px 9px;border-radius:14px;cursor:pointer;font-family:var(--font-body)}
+.sm-strip .sm-chip:hover{border-color:var(--covase)}
+.bill-line .sm-strip select.sm-part{width:auto;padding:3px 6px;font-size:11.5px;border-radius:7px}
+.sm-strip .sm-x{border:none;background:transparent;color:var(--n400);cursor:pointer;font-size:11px;padding:2px 4px;border-radius:5px}
+.sm-strip .sm-x:hover{background:var(--n100);color:var(--n800)}
+.sm-strip .sm-link{border:none;background:transparent;color:var(--n400);font-size:11.5px;cursor:pointer;padding:0;font-family:var(--font-body);text-decoration:underline dotted}
+.sm-strip .sm-link:hover{color:#0a7a72}
+.sm-auto{font-size:11px;color:#9a3412;background:#ffedd5;padding:2px 7px;border-radius:10px}
+.sm-pick{flex:1 0 100%;border:1px solid var(--n200);border-radius:9px;padding:8px;background:var(--card);box-shadow:var(--shadow)}
+.bill-line .sm-pick input{margin-bottom:6px}
+.sm-opt{display:block;width:100%;text-align:left;border:none;background:transparent;padding:6px 8px;border-radius:7px;font-size:12px;color:var(--n700);cursor:pointer;font-family:var(--font-body);line-height:1.4}
+.sm-opt:hover{background:#f0fdfb}
+.sm-opt strong{color:var(--indigo);font-family:var(--font-head)}
+.sm-pick .sub,.sm-card .sub,.sm-refs .sub{font-size:11px;color:var(--n400)}
+.sm-card{border:1px solid var(--n100);border-radius:var(--radius);background:var(--card);margin-bottom:12px;overflow:hidden}
+.sm-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:11px 13px;border-bottom:1px solid var(--n100)}
+.sm-head strong{font-family:var(--font-head);font-size:14.5px;color:var(--indigo)}
+.sm-head-r{display:flex;gap:6px;align-items:center}
+.sm-note{padding:8px 13px;font-size:12px;line-height:1.5;color:#3730a3;background:#eef0ff;border-bottom:1px solid var(--n100)}
+.sm-note.warn{color:#9a3412;background:#fff7ed}
+.sm-note a,.sm-card td a,.sm-gaps a,.br-table td a{color:inherit;font-weight:600}
+.sm-card .bill-table{border:none;border-radius:0;font-size:12.5px}
+.sm-card .bill-table td{padding:8px 10px}
+.sm-card .bill-table td .btn{margin-left:4px;white-space:nowrap}
+.sm-ok{color:#047857;font-weight:600}
+.sm-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 13px;background:var(--n50);border-top:1px solid var(--n100);font-size:12px;color:var(--n500);line-height:1.5}
+.sm-foot span{flex:1 1 260px}
+.sm-refs{margin-top:3px}
+.sm-ref{background:#ecfdfb;color:#0a6d66;border:1px solid #99e9e2}
+.bill-chip.sm-gap-chip{margin-left:10px;border-style:dashed}
+.bill-chip.sm-gap-chip.on{border-style:solid}
+#si-list .sm-gaps tbody tr{cursor:default}
+#si-list .sm-gaps tbody tr:hover{background:transparent}
+#si-list .br-client{margin-top:14px}
+#si-list .notes-box .br-in{margin:0 4px}
 
 @media(max-width:1024px){
   .modal.bill-modal{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0}
@@ -1614,6 +1651,18 @@ body.ask-open #ask-panel{display:flex}
   .bill-ask{padding:10px 14px}
   .bill-modal .modal-footer>span{margin-right:0!important;width:100%}
   body:has(#bill-modal.open) #ask-fab,body:has(#si-modal.open) #ask-fab,body:has(#bill-settings-modal.open) #ask-fab{display:none}
+  /* job cards on a supplier invoice: each charge becomes a small block instead of a five-column row */
+  .sm-card .sm-table,.sm-card .sm-table tbody{display:block}
+  .sm-card .sm-table thead{display:none}
+  .sm-card .sm-table tbody tr{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;padding:10px 13px;border-bottom:1px solid var(--n100)}
+  .sm-card .sm-table tbody td{padding:0;border:none;text-align:left}
+  .sm-card .sm-table tbody td:nth-child(1){grid-column:1/3;font-weight:600;color:var(--indigo)}
+  .sm-card .sm-table tbody td:nth-child(4),.sm-card .sm-table tbody td:nth-child(5){grid-column:1/3}
+  .sm-card .sm-table tbody td:nth-child(2)::before{content:'On our record';display:block;font-size:10.5px;color:var(--n400);text-transform:uppercase;letter-spacing:.04em}
+  .sm-card .sm-table tbody td:nth-child(3)::before{content:'Supplier';display:block;font-size:10.5px;color:var(--n400);text-transform:uppercase;letter-spacing:.04em}
+  .sm-card .sm-table tbody td:nth-child(5)::before{content:'Client: ';font-size:11.5px;color:var(--n400)}
+  .sm-card .sm-table tbody td:nth-child(4):empty{display:none}
+  .sm-card .bill-table td .btn{margin:4px 0 0}
 }
 
 /* Supplementary charge rows on the hire form (date added 9 Dec 2026) */
