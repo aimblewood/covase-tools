@@ -76,7 +76,7 @@ function brCovered(h,issuedOnly){
   return c;
 }
 function brHireRow(h){
-  if(!h.start_date||!['booked','active','offhired'].includes(h.hire_status))return null;
+  if(!h.start_date||!['booked','active','offhired'].includes(h.hire_status)||h.billing_status==='direct')return null; // 'direct' = billed by the supplier, never by us
   const acc=brAcc(h.client_account_id),cov=brCovered(h),last=brLastDay(h);
   let from=brMax(h.start_date,brStart(acc));if(cov)from=brMax(from,billAddDays(cov,1));
   let to=brToOv[h.id]||brUpTo;if(last&&to>last)to=last;
@@ -101,7 +101,7 @@ function brSuppWait(h,s){
   return (t==='delivery'?'delivery ':'dated ')+fmtUK(d)+', after '+fmtUK(brUpTo);
 }
 function brSuppRows(h){
-  if(h.hire_status==='cancelled'||!Array.isArray(h.supplementaries))return [];
+  if(h.hire_status==='cancelled'||h.billing_status==='direct'||!Array.isArray(h.supplementaries))return [];
   const acc=brAcc(h.client_account_id),start=brStart(acc);
   return h.supplementaries.map((s,n)=>{
     const id=brSuppKey(s,n);
@@ -165,6 +165,8 @@ function brHiresHtml(){
     html+='</div>';
   });
   if(waitN||brShowWait)html+=`<div class="br-more"><button class="btn btn-edit" onclick="brShowWait=!brShowWait;renderBillRun()">${brShowWait?'Hide charges that are not due yet':'Show '+waitN+' charge'+(waitN===1?'':'s')+' not due yet'}</button> <span class="sub">Collection charges wait until the car has gone back; dated charges wait for their date. Tick one to bill it now anyway.</span></div>`;
+  const direct=brHires.filter(h=>h.billing_status==='direct'&&['booked','active'].includes(h.hire_status));
+  if(direct.length)html+=`<div class="br-more"><span class="sub"><strong>Not billed by us</strong> (billed direct to the client, so never offered here): ${direct.map(h=>`<a href="#" onclick="event.preventDefault();${typeof smOpenJob==='function'?'smOpenJob(\'hire\',':'openEditHire('}'${esc(h.id)}')">${esc(h.job_ref||'')} ${esc(h.driver||'')}</a>${h.vehicle_reg?' · '+esc(h.vehicle_reg):''}${h.customer?' ('+esc(h.customer)+')':''}`).join('; ')}. Change it on the booking, under Billing status.</span></div>`;
   if(hiddenN||brShowOld)html+=`<div class="br-more"><button class="btn btn-edit" onclick="brShowOld=!brShowOld;renderBillRun()">${brShowOld?'Hide':'Show'} ${brShowOld?'':hiddenN+' '}older or already-invoiced supplementary charge${hiddenN===1&&!brShowOld?'':'s'}</button></div>`;
   return html;
 }

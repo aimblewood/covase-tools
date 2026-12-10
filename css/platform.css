@@ -269,6 +269,7 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--n800);line-he
 .badge-closed{background:var(--n100);color:var(--n500)}
 .badge-recharged{background:var(--purple-l);color:var(--purple)}
 .badge-paid{background:var(--tl-green-l);color:var(--tl-green-t)}
+.badge-direct{background:var(--n100);color:var(--n600);border:1px dashed var(--n400)}
 .badge-unknown{background:var(--n100);color:var(--n500)}
 .badge-sm{background:var(--n50);color:var(--n500);border:1px solid var(--n200);font-size:10px;padding:2px 7px}
 .badge-ordered{background:var(--tl-yellow-l);color:var(--tl-yellow-t)}
@@ -521,6 +522,8 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--n800);line-he
 .kan-card.bill-invoiced-in{border-left-color:var(--covase);}
 .kan-card.bill-recharged{border-left-color:var(--purple);}
 .kan-card.bill-paid{border-left-color:var(--tl-green-t);}
+.kan-card.bill-direct{border-left-color:var(--n400);border-left-style:dashed;}
+.kan-replace-pill.kan-direct-pill{background:var(--card);color:var(--n600);border:1px dashed var(--n400);}
 .kan-card.cancelled{opacity:.55;border-left-color:var(--tl-red);background:var(--n50);}
 .kan-card-grid{display:grid;grid-template-columns:1fr auto;column-gap:8px;row-gap:1px;align-items:baseline;margin-bottom:5px;}
 .kan-card-l1{font-family:var(--font-head);font-weight:600;font-size:13px;color:var(--n800);line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}

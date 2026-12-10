@@ -287,7 +287,7 @@ function cmdMoneyCard(d){
   const cells=[],cell=(label,val,sub,go)=>cells.push('<button type="button" class="cmd-money" onclick="'+go+'"><span class="l">'+esc(label)+'</span><span class="v">'+esc(val)+'</span><span class="s">'+esc(sub)+'</span></button>');
   if(d.canH&&typeof hdMonthSlices==='function'){
     const n=new Date(),ms=n.getFullYear()+'-'+calPad(n.getMonth()+1);
-    const profit=hdMonthSlices(d.hires).filter(s=>s._month===ms).reduce((s,h)=>s+h._days*cmdNum(h.upsell_per_day),0);
+    const profit=hdMonthSlices(d.hires.filter(h=>h.billing_status!=='direct')).filter(s=>s._month===ms).reduce((s,h)=>s+h._days*cmdNum(h.upsell_per_day),0);
     cell('Hire profit this month',cmdMoney(profit),'daily upsell so far, before extras',cmdCan('hires-dashboard')?"cmdGo('hires-dashboard')":"cmdGo('hires-pipeline')");
   }
   if(d.ready)cell('Ready to bill',cmdMoney(d.ready.amount),[d.ready.hires?cmdPlural(d.ready.hires,'hire'):'',d.ready.supps?cmdPlural(d.ready.supps,'extra charge'):'',d.ready.moves?cmdPlural(d.ready.moves,'movement'):''].filter(Boolean).join(', ')||'nothing waiting',"cmdGo('hires-recharge')");

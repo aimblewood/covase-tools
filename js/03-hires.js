@@ -62,14 +62,18 @@ async function bulkSetHireStatus(rows,status){
     if(typeof console!=='undefined')console.log('[auto-advance] set '+rows.length+' hire(s) -> '+status);
   }catch(e){if(typeof console!=='undefined')console.warn('[auto-advance] failed for '+status,e);}
 }
+// A booking Covase keeps an eye on but does not bill: the supplier or a third party bills the client
+// direct (Simon, 10 Dec 2026 — Alan Rigney's Irish hire). Never offered in Ready to bill, and its rates
+// are left out of cost, charge and profit figures; it still shows on the board and calendar.
+function hireDirect(h){return !!h&&h.billing_status==='direct';}
 function updateHireStats(){
   const onHire=allHires.filter(h=>h.hire_status==='active');
   document.getElementById('sh-active').textContent=onHire.length;
   if(typeof billHireStat==='function')billHireStat();
-  const exposure=onHire.reduce((s,h)=>{const d=daysOn(h);return d&&h.cost_per_day?s+d*parseFloat(h.cost_per_day)+suppTotal(h):s;},0);
+  const exposure=onHire.filter(h=>!hireDirect(h)).reduce((s,h)=>{const d=daysOn(h);return d&&h.cost_per_day?s+d*parseFloat(h.cost_per_day)+suppTotal(h):s;},0);
   document.getElementById('sh-exposure').textContent=fmtMoney(exposure||null);
   // Margin% = upsell/cost on a per-day basis
-  const mg=onHire.filter(h=>h.cost_per_day&&h.upsell_per_day);
+  const mg=onHire.filter(h=>h.cost_per_day&&h.upsell_per_day&&!hireDirect(h));
   document.getElementById('sh-margin').textContent=mg.length?((mg.reduce((s,h)=>(parseFloat(h.upsell_per_day)/parseFloat(h.cost_per_day))*100+s,0)/mg.length).toFixed(1)+'%'):'—';
 }
 // Sum of supplementary cost amounts (handles old "amount" + new "cost_amount")
@@ -205,7 +209,7 @@ const HIRE_CARD_FIELDS=[
   {key:'job_ref',label:'Job ref',get:h=>h.job_ref||''},
   {key:'supplier',label:'Supplier',get:h=>h.supplier||''},
   {key:'status',label:'Status',get:h=>hireStatusLabel(h.hire_status)},
-  {key:'billing',label:'Billing status',get:h=>({'pending':'Billing pending','invoiced-in':'Invoiced in','recharged':'Recharged','paid':'Paid'}[h.billing_status]||'')},
+  {key:'billing',label:'Billing status',get:h=>({'pending':'Billing pending','invoiced-in':'Invoiced in','recharged':'Recharged','paid':'Paid','direct':'Not billed by us'}[h.billing_status]||'')},
   {key:'start_date',label:'Start date',get:h=>h.start_date?fmtD(h.start_date):''},
   {key:'end_date',label:'End date',get:h=>h.end_date?fmtD(h.end_date):''},
   {key:'dates',label:'Dates (start → end)',get:h=>(h.start_date?fmtD(h.start_date):'?')+' → '+(h.end_date?fmtD(h.end_date):'ongoing')},
@@ -261,7 +265,8 @@ function kanCard(h){
   const replacedBadge=successor?`<span class="kan-replace-pill" title="Replaced by ${esc(successor.vehicle_reg||'—')} on ${fmtD(successor.start_date)}">Replaced → ${esc(successor.vehicle_reg||'—')}</span>`:'';
   const replacesBadge=predecessor?`<span class="kan-replace-pill" title="Replaces ${esc(predecessor.vehicle_reg||'—')} (off-hired ${fmtD(predecessor.end_date)})">← Replaces ${esc(predecessor.vehicle_reg||'—')}</span>`:'';
   const offhireBadge=(h.offhire_requested_at&&!['offhired','cancelled'].includes(h.hire_status))?`<span class="kan-replace-pill" style="background:#b45309;color:#fff" title="Offhire requested — collection ${fmtD(h.collection_date)}${h.collection_time?' '+String(h.collection_time).slice(0,5):''}">📦 Offhire ${fmtD(h.collection_date)}${h.collection_time?' '+String(h.collection_time).slice(0,5):''}</span>`:'';
-  const replaceRow=(replacedBadge||replacesBadge||offhireBadge)?`<div class="kan-card-replace-row">${replacedBadge}${replacesBadge}${offhireBadge}</div>`:'';
+  const directBadge=hireDirect(h)?`<span class="kan-replace-pill kan-direct-pill" title="Billed direct by the supplier or a third party — not invoiced by us">Not billed by us</span>`:'';
+  const replaceRow=(replacedBadge||replacesBadge||offhireBadge||directBadge)?`<div class="kan-card-replace-row">${directBadge}${replacedBadge}${replacesBadge}${offhireBadge}</div>`:'';
   // Text content comes from the designed layout (Settings → 🎨 Design cards);
   // badges, billing tint and action buttons stay put regardless of the design.
   const L=hireCardLayout||DEFAULT_HIRE_CARD_LAYOUT;
@@ -309,7 +314,7 @@ function nextAdvance(h){
   // hire_status is offhired — next action depends on billing_status
   if(h.hire_status==='offhired'){
     // Billing lives under Ready to bill / Invoices now: the booking's billing status follows its invoices.
-    if(h.billing_status!=='recharged')return {action:'bill',label:'Bill',cls:'purple',tip:'Open Ready to bill'};
+    if(h.billing_status!=='recharged'&&!hireDirect(h))return {action:'bill',label:'Bill',cls:'purple',tip:'Open Ready to bill'};
   }
   return null;
 }
@@ -364,12 +369,13 @@ function buildHireCard(h){
   // RFT is passthrough: adds to both supplier cost AND client sell, profit-neutral
   const rft=parseFloat(h.rft_per_day)||0;
   const dailyClient=cpd+upd+rft;
-  const totalCost=days?days*(cpd+rft)+suppC:null;
-  const totalUpsell=days?days*upd+suppU:null;
+  const direct=hireDirect(h);
+  const totalCost=days&&!direct?days*(cpd+rft)+suppC:null;
+  const totalUpsell=days&&!direct?days*upd+suppU:null;
   const totalSell=totalCost!=null&&totalUpsell!=null?totalCost+totalUpsell:null;
   const margin=totalUpsell;
   const lcLabels={pending:'Pending',requested:'Requested',booked:'Booked',active:'Active',offhired:'Off-hired',cancelled:'Cancelled'};
-  const blLabels={'pending':'Pending','invoiced-in':'Invoiced in','recharged':'Recharged','paid':'Paid'};
+  const blLabels={'pending':'Pending','invoiced-in':'Invoiced in','recharged':'Recharged','paid':'Paid','direct':'Not billed by us'};
   const lc=h.hire_status||'booked',bl=h.billing_status||'pending';
   const pClass=margin!=null?(margin>=0?'profit-pos':'profit-neg'):'';
   return `<div class="hire-card" id="hc-${h.id}">
@@ -408,6 +414,7 @@ function buildHireCard(h){
         <div><span>Total sell</span><strong>${fmtMoney(totalSell)}</strong></div>
         <div><span>Margin</span><strong class="${pClass}">${fmtMoney(margin)}</strong></div>
       </div>
+      ${direct?'<div class="notes-box">Not billed by us — the supplier or a third party bills the client direct. The rates here are for reference only and are left out of the totals.</div>':''}
       ${(h.delivery_address_line1||h.delivery_town||h.delivery_county||h.delivery_postcode)?`<div class="notes-box">📍 Deliver to: ${[h.delivery_address_line1,h.delivery_address_line2,h.delivery_town,h.delivery_county,h.delivery_postcode].filter(Boolean).map(esc).join(', ')}</div>`:''}
       ${Array.isArray(h.supplementaries)&&h.supplementaries.length?`<div class="notes-box">📎 Supplementary: cost ${fmtMoney(suppC)} + upsell ${fmtMoney(suppU)} — ${h.supplementaries.map(s=>{const c=parseFloat(s.cost_amount!=null?s.cost_amount:s.amount)||0;const u=parseFloat(s.upsell_amount)||0;return esc(s.type)+' £'+c.toFixed(2)+(u?'+£'+u.toFixed(2)+' upsell':'')+(s.vat_status==='outside_of_scope'?' (OoS)':'');}).join(', ')}</div>`:''}
       ${h.notes?`<div class="notes-box">${esc(h.notes)}</div>`:''}
@@ -1351,7 +1358,7 @@ async function saveReplacement(){
     end_date:newEndDate,
     cost_per_day:isNaN(newCost)?(old.cost_per_day||null):newCost,
     hire_status:'active',
-    billing_status:'pending',
+    billing_status:hireDirect(old)?'direct':'pending',
     supplementaries:[],
     incoming_invoice_id:null,outgoing_invoice_id:null,
     supplier_ref:null,
