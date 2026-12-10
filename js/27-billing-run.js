@@ -109,7 +109,8 @@ function brSuppRows(h){
     return {key:'s:'+h.id+':'+id,h,acc,s,n,id,amount:brSuppCharge(s),elsewhere:!!s.billed_elsewhere,old:!!(h.end_date&&start&&h.end_date<billAddDays(start,-62)),wait:brSuppWait(h,s)};
   }).filter(Boolean);
 }
-function brOn(r){return brSel[r.key]!==undefined?brSel[r.key]:(r.amount>0&&!r.elsewhere&&!r.old&&!r.wait);}
+function brOn(r){return brSel[r.key]!==undefined?brSel[r.key]:(r.amount>0&&!r.elsewhere&&!r.old&&!r.wait&&!r.dupe);}
+function brReg(h){const r=String(h.vehicle_reg||'').toUpperCase().replace(/\s+/g,'');return /^TBC/.test(r)?'':r;}
 
 async function loadBillRun(){
   const el=document.getElementById('br-body');
@@ -137,6 +138,9 @@ function brGroups(){
   const g={};
   const add=(r,kind)=>{const k=r.h.client_account_id||('name:'+(r.h.customer||'?'));(g[k]=g[k]||{key:k,acc:r.acc,name:(r.acc&&r.acc.company_name)||r.h.customer||'No client',hires:[],supps:[],hidden:[],waiting:[]})[kind].push(r);};
   brHires.forEach(h=>{const r=brHireRow(h);if(r)add(r,'hires');brSuppRows(h).forEach(s=>add(s,(s.elsewhere||s.old)?(brShowOld?'supps':'hidden'):s.wait?(brShowWait?'supps':'waiting'):'supps'));});
+  // The same car on two bookings for the same days (a booking keyed twice, or a swap entered on both): flag both
+  // rows and tick neither, so it cannot go out twice by accident — he picks the right one.
+  Object.values(g).forEach(x=>x.hires.forEach(r=>{const reg=brReg(r.h);if(!reg)return;const o=x.hires.filter(q=>q!==r&&brReg(q.h)===reg&&q.from<=r.to&&r.from<=q.to);if(o.length)r.dupe=o.map(q=>q.h.job_ref||'another booking').join(', ');}));
   return Object.values(g).sort((a,b)=>a.name.localeCompare(b.name));
 }
 function brHiresHtml(){
@@ -150,9 +154,9 @@ function brHiresHtml(){
       <div class="br-head-r"><span>${on.length} line${on.length===1?'':'s'} ticked · <strong>${fmtMoney(tot)}</strong> before VAT</span><button class="btn-primary-modal" ${on.length&&!brBusy?'':'disabled'} onclick="brCreateHires(${brKeyIx(g.key)})">${monthly||nHire<2?'Create draft invoice':'Create '+nHire+' draft invoices'}</button></div></div>`;
     if(g.hires.length)html+=`<table class="bill-table br-table"><thead><tr><th></th><th>Vehicle</th><th>Driver</th><th>From</th><th>To</th><th class="num">Days</th><th class="num">Rate / day</th><th class="num">Amount</th><th>Already invoiced to</th></tr></thead><tbody>${g.hires.map(r=>`<tr class="${brOn(r)?'':'off'}">
         <td><input type="checkbox" ${brOn(r)?'checked':''} onchange="brTick('${r.key}',this.checked)"></td>
-        <td><strong>${esc(r.h.vehicle_reg||'—')}</strong><div class="sub">${esc(r.h.job_ref||'')}${r.h.supplier?' · '+esc(r.h.supplier):''}</div>${typeof smBillHire==='function'?smBillHire(r.h):''}</td><td>${esc(r.h.driver||'—')}</td>
+        <td><strong>${esc(r.h.vehicle_reg||'—')}</strong><div class="sub">${esc(r.h.job_ref||'')}${r.h.supplier?' · '+esc(r.h.supplier):''}</div>${typeof smBillHire==='function'?smBillHire(r.h):''}${r.dupe?`<div class="sub warn">Same car and days as ${esc(r.dupe)} — tick only one</div>`:''}</td><td>${esc(r.h.driver||'—')}</td>
         <td>${fmtUK(r.from)}${r.first?'<div class="sub">delivery</div>':''}</td>
-        <td><input type="date" class="br-in" value="${r.to}" min="${r.from}" onchange="brSetTo('${r.h.id}',this.value)">${r.final?`<div class="sub">last day of hire</div>${r.end.note?`<div class="sub${r.end.check?' warn':''}">${esc(r.end.note)}</div>`:''}`:r.h.end_date?'':'<div class="sub">still out</div>'}</td>
+        <td><input type="date" class="br-in" value="${r.to}" min="${r.from}" onchange="brSetTo('${r.h.id}',this.value)">${r.final?`<div class="sub">last day of hire</div>${r.end.note?`<div class="sub${r.end.check?' warn':''}">${esc(r.end.note)}</div>`:''}`:r.h.end_date?'':r.h.hire_status==='offhired'?'<div class="sub warn">marked off-hired but no end date — check the booking</div>':'<div class="sub">still out</div>'}</td>
         <td class="num">${r.days}</td>
         <td class="num"><input class="br-in br-rate" inputmode="decimal" value="${r.rate.toFixed(2)}" onchange="brSetRate('${r.h.id}',this.value)">${r.rate?'':'<div class="sub warn">no day rate</div>'}</td>
         <td class="num"><strong>${fmtMoney(r.amount)}</strong><div class="sub">${r.h.vat_status==='outside_of_scope'?'no VAT':'+ VAT'}</div></td>
