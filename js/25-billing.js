@@ -207,9 +207,12 @@ function billRenderLines(){
       <select class="bill-line-vat" onchange="billChanged()"${ro?' disabled':''}><option value="standard"${l.vat_code!=='outside'?' selected':''}>VAT 20%</option><option value="outside"${l.vat_code==='outside'?' selected':''}>No VAT</option></select>
       ${ro?'':`<span class="bill-line-btns"><button title="Move up" onclick="billMoveLine(${l._k},-1)"${n===0?' disabled':''}>↑</button><button title="Move down" onclick="billMoveLine(${l._k},1)"${n===billEdit.lines.length-1?' disabled':''}>↓</button><button title="Remove line" onclick="billRemoveLine(${l._k})">✕</button></span>`}
     </div>`;}).join('')||'<div class="bill-empty">No lines yet.</div>';
-  billShowTotals();
+  billShowTotals();billGrowAll(el);
 }
-function billLineGrow(t){t.rows=Math.max(1,t.value.split('\n').length);}
+// A text box is as tall as what is in it: long wording wraps and the box grows, it is never clipped.
+function billLineGrow(t){if(!t||!t.offsetParent)return;t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px';}
+function billGrowAll(root){requestAnimationFrame(()=>{(root||document).querySelectorAll('.bill-line textarea,textarea.bill-grow').forEach(billLineGrow);});}
+window.addEventListener('resize',()=>{clearTimeout(window._billGrowT);window._billGrowT=setTimeout(()=>billGrowAll(),120);});
 // Pull what is on screen back into billEdit (the form is the source while editing).
 function billRead(){
   if(!billEdit)return;const i=billEdit.inv,g=id=>{const e=document.getElementById(id);return e?e.value:'';};

@@ -630,7 +630,7 @@ function clearMovementForm(){
   document.getElementById('mv-status').value='quoted';
   document.getElementById('mv-mileage-source').value='manual';
   document.getElementById('mv-vat-pct').value='20';
-  document.getElementById('mv-fuel-markup-pct').value='20';
+  document.getElementById('mv-fuel-markup-pct').value='0';
   movementSupps=[];renderMovementSupps();
   document.getElementById('mv-reconciliation').style.display='none';
   document.getElementById('mv-delete-btn').style.display='none';
@@ -676,7 +676,7 @@ function openEditMovement(id){
   window._mvLastDriverName=m.driver_name||'';
   f('mv-mileage',m.mileage);f('mv-drive-time',m.drive_time_minutes);f('mv-mileage-source',m.mileage_source||'manual');
   f('mv-markup',m.markup_flat);f('mv-override',m.price_override);f('mv-vat-pct',m.vat_total!=null&&m.quote_total!=null&&parseFloat(m.quote_total)>parseFloat(m.vat_total)?(parseFloat(m.vat_total)/(parseFloat(m.quote_total)-parseFloat(m.vat_total))*100).toFixed(1):'20');
-  f('mv-actual-fuel',m.actual_fuel_cost);f('mv-fuel-markup-pct',m.fuel_markup_pct||'20');
+  f('mv-actual-fuel',m.actual_fuel_cost);f('mv-fuel-markup-pct',m.fuel_markup_pct!=null?String(m.fuel_markup_pct):'0');
   f('mv-notes',m.notes);f('mv-internal-notes',m.internal_notes);
   movementSupps=Array.isArray(m.supplementaries)?m.supplementaries.map(x=>({...x})):[];
   renderMovementSupps();
