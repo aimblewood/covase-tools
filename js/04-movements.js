@@ -1168,7 +1168,7 @@ async function saveMovement(){
   if(window._pendingMvDriverContact){const _r=await createContactFromDynamics(window._pendingMvDriverContact,accountId);if(_r)window._pendingMvDriverContact=null;}
   const cleanSupps=movementSupps
     .filter(s=>(mvSuppCost(s)||mvSuppUpsell(s)))
-    .map(s=>({type:s.type||'Other',cost_amount:mvSuppCost(s),upsell_amount:mvSuppUpsell(s),vat_status:s.vat_status||'full',notes:(s.notes||'').trim()||null}));
+    .map(s=>{const o={type:s.type||'Other',cost_amount:mvSuppCost(s),upsell_amount:mvSuppUpsell(s),vat_status:s.vat_status||'full',notes:(s.notes||'').trim()||null};if(s.id)o.id=s.id;if(s.src)o.src=s.src;return o;}); // id / src: the supplier invoice line an extra came from (30-supplier-matching.js)
   const t=calcMovementTotals();
   const status=document.getElementById('mv-status').value;
   let actualFuel=parseFloat(document.getElementById('mv-actual-fuel').value);if(isNaN(actualFuel))actualFuel=null;

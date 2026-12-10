@@ -12,6 +12,9 @@
 //    invoice in Invoices, each line pointing back at this supplier invoice
 //    (covase_sales_invoice_lines.purchase_invoice_id), so "rebilled" is read
 //    from the invoice lines, never ticked by hand.
+//  • A line can instead be matched to the booking or movement it is for
+//    (30-supplier-matching.js): the job is then checked against the supplier's
+//    figures here and billed from Ready to bill, not rebilled a second time.
 let allInvoices=[],siFilter='todo',siEdit=null,_siKey=0,siBusy=0;
 const SI_STATUS={pending:'To check',approved:'Approved',flagged:'Query',rejected:'Rejected'};
 
@@ -49,25 +52,29 @@ async function loadSupplierInvoices(){
 function siRebills(id){return [...new Set(billLinksFor('purchase_invoice_id',id).map(l=>l.invoice_id))].map(billInv).filter(Boolean);}
 function siLines(r){
   const src=Array.isArray(r.line_items)?r.line_items:[];
-  return src.map(l=>({description:l.description||l.desc||'',net:l.net!=null?l.net:(l.amt!=null?l.amt:l.amount),vat_exempt:!!(l.vat_exempt||l.vatExempt),registration:l.registration||null,driver:l.driver||null,period_from:l.period_from||null,period_to:l.period_to||null}));
+  return src.map((l,n)=>({id:l.id||('ln'+n),description:l.description||l.desc||'',net:l.net!=null?l.net:(l.amt!=null?l.amt:l.amount),vat_exempt:!!(l.vat_exempt||l.vatExempt),registration:l.registration||null,driver:l.driver||null,period_from:siIso(l.period_from),period_to:siIso(l.period_to),
+    quantity:l.quantity!=null?l.quantity:null,unit_price:l.unit_price!=null?l.unit_price:null,reference:l.reference||null,job_ref:l.job_ref||null,match:l.match===undefined?undefined:(l.match&&l.match.id?Object.assign({},l.match):null)}));
 }
 function siSetFilter(f){siFilter=f;renderSupplierInvoices();}
 function renderSupplierInvoices(){
   const el=document.getElementById('si-list');if(!el)return;
+  if(typeof smDirty==='function')smDirty();
   const rb=r=>siRebills(r.id),month=billToday().slice(0,7),set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
-  const todo=allInvoices.filter(r=>r.status==='pending'||r.status==='flagged'),toRebill=allInvoices.filter(r=>r.status==='approved'&&!rb(r).length&&!r.sub_category),done=allInvoices.filter(r=>rb(r).length),mon=allInvoices.filter(r=>String(r.invoice_date||r.created_at||'').slice(0,7)===month&&r.status!=='rejected');
+  const onJob=r=>typeof smAllMatched==='function'&&smAllMatched(r),anyJob=r=>typeof smRefsOf==='function'&&smRefsOf(r).length>0; // billed through the job, not rebilled from here
+  const todo=allInvoices.filter(r=>r.status==='pending'||r.status==='flagged'),toRebill=allInvoices.filter(r=>r.status==='approved'&&!rb(r).length&&!r.sub_category&&!onJob(r)),done=allInvoices.filter(r=>rb(r).length),mon=allInvoices.filter(r=>String(r.invoice_date||r.created_at||'').slice(0,7)===month&&r.status!=='rejected');
   set('ssi-todo',todo.length);set('ssi-rebill',toRebill.length);set('ssi-done',done.length);set('ssi-done-sub',done.length?fmtMoney(done.reduce((s,r)=>s+(Number(r.subtotal)||0),0))+' of supplier cost':'');
   set('ssi-month',fmtMoney(mon.reduce((s,r)=>s+(Number(r.total)||0),0)));set('ssi-month-sub',mon.length+' invoice'+(mon.length===1?'':'s')+', inc. VAT');
-  const F=[['todo','To check'],['rebill','To rebill'],['done','Rebilled'],['norebill','Not for rebilling'],['all','Everything']];
-  document.getElementById('si-filters').innerHTML=F.map(([k,l])=>`<button class="bill-chip${siFilter===k?' on':''}" onclick="siSetFilter('${k}')">${l}</button>`).join('');
+  const F=[['todo','To check'],['rebill','To rebill'],['done','Rebilled'],['jobs','Matched to a job'],['norebill','Not for rebilling'],['all','Everything'],['gaps','Jobs without a supplier invoice']];
+  document.getElementById('si-filters').innerHTML=F.map(([k,l])=>`<button class="bill-chip${siFilter===k?' on':''}${k==='gaps'?' sm-gap-chip':''}" onclick="siSetFilter('${k}')">${l}</button>`).join('');
+  if(siFilter==='gaps'&&typeof smGapsHtml==='function'){el.innerHTML=smGapsHtml();return;}
   const q=(document.getElementById('si-search').value||'').trim().toLowerCase();
-  let rows=allInvoices.filter(r=>siFilter==='all'||(siFilter==='todo'&&(r.status==='pending'||r.status==='flagged'))||(siFilter==='rebill'&&r.status==='approved'&&!rb(r).length&&!r.sub_category)||(siFilter==='done'&&rb(r).length)||(siFilter==='norebill'&&r.sub_category==='no_rebill'));
-  if(q)rows=rows.filter(r=>[r.vendor,r.invoice_number,r.description,r.customer_po,r.email_subject].join(' ').toLowerCase().includes(q));
+  let rows=allInvoices.filter(r=>siFilter==='all'||(siFilter==='todo'&&(r.status==='pending'||r.status==='flagged'))||(siFilter==='rebill'&&r.status==='approved'&&!rb(r).length&&!r.sub_category&&!onJob(r))||(siFilter==='done'&&rb(r).length)||(siFilter==='jobs'&&anyJob(r))||(siFilter==='norebill'&&r.sub_category==='no_rebill'));
+  if(q)rows=rows.filter(r=>[r.vendor,r.invoice_number,r.description,r.customer_po,r.email_subject].concat(typeof smRefsOf==='function'?smRefsOf(r).map(m=>m.ref):[]).join(' ').toLowerCase().includes(q));
   if(!rows.length){el.innerHTML=`<div class="empty-state">${allInvoices.length?'Nothing here.':'No supplier invoices logged yet. Add a PDF to start.'}</div>`;return;}
-  el.innerHTML=`<table class="bill-table"><thead><tr><th>Received</th><th>Supplier</th><th>Their number</th><th>Invoice date</th><th>What for</th><th class="num">Net</th><th class="num">VAT</th><th class="num">Total</th><th>Status</th><th>Rebilled on</th></tr></thead><tbody>${rows.map(r=>{
-    const on=rb(r);
-    return `<tr onclick="siOpen('${esc(r.id)}')"><td>${fmtUK(String(r.received_at||r.created_at||'').slice(0,10))}</td><td><strong>${esc(r.vendor||'—')}</strong></td><td>${esc(r.invoice_number||'—')}</td><td>${r.invoice_date?fmtUK(r.invoice_date):'—'}</td><td class="sub">${esc(String(r.description||'').slice(0,90))}</td><td class="num">${fmtMoney(r.subtotal)}</td><td class="num">${fmtMoney(r.vat_amount)}</td><td class="num"><strong>${fmtMoney(r.total)}</strong></td>
-      <td><span class="badge si-st-${r.status}">${r._reading?'Reading…':SI_STATUS[r.status]||r.status}</span>${r.parse_error?'<div class="sub warn">could not be read</div>':''}</td><td>${on.length?on.map(i=>`<span class="badge badge-sm">${esc(billNo(i))}</span>`).join(' '):r.sub_category==='no_rebill'?'<span class="sub">not for rebilling</span>':'—'}</td></tr>`;}).join('')}</tbody></table>`;
+  el.innerHTML=`<table class="bill-table"><thead><tr><th>Received</th><th>Supplier</th><th>Their number</th><th>Invoice date</th><th>What for</th><th class="num">Net</th><th class="num">VAT</th><th class="num">Total</th><th>Status</th><th>Billed to client on</th></tr></thead><tbody>${rows.map(r=>{
+    const on=rb(r).concat(typeof smJobInvoices==='function'?smJobInvoices(r).filter(i=>!rb(r).includes(i)):[]);
+    return `<tr onclick="siOpen('${esc(r.id)}')"><td>${fmtUK(String(r.received_at||r.created_at||'').slice(0,10))}</td><td><strong>${esc(r.vendor||'—')}</strong></td><td>${esc(r.invoice_number||'—')}</td><td>${r.invoice_date?fmtUK(r.invoice_date):'—'}</td><td class="sub">${esc(String(r.description||'').slice(0,90))}${typeof smListCell==='function'?smListCell(r):''}</td><td class="num">${fmtMoney(r.subtotal)}</td><td class="num">${fmtMoney(r.vat_amount)}</td><td class="num"><strong>${fmtMoney(r.total)}</strong></td>
+      <td><span class="badge si-st-${r.status}">${r._reading?'Reading…':SI_STATUS[r.status]||r.status}</span>${r.parse_error?'<div class="sub warn">could not be read</div>':''}</td><td>${on.length?on.map(i=>`<span class="badge badge-sm">${esc(billNo(i))}</span>`).join(' '):r.sub_category==='no_rebill'?'<span class="sub">not for rebilling</span>':anyJob(r)?'<span class="sub">through the job — not billed yet</span>':'—'}</td></tr>`;}).join('')}</tbody></table>`;
 }
 
 // ── Adding ──
@@ -140,10 +147,11 @@ async function siOpen(id){
   const r=allInvoices.find(x=>x.id===id);if(!r)return;
   siEdit={row:Object.assign({},r),lines:siLines(r).map(l=>Object.assign({_k:++_siKey},l)),pdf:null,rebill:false};
   siShow();document.getElementById('si-modal').classList.add('open');
+  if(typeof smOnOpen==='function')smOnOpen(id); // the jobs it might be for load in the background, then the lines are offered a match
   const fr=document.getElementById('si-prev');fr.removeAttribute('src');
   try{const p=await siPdfUrl(r);if(siEdit&&siEdit.row.id===id){siEdit.pdf=p;if(p)fr.src=p.url+'#view=FitH';document.getElementById('si-prev-note').textContent=p?'The supplier\'s PDF':'No PDF with this one';document.getElementById('si-prev-open').style.display=p?'':'none';}}catch(e){}
 }
-function siClose(){document.getElementById('si-modal').classList.remove('open');siEdit=null;}
+function siClose(){document.getElementById('si-modal').classList.remove('open');siEdit=null;if(typeof smPickK!=='undefined')smPickK=null;}
 function siOpenPdf(){if(siEdit&&siEdit.pdf)window.open(siEdit.pdf.url,'_blank');}
 function siShow(){
   const r=siEdit.row,v=k=>esc(r[k]==null?'':r[k]),on=siRebills(r.id),notes=(r.read_data&&Array.isArray(r.read_data.notes)?r.read_data.notes:[]).filter(Boolean);
@@ -174,13 +182,14 @@ function siShow(){
     <div class="form-section-label" style="display:flex;justify-content:space-between;align-items:center"><span>Lines</span><button class="btn btn-edit" onclick="siAddLine()">+ Add line</button></div>
     <div id="si-lines"></div>
     <div class="bill-totals" id="si-check"></div>
+    <div id="si-match"></div>
     <div class="form-field"><label>Notes</label><textarea id="sf-notes" rows="2">${v('notes')}</textarea></div>
     <div id="si-rebill"></div>`;
   siRenderLines();siFoot();if(siEdit.rebill)siRebillShow();
 }
 function siRenderLines(){
   document.getElementById('si-lines').innerHTML=siEdit.lines.map(l=>`<div class="bill-line" data-k="${l._k}">
-    <div class="bill-line-desc"><textarea rows="1" placeholder="Description" oninput="billLineGrow(this)">${esc(l.description||'')}</textarea>${l.registration||l.driver||l.period_from?`<div class="bill-line-tag">${esc([l.registration,l.driver,l.period_from?fmtUK(l.period_from)+(l.period_to?' – '+fmtUK(l.period_to):''):''].filter(Boolean).join(' · '))}</div>`:''}</div>
+    <div class="bill-line-desc"><textarea rows="1" placeholder="Description" oninput="billLineGrow(this)">${esc(l.description||'')}</textarea>${l.registration||l.driver||l.period_from?`<div class="bill-line-tag">${esc([l.registration,l.driver,l.period_from?fmtUK(l.period_from)+(l.period_to?' – '+fmtUK(l.period_to):''):''].filter(Boolean).join(' · '))}</div>`:''}${typeof smLineHtml==='function'?smLineHtml(l):''}</div>
     <input class="bill-line-amt" inputmode="decimal" placeholder="0.00" value="${l.net==null||l.net===''?'':Number(l.net).toFixed(2)}" oninput="siCheck()">
     <select class="bill-line-vat" onchange="siCheck()"><option value="0"${l.vat_exempt?'':' selected'}>VAT 20%</option><option value="1"${l.vat_exempt?' selected':''}>No VAT</option></select>
     <span class="bill-line-btns"><button title="Remove line" onclick="siRemoveLine(${l._k})">✕</button></span></div>`).join('')||'<div class="bill-empty">No lines. Add them if you want to rebill line by line; otherwise the net total is used as one line.</div>';
@@ -194,12 +203,13 @@ function siReadForm(){
 // Do the lines add up to the net? Shown, never "fixed".
 function siCheck(){
   if(!siEdit)return;siReadForm();const sum=billR2(siEdit.lines.reduce((s,l)=>s+(Number(l.net)||0),0)),net=siEdit.row.subtotal,el=document.getElementById('si-check');
+  if(typeof smRender==='function')smRender();
   if(!siEdit.lines.length){el.innerHTML='';return;}
   const ok=net==null||Math.abs(sum-net)<.011;
   el.innerHTML=`<span>Lines add up to <strong>${fmtMoney(sum)}</strong></span>${ok?'':`<span class="warn">Net on the invoice is ${fmtMoney(net)} — ${fmtMoney(Math.abs(sum-net))} ${sum>net?'over':'short'}</span>`}`;
   if(siEdit.rebill)siRebillCalc();
 }
-function siAddLine(){siReadForm();siEdit.lines.push({_k:++_siKey,description:'',net:null,vat_exempt:false});siRenderLines();}
+function siAddLine(){siReadForm();siEdit.lines.push({_k:++_siKey,id:'ln-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),description:'',net:null,vat_exempt:false});siRenderLines();}
 function siRemoveLine(k){siReadForm();siEdit.lines=siEdit.lines.filter(l=>l._k!==k);siRenderLines();}
 function siFoot(){
   const r=siEdit.row,B=(l,fn,c)=>`<button class="${c||'btn-secondary-modal'}" onclick="${fn}">${l}</button>`,on=siRebills(r.id);
@@ -209,11 +219,13 @@ function siFoot(){
 function siBody(){
   const r=siEdit.row;
   return {vendor:r.vendor,supplier_account_id:r.supplier_account_id,invoice_number:r.invoice_number,invoice_date:r.invoice_date,due_date:r.due_date,customer_po:r.customer_po,subtotal:r.subtotal,vat_amount:r.vat_amount,total:r.total,payment_terms:r.payment_terms,description:r.description,notes:r.notes,status:r.status,sub_category:r.sub_category||null,updated_at:new Date().toISOString(),
-    line_items:siEdit.lines.filter(l=>String(l.description||'').trim()||l.net!=null).map(l=>({description:l.description,net:l.net,vat_exempt:!!l.vat_exempt,registration:l.registration||null,driver:l.driver||null,period_from:l.period_from||null,period_to:l.period_to||null}))};
+    line_items:siEdit.lines.filter(l=>String(l.description||'').trim()||l.net!=null).map(l=>{const o={id:l.id,description:l.description,net:l.net,vat_exempt:!!l.vat_exempt,registration:l.registration||null,driver:l.driver||null,period_from:l.period_from||null,period_to:l.period_to||null,quantity:l.quantity!=null?l.quantity:null,unit_price:l.unit_price!=null?l.unit_price:null,reference:l.reference||null,job_ref:l.job_ref||null};
+      // Saving is the person's say-so: the "matched automatically" mark goes. null = looked at, not for a job.
+      if(l.match&&l.match.id){o.match={kind:l.match.kind,id:l.match.id,part:l.match.part,ref:l.match.ref||''};if(l.match.supp)o.match.supp=l.match.supp;}else if(l.match===null)o.match=null;return o;})};
 }
 async function siSave(status,quiet){
   siReadForm();const r=siEdit.row;if(status)r.status=status;
-  try{const row=(await sbReq('covase_invoices?id=eq.'+r.id,{method:'PATCH',body:siBody()}))[0];const n=allInvoices.findIndex(x=>x.id===r.id);if(row&&n>=0)allInvoices[n]=row;if(row)siEdit.row=Object.assign({},row);
+  try{const row=(await sbReq('covase_invoices?id=eq.'+r.id,{method:'PATCH',body:siBody()}))[0];const n=allInvoices.findIndex(x=>x.id===r.id);if(row&&n>=0)allInvoices[n]=row;if(row)siEdit.row=Object.assign({},row);siEdit.lines.forEach(l=>{if(l.match)delete l.match.auto;});
     renderSupplierInvoices();if(typeof updateBadges==='function')updateBadges();if(!quiet){toast(status==='approved'?'Approved':status==='flagged'?'Marked as a query':'Saved','success');siShow();}return true;}
   catch(e){toast('Could not save — '+billErr(e),'error');return false;}
 }
@@ -237,7 +249,9 @@ function siRebillLines(){
   return ls.length?ls:[{_k:0,description:siEdit.row.description||('Recharge of '+(siEdit.row.vendor||'supplier')+' invoice '+(siEdit.row.invoice_number||'')),net:siEdit.row.subtotal||0,vat_exempt:!(Number(siEdit.row.vat_amount)>0)&&siEdit.row.vat_amount!=null}];
 }
 function siRebillShow(){
-  const st=siEdit.rb=siEdit.rb||{account:'',markup:'',unit:'pct',off:{}};
+  if(!siEdit.rb){siReadForm();const off={};siEdit.lines.forEach(l=>{if(l.match&&l.match.id)off[l._k]=true;}); // matched lines are billed through their job
+    siEdit.rb={account:typeof smClientOf==='function'?smClientOf(siEdit.lines):'',markup:'',unit:'pct',off};}
+  const st=siEdit.rb;
   document.getElementById('si-rebill').innerHTML=`<div class="form-section-label">Rebill to a client</div>
     <div class="form-row trio">
       <div class="form-field"><label>Client</label><select id="rb-account" onchange="siEdit.rb.account=this.value;siRebillCalc()">${lsAccountOptions(['client'],st.account,'— choose —')}</select></div>
@@ -256,7 +270,7 @@ function siRebillCharges(){
 }
 function siRebillCalc(){
   const el=document.getElementById('rb-table');if(!el||!siEdit.rb)return;const rows=siRebillCharges(),on=rows.filter(r=>r.ticked),cost=on.reduce((s,r)=>s+r.cost,0),charge=on.reduce((s,r)=>s+r.charge,0);
-  el.innerHTML=`<table class="bill-table br-table"><thead><tr><th></th><th>Line</th><th class="num">Supplier cost</th><th class="num">Client is charged</th><th>VAT</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.ticked?'':'off'}"><td><input type="checkbox" ${r.ticked?'checked':''} onchange="siEdit.rb.off[${r.l._k}]=!this.checked;siRebillCalc()"></td><td>${esc(r.l.description||'')}</td><td class="num">${fmtMoney(r.cost)}</td><td class="num"><strong>${fmtMoney(r.charge)}</strong></td><td>${r.l.vat_exempt?'No VAT':'+ VAT'}</td></tr>`).join('')}
+  el.innerHTML=`<table class="bill-table br-table"><thead><tr><th></th><th>Line</th><th class="num">Supplier cost</th><th class="num">Client is charged</th><th>VAT</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.ticked?'':'off'}"><td><input type="checkbox" ${r.ticked?'checked':''} onchange="siEdit.rb.off[${r.l._k}]=!this.checked;siRebillCalc()"></td><td>${esc(r.l.description||'')}${r.l.match&&r.l.match.id?`<div class="sub">matched to ${esc(r.l.match.ref||'a job')} — normally billed through the job; tick only for a charge that came after the job was invoiced</div>`:''}</td><td class="num">${fmtMoney(r.cost)}</td><td class="num"><strong>${fmtMoney(r.charge)}</strong></td><td>${r.l.vat_exempt?'No VAT':'+ VAT'}</td></tr>`).join('')}
     <tr class="tot"><td></td><td>${on.length} line${on.length===1?'':'s'}</td><td class="num">${fmtMoney(cost)}</td><td class="num"><strong>${fmtMoney(charge)}</strong></td><td>${charge-cost?'margin '+fmtMoney(charge-cost):'at cost'}</td></tr></tbody></table>`;
 }
 async function siRebillCreate(){
@@ -267,7 +281,7 @@ async function siRebillCreate(){
   if(!(await siSave(siEdit.row.status==='pending'?'approved':null,true)))return;
   try{
     const r=siEdit.row,id=await billCreateDraft(Object.assign(billAccountDefaults(acc),{title:(r.description||'Recharge')+(r.vendor?' ('+r.vendor+')':''),source:'rebill',source_ref:{purchase_invoice_id:r.id}}),
-      rows.map(x=>({line_type:'rebill',purchase_invoice_id:r.id,description:x.l.description||r.description||'Recharge',amount:x.charge,cost_amount:x.cost,vat_code:x.l.vat_exempt?'outside':'standard',period_from:x.l.period_from||null,period_to:x.l.period_to||null,meta:{reg:x.l.registration||'',driver:x.l.driver||'',supplier:r.vendor||'',supplier_invoice:r.invoice_number||''}})));
+      rows.map(x=>({line_type:'rebill',purchase_invoice_id:r.id,description:x.l.description||r.description||'Recharge',amount:x.charge,cost_amount:x.cost,vat_code:x.l.vat_exempt?'outside':'standard',period_from:x.l.period_from||null,period_to:x.l.period_to||null,meta:Object.assign({reg:x.l.registration||'',driver:x.l.driver||'',supplier:r.vendor||'',supplier_invoice:r.invoice_number||''},x.l.match&&x.l.match.id?{job_ref:x.l.match.ref||'',job_kind:x.l.match.kind,job_id:x.l.match.id}:{})})));
     await loadBillingData();siClose();renderSupplierInvoices();toast('Draft invoice created — check the wording, then issue','success');billOpen(id);
   }catch(e){toast('Could not create the draft — '+billErr(e),'error');}
 }

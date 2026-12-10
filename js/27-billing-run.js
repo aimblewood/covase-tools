@@ -150,7 +150,7 @@ function brHiresHtml(){
       <div class="br-head-r"><span>${on.length} line${on.length===1?'':'s'} ticked · <strong>${fmtMoney(tot)}</strong> before VAT</span><button class="btn-primary-modal" ${on.length&&!brBusy?'':'disabled'} onclick="brCreateHires(${brKeyIx(g.key)})">${monthly||nHire<2?'Create draft invoice':'Create '+nHire+' draft invoices'}</button></div></div>`;
     if(g.hires.length)html+=`<table class="bill-table br-table"><thead><tr><th></th><th>Vehicle</th><th>Driver</th><th>From</th><th>To</th><th class="num">Days</th><th class="num">Rate / day</th><th class="num">Amount</th><th>Already invoiced to</th></tr></thead><tbody>${g.hires.map(r=>`<tr class="${brOn(r)?'':'off'}">
         <td><input type="checkbox" ${brOn(r)?'checked':''} onchange="brTick('${r.key}',this.checked)"></td>
-        <td><strong>${esc(r.h.vehicle_reg||'—')}</strong><div class="sub">${esc(r.h.job_ref||'')}${r.h.supplier?' · '+esc(r.h.supplier):''}</div></td><td>${esc(r.h.driver||'—')}</td>
+        <td><strong>${esc(r.h.vehicle_reg||'—')}</strong><div class="sub">${esc(r.h.job_ref||'')}${r.h.supplier?' · '+esc(r.h.supplier):''}</div>${typeof smBillHire==='function'?smBillHire(r.h):''}</td><td>${esc(r.h.driver||'—')}</td>
         <td>${fmtUK(r.from)}${r.first?'<div class="sub">delivery</div>':''}</td>
         <td><input type="date" class="br-in" value="${r.to}" min="${r.from}" onchange="brSetTo('${r.h.id}',this.value)">${r.final?`<div class="sub">last day of hire</div>${r.end.note?`<div class="sub${r.end.check?' warn':''}">${esc(r.end.note)}</div>`:''}`:r.h.end_date?'':'<div class="sub">still out</div>'}</td>
         <td class="num">${r.days}</td>
@@ -225,7 +225,7 @@ function brMoveLines(m){
   const a=m.pickup_town||m.pickup_postcode||'',b=m.dropoff_town||m.dropoff_postcode||'';
   const lines=[{line_type:'movement',movement_id:m.id,description:`Collection / Delivery – ${m.vehicle_reg||'vehicle'}${a||b?` from ${a||'?'} to ${b||'?'}`:''}${m.driver_name?' – '+m.driver_name:''}${m.customer_reference?'\nYour reference: '+m.customer_reference:''}`,amount:job,vat_code:'standard',period_from:m.movement_date||null,period_to:m.movement_date||null,meta}];
   (Array.isArray(m.supplementaries)?m.supplementaries:[]).forEach(s=>{const up=parseFloat(s.upsell_amount),amt=billR2(!isNaN(up)?up:(parseFloat(s.cost_amount)||0));if(!amt)return;
-    lines.push({line_type:'movement_supp',movement_id:m.id,description:(s.type||'Additional charge')+(s.notes?' – '+s.notes:''),amount:amt,vat_code:brVat(s.vat_status),cost_amount:billR2(parseFloat(s.cost_amount)||0),meta});});
+    lines.push({line_type:'movement_supp',movement_id:m.id,description:/^other$/i.test(s.type||'')&&s.notes?s.notes:(s.type||'Additional charge')+(s.notes?' – '+s.notes:''),amount:amt,vat_code:brVat(s.vat_status),cost_amount:billR2(parseFloat(s.cost_amount)||0),meta});});
   const fuel=Number(m.actual_fuel_cost)||0;
   if(fuel>0){const mk=m.fuel_markup_amount!=null?Number(m.fuel_markup_amount):fuel*(Number(m.fuel_markup_pct)||0)/100;lines.push({line_type:'movement_fuel',movement_id:m.id,description:'Fuel',amount:billR2(fuel+mk),vat_code:'standard',cost_amount:billR2(fuel),meta});}
   return lines;
@@ -234,15 +234,15 @@ function brMoveRows(){return brPoolM().filter(m=>!billLinks.some(l=>l.movement_i
 function brMovesHtml(){
   const g={};brMoveRows().forEach(r=>{const k=r.m.client_account_id||('name:'+(r.m.customer||'?'));(g[k]=g[k]||{key:k,acc:r.acc,name:(r.acc&&r.acc.company_name)||r.m.customer||'No client',rows:[]}).rows.push(r);});
   const groups=Object.values(g).sort((a,b)=>a.name.localeCompare(b.name));
-  let html=`<div class="notes-box">Movements at <strong>Awaiting invoice</strong> that are not on an invoice yet. Each draft carries the job price, any extra charges and fuel with its markup, exactly as on the movement. Issuing the invoice moves the job to Invoiced.</div>`;
+  let html=`<div class="notes-box">Movements at <strong>Awaiting invoice</strong> that are not on an invoice yet. Each draft carries the job price, any extra charges and fuel with its markup, exactly as on the movement. The last column shows the supplier's own invoice for the job once it has been logged under Supplier invoices and matched. Issuing the invoice moves the job to Invoiced.</div>`;
   if(!groups.length)return html+'<div class="empty-state">No movements are waiting to be invoiced.</div>';
   groups.forEach(gr=>{
     const on=gr.rows.filter(brOn),tot=on.reduce((s,r)=>s+r.amount,0);
     html+=`<div class="br-client"><div class="br-head"><div><strong>${esc(gr.name)}</strong></div><div class="br-head-r"><span>${on.length} ticked · <strong>${fmtMoney(tot)}</strong> before VAT</span>
       ${on.length>1?`<button class="btn-secondary-modal" ${brBusy?'disabled':''} onclick="brCreateMoves(${brKeyIx(gr.key)},true)">One invoice for all ${on.length}</button>`:''}<button class="btn-primary-modal" ${on.length&&!brBusy?'':'disabled'} onclick="brCreateMoves(${brKeyIx(gr.key)},false)">${on.length>1?'Create '+on.length+' draft invoices':'Create draft invoice'}</button></div></div>
-      <table class="bill-table br-table"><thead><tr><th></th><th>Job</th><th>Date</th><th>Vehicle</th><th>Journey</th><th class="num">Job</th><th class="num">Extras</th><th class="num">Fuel</th><th class="num">Total</th></tr></thead><tbody>${gr.rows.map(r=>{const m=r.m,part=t=>r.lines.filter(l=>l.line_type===t).reduce((s,l)=>s+l.amount,0);
+      <table class="bill-table br-table"><thead><tr><th></th><th>Job</th><th>Date</th><th>Vehicle</th><th>Journey</th><th class="num">Job</th><th class="num">Extras</th><th class="num">Fuel</th><th class="num">Total</th><th>Supplier's invoice</th></tr></thead><tbody>${gr.rows.map(r=>{const m=r.m,part=t=>r.lines.filter(l=>l.line_type===t).reduce((s,l)=>s+l.amount,0);
         return `<tr class="${brOn(r)?'':'off'}"><td><input type="checkbox" ${brOn(r)?'checked':''} onchange="brTick('${r.key}',this.checked)"></td><td><strong>${esc(m.job_ref||'')}</strong></td><td>${m.movement_date?fmtUK(m.movement_date):'—'}</td><td>${esc(m.vehicle_reg||'—')}<div class="sub">${esc(m.vehicle_makemodel||'')}</div></td><td>${esc(m.pickup_town||m.pickup_postcode||'?')} to ${esc(m.dropoff_town||m.dropoff_postcode||'?')}</td>
-        <td class="num">${fmtMoney(part('movement'))}</td><td class="num">${fmtMoney(part('movement_supp'))}</td><td class="num">${part('movement_fuel')?fmtMoney(part('movement_fuel')):'<span class="warn">none entered</span>'}</td><td class="num"><strong>${fmtMoney(r.amount)}</strong></td></tr>`;}).join('')}</tbody></table></div>`;
+        <td class="num">${fmtMoney(part('movement'))}</td><td class="num">${fmtMoney(part('movement_supp'))}</td><td class="num">${part('movement_fuel')?fmtMoney(part('movement_fuel')):'<span class="warn">none entered</span>'}</td><td class="num"><strong>${fmtMoney(r.amount)}</strong></td><td>${typeof smBillCell==='function'?smBillCell(m):''}</td></tr>`;}).join('')}</tbody></table></div>`;
   });
   return html;
 }
