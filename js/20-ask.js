@@ -1,9 +1,12 @@
-// ─── ASK ORBIS — chat assistant, stage 1 (questions only) ───
+// ─── ASK ORBIS — chat assistant, stage 1 (questions + how-to help) ───
 // Floating ✦ button → side panel (desktop) / full screen (phone). Questions go to the
 // Supabase Edge Function ask-orbis, which has Claude look things up under the user's
 // own sign-in (read-only). Mic = browser speech recognition where available (Chrome,
 // Edge, Safari); the phone keyboard's own dictation works everywhere. CVB-/CVM-/CVN-
 // refs in answers open the record. Conversation kept per machine (localStorage).
+// It also answers "how do I…?" from the guide kept beside the function
+// (supabase/functions/ask-orbis/guide.md): the screen, any open window and the open
+// record go with each question, and screen names in an answer open that screen.
 const ASK_KEY='covase_ask_chat';
 let askMsgs=[],askBusy=false,askRec=null,askSpoke=false;
 try{askMsgs=JSON.parse(localStorage.getItem(ASK_KEY)||'[]')||[];}catch(e){askMsgs=[];}
@@ -51,13 +54,13 @@ function askNew(){if(askBusy)return;askSiriOpen=false;askMsgs=[];askSave();askRe
 function askKey(e){if(e.key==='Enter'&&!e.shiftKey&&!IS_TOUCH_ASK()){e.preventDefault();askSend();}}
 function askGrow(t){t.style.height='auto';t.style.height=Math.min(140,t.scrollHeight)+'px';}
 
-const ASK_EXAMPLES=['Which hires end this week?','What\'s on hire for Woodland Trust right now?','Any new fines today?','How many movements are awaiting invoice?'];
+const ASK_EXAMPLES=['Which hires end this week?','What\'s on hire for Woodland Trust right now?','How do I use this screen?','How do I off-hire a car?'];
 function askRender(){
   const b=document.getElementById('ask-body');if(!b)return;
   if(askSiriOpen){askSiriRender();return;}
   if(!askMsgs.length){
     b.innerHTML=`<div class="ask-empty"><div class="ask-empty-t">Ask me about anything in Covase Tools.</div>
-      <div class="ask-empty-s">I can look things up, but I can't change anything yet.</div>
+      <div class="ask-empty-s">I can look things up and show you how to do things. I can't change anything yet.</div>
       <div class="ask-chips">${ASK_EXAMPLES.slice(0,4).map(q=>`<button type="button" class="ask-chip" onclick="askSend(${askH(JSON.stringify(q))})">${askH(q)}</button>`).join('')}</div></div>`;
     return;
   }
@@ -71,6 +74,7 @@ function askRender(){
 function askMd(src){
   const lines=String(src||'').split('\n');let out='',list=null,tbl=null;
   const inline=s=>askH(s)
+    .replace(/\[([^\]\n]{1,60})\]\(go:([a-z0-9-]{1,40})\)/g,(m,t,id)=>askCanGo(id)?`<a href="#" class="ask-ref ask-go-link" title="Open this screen" onclick="event.preventDefault();askGo('${id}')">${t}</a>`:t)
     .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
     .replace(/`([^`]+)`/g,'<code>$1</code>')
     .replace(/(^|[\s(])\*(?!\s)([^*]+?)\*(?=[\s).,;:!?]|$)/g,'$1<em>$2</em>')
@@ -110,14 +114,66 @@ async function askOpenRef(ref){
     }
   }catch(e){toast('Couldn\'t open '+ref,'error');}
 }
-function askContext(){
-  const ctx={view:(typeof currentViewId!=='undefined'?currentViewId:null)};
-  const open=id=>document.getElementById(id)?.classList.contains('open');
+// Screen names in an answer — written by the assistant as [Name](go:screen) — open that screen,
+// but only one this login can see; otherwise the name stays plain text.
+const ASK_GO_GATE={'hires-active':'hires-pipeline','hires-all':'hires-pipeline'};
+function askCanGo(id){
   try{
-    if(open('hire-modal')&&editHireId){const h=(allHires||[]).find(x=>x.id===editHireId);if(h)ctx.record={type:'hire',id:h.id,job_ref:h.job_ref,driver:h.driver,vehicle_reg:h.vehicle_reg};}
-    else if(open('movement-modal')&&editMovementId){const m=(allMovements||[]).find(x=>x.id===editMovementId);if(m)ctx.record={type:'movement',id:m.id,job_ref:m.job_ref,vehicle_reg:m.vehicle_reg};}
-    else if(open('fine-modal')&&editFineId){const f=(allFines||[]).find(x=>x.id===editFineId);if(f)ctx.record={type:'fine',id:f.id,vehicle_reg:f.vehicle_reg,issuer_ref:f.issuer_ref,driver:f.driver_name};}
+    if(id==='new-invoice')return typeof billNew==='function'&&covaseCanSee('new-invoice');
+    return !!document.getElementById('view-'+id)&&covaseCanSee(ASK_GO_GATE[id]||id);
+  }catch(e){return false;}
+}
+function askGo(id){
+  if(!askCanGo(id))return;
+  if(window.innerWidth<=1024)askClose();
+  if(id==='new-invoice'){billNew();return;}
+  window._sbCurrentView=id;
+  showView(id,document.querySelector('.sb-item[data-view="'+id+'"]'));
+}
+// What goes with each question: the screen, any open windows, the open record, and sidebar
+// names that have been changed in the organiser (so answers use the names on this screen).
+function askContext(){
+  const ctx={view:(typeof currentViewId!=='undefined'?currentViewId:null),links:true};
+  const open=id=>document.getElementById(id)?.classList.contains('open');
+  const cut=(v,n)=>v==null?v:String(v).slice(0,n||60);
+  try{
+    if(typeof SB_ITEMS!=='undefined'){
+      if(ctx.view&&SB_ITEMS[ctx.view])ctx.view_name=sbLabel(ctx.view);
+      const names={};Object.keys(SB_ITEMS).forEach(k=>{const n=sbLabel(k);if(n&&n!==SB_ITEMS[k].label)names[k]=cut(n,40);});
+      if(Object.keys(names).length)ctx.names=names;
+    }
   }catch(e){}
+  try{
+    const w=[...document.querySelectorAll('.modal-overlay.open')].slice(-3).map(m=>{
+      const t=m.querySelector('.modal-title');
+      return {id:m.id,title:cut((t?t.textContent:'').replace(/\s+/g,' ').trim(),80)};
+    }).filter(x=>x.id);
+    if(w.length)ctx.windows=w;
+  }catch(e){}
+  try{if(ctx.view==='hires-recharge'&&typeof brTab!=='undefined')ctx.tab=brTab;}catch(e){}
+  const recs=[];
+  const add=(fn)=>{try{const r=fn();if(r)recs.push(r);}catch(e){}};
+  add(()=>{if(!(open('hire-modal')&&editHireId))return;const h=(allHires||[]).find(x=>x.id===editHireId);
+    return h&&{type:'hire',id:h.id,job_ref:h.job_ref,customer:cut(h.customer),driver:cut(h.driver),vehicle_reg:h.vehicle_reg,hire_status:h.hire_status,billing_status:h.billing_status,start_date:h.start_date,end_date:h.end_date};});
+  add(()=>{if(!(open('movement-modal')&&editMovementId))return;const m=(allMovements||[]).find(x=>x.id===editMovementId);
+    return m&&{type:'movement',id:m.id,job_ref:m.job_ref,customer:cut(m.customer),vehicle_reg:m.vehicle_reg,movement_status:m.movement_status,movement_date:m.movement_date};});
+  add(()=>{if(!(open('fine-modal')&&editFineId))return;const f=(allFines||[]).find(x=>x.id===editFineId);
+    return f&&{type:'fine',id:f.id,vehicle_reg:f.vehicle_reg,issuer_ref:cut(f.issuer_ref),driver:cut(f.driver_name),status:f.status};});
+  add(()=>{if(!(open('bill-modal')&&typeof billEdit!=='undefined'&&billEdit&&billEdit.inv))return;const i=billEdit.inv;
+    return {type:'client_invoice',id:i.id||null,number:i.invoice_number||null,kind:i.kind,status:i.id?i.status:'not saved yet',customer:cut(i.customer||i.bill_to_name),title:cut(i.title,80),payment_method:i.payment_method};});
+  add(()=>{if(!(open('si-modal')&&typeof siEdit!=='undefined'&&siEdit&&siEdit.row))return;const r=siEdit.row;
+    return {type:'supplier_invoice',id:r.id||null,supplier:cut(r.vendor),invoice_number:cut(r.invoice_number,40),status:r.status};});
+  add(()=>{if(!(open('account-modal')&&editAccountId))return;const a=(allAccounts||[]).find(x=>x.id===editAccountId);
+    return a&&{type:'account',id:a.id,company_name:cut(a.company_name),account_type:a.type};});
+  add(()=>{if(!(open('contact-modal')&&editContactId))return;const c=(allContacts||[]).find(x=>x.id===editContactId);
+    return c&&{type:'contact',id:c.id,name:cut([c.first_name,c.last_name].filter(Boolean).join(' '))};});
+  add(()=>{const id=open('vehicle-record-modal')&&typeof vrId!=='undefined'&&vrId?vrId:(open('vehicle-modal')&&editVehicleId?editVehicleId:null);if(!id)return;
+    const v=(allVehicles||[]).find(x=>x.id===id);return v&&{type:'vehicle',id:v.id,registration:v.registration,make:cut(v.make,30),model:cut(v.model,40)};});
+  add(()=>{if(!(open('order-modal')&&typeof editOrderId!=='undefined'&&editOrderId))return;const o=(allOrders||[]).find(x=>x.id===editOrderId);
+    return o&&{type:'lease_order',id:o.id,ref:o.order_ref,stage:o.stage};});
+  add(()=>{if(!(open('onb-modal')&&typeof onbEditId!=='undefined'&&onbEditId))return;const c=(onbCases||[]).find(x=>x.id===onbEditId);
+    return c&&{type:'onboarding_case',id:c.id,case_ref:c.case_ref,name:cut([c.first_name,c.last_name].filter(Boolean).join(' ')),client:cut(c.client_name)};});
+  if(recs.length)ctx.record=recs[recs.length-1];
   return ctx;
 }
 async function askSend(text){
