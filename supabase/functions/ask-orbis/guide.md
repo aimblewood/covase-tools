@@ -782,9 +782,19 @@ The log of invoices Covase receives from suppliers. Open **Supplier invoices** i
 
 ### Check what was read
 1. The form is on the left and the supplier's PDF on the right (**Open full size** opens it in a new tab).
-2. Check **Supplier**, **Their invoice no.**, **Invoice date**, **Due**, **Our PO / ref**, **Net**, **VAT**, **Total**, **Terms** and **What it is for**. Pick the **Supplier account (CRM)** if it was not found.
+2. Check **Supplier**, **Their invoice no.**, **Invoice date**, **Due**, **Our PO / ref**, **Net**, **VAT**, **Total**, **Terms** and **What it is for**. Pick the **Supplier account (CRM)** if it was not found (see below if the supplier has no account yet).
 3. A box headed **From the reader — please check:** lists anything the system was unsure about.
 4. Check the **Lines**: description, amount, and **VAT 20%** or **No VAT**. A warning shows if they do not add up to the net.
+
+### Create the supplier's account from the invoice
+1. When **Supplier account (CRM)** says **— not linked —**, a line under it either names accounts that could be this supplier (same VAT number or a similar name) or says no account matches.
+2. Click a name to link the invoice to that account.
+3. If the supplier is new, click **+ Create a new account**. The new account form opens over the invoice, with **Account type** set to **Supplier**.
+4. The boxes with a teal edge were filled in from the invoice: company name, address, contact name, email, phone, website, company number, VAT number and payment terms, where the invoice prints them. The supplier's bank details, if printed, go in **Notes**.
+5. Check them against the PDF, add anything missing and press **Save account**. The invoice is linked to the new account straight away, and so is any other unlinked invoice with the same supplier name.
+6. **Cancel** closes the form and nothing is created.
+
+An invoice added before this was built is read again for the supplier's details when you click the link; that takes a few seconds and changes nothing on the invoice. Bank details copied from an invoice should be confirmed with the supplier by phone before the first payment.
 
 ### Save, approve or query it
 1. **Save** keeps your changes and leaves the status alone.
