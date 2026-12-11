@@ -1671,6 +1671,20 @@ body.ask-open #ask-panel{display:flex}
 .gc-none{color:#b93815;font-size:12.5px}
 .gc-clients{margin-bottom:14px}
 .gc-link-table tr.void td{opacity:.55}
+.bill-banner.si-next{display:flex;gap:12px;align-items:flex-start;line-height:1.55}
+.bill-banner.si-next.todo{background:#fff7e0;color:#6b4a00}
+.bill-banner.si-next.done{background:#dcfce7;color:#14532d}
+.si-next-h{flex:0 0 auto;font-family:var(--font-head);font-weight:700;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;padding-top:2px;opacity:.75}
+.si-next .warn{color:#b93815;font-weight:600}
+.si-next-alt{display:block;margin-top:4px;font-size:11.5px;font-weight:500!important;opacity:.8}
+.badge.si-nx-todo{background:#fff3d6;color:#92600a}
+.badge.si-nx-query{background:#ffe4dc;color:#b93815}
+.badge.si-nx-bill{background:#e6faf8;color:#0a5f59}
+.badge.si-nx-draft{background:#eef0ff;color:#3730a3}
+.badge.si-nx-done{background:#dcfce7;color:#166534}
+.badge.si-nx-own,.badge.si-nx-none{background:var(--n100);color:var(--n500)}
+.bill-banner.br-only{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+@media (max-width:700px){#br-drop{display:none!important}}
 .bill-chip.sm-gap-chip{margin-left:10px;border-style:dashed}
 .bill-chip.sm-gap-chip.on{border-style:solid}
 #si-list .sm-gaps tbody tr{cursor:default}
