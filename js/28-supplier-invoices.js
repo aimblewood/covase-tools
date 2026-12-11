@@ -103,10 +103,11 @@ async function siUpload(files){
 }
 async function siRead(row,path){
   try{
+    await lsEnsureCrm(); // the supplier is matched to an account below, so the accounts must be in
     const r=await fetch(getConfig().url+'/functions/v1/read-invoice',{method:'POST',headers:{apikey:getConfig().key,Authorization:'Bearer '+((typeof covaseAuthToken==='function'&&covaseAuthToken())||getConfig().key),'Content-Type':'application/json'},body:JSON.stringify({path})});
     const j=await r.json().catch(()=>({}));
     if(!r.ok||!j.ok)throw new Error(j.error||('reader error '+r.status));
-    const d=j.data||{},acc=siMatchSupplier(d.vendor);
+    const d=j.data||{},acc=siMatchSupplier(d.vendor,d.vendor_vat_number);
     const body={vendor:d.vendor||null,vat_number:d.vendor_vat_number||null,invoice_number:d.invoice_number||null,invoice_date:siIso(d.invoice_date),due_date:siIso(d.due_date),payment_terms:d.payment_terms||null,customer_po:d.customer_po||null,subtotal:d.subtotal,vat_amount:d.vat_amount,total:d.total,currency:d.currency||'GBP',description:d.summary||row.description,line_items:Array.isArray(d.lines)?d.lines:[],read_data:d,parse_error:false,supplier_account_id:acc?acc.id:null,category:d.document_type||null};
     await sbReq('covase_invoices?id=eq.'+row.id,{method:'PATCH',body,prefer:'return=minimal'});
     return true;
@@ -117,8 +118,95 @@ async function siRead(row,path){
 }
 function siIso(v){return /^\d{4}-\d{2}-\d{2}$/.test(String(v||''))?v:null;}
 function siNorm(s){return String(s||'').toLowerCase().replace(/\b(ltd|limited|plc|llp|uk|the|group|t\/a)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim();}
-// Unique match or nothing: the supplier account whose name is the vendor's (ignoring Ltd / punctuation).
-function siMatchSupplier(vendor){const v=siNorm(vendor);if(!v)return null;const hits=(allAccounts||[]).filter(a=>a.type!=='client'&&siNorm(a.company_name)&&(siNorm(a.company_name)===v||v.startsWith(siNorm(a.company_name)+' ')||siNorm(a.company_name).startsWith(v+' ')));return hits.length===1?hits[0]:null;}
+// Unique match or nothing: the supplier account whose name is the vendor's (ignoring Ltd / punctuation);
+// failing that, the one account holding the same VAT number (IVS prints 'Independent Vehicle Solutions',
+// the account is 'IVS Logistics').
+function siVatKey(v){const d=String(v||'').replace(/\D/g,'');return d.length>=9?d.slice(-9):'';}
+function siNameHits(vendor){const v=siNorm(vendor);if(!v)return [];return (allAccounts||[]).filter(a=>a.type!=='client'&&siNorm(a.company_name)&&(siNorm(a.company_name)===v||v.startsWith(siNorm(a.company_name)+' ')||siNorm(a.company_name).startsWith(v+' ')));}
+function siVatHits(vat){const k=siVatKey(vat);if(!k)return [];return (allAccounts||[]).filter(a=>a.type!=='client'&&siVatKey(a.vat_number)===k);}
+function siMatchSupplier(vendor,vat){const hits=siNameHits(vendor);if(hits.length===1)return hits[0];if(hits.length)return null;const byVat=siVatHits(vat);return byVat.length===1?byVat[0]:null;}
+
+// ── A new supplier account straight from the invoice ──
+// Under the account box when nothing is linked: accounts that look like this supplier (to link with one
+// click) and "Create a new account", which opens the ordinary account form filled in from the invoice.
+function siAccHint(){
+  const el=document.getElementById('si-acc-hint');if(!el||!siEdit)return;
+  const sel=document.getElementById('sf-account');if(sel.value){el.innerHTML='';return;}
+  const vendor=document.getElementById('sf-vendor').value.trim(),r=siEdit.row,seen=new Set(),like=[];
+  siVatHits(r.vat_number).forEach(a=>{if(!seen.has(a.id)){seen.add(a.id);like.push([a,'same VAT number']);}});
+  siNameHits(vendor).forEach(a=>{if(!seen.has(a.id)){seen.add(a.id);like.push([a,'similar name']);}});
+  el.innerHTML=(like.length?'Could be '+like.slice(0,4).map(([a,why])=>`<a onclick="siAccLink('${a.id}')" title="Link this invoice to ${esc(a.company_name)}">${esc(a.company_name)}</a> (${why})`).join(', ')+'. Click a name to link it, or ':(vendor?'No account matches this supplier. ':'Not linked to an account. '))
+    +`<a onclick="siAccCreate()">${like.length?'create a new account':'+ Create a new account'}</a>${like.length?'.':' from this invoice.'}`;
+}
+function siAccLink(id){const sel=document.getElementById('sf-account');sel.value=id;siAccHint();}
+// What the invoice says about the supplier, shaped as account-form boxes. Only what was printed.
+function siAccFromInvoice(r,sd){
+  sd=sd||{};const t=v=>String(v==null?'':v).replace(/\s+/g,' ').trim(),out={};
+  const put=(k,v)=>{v=t(v);if(v)out[k]=v;};
+  put('acf-company',r.vendor||sd.legal_name||sd.trading_name);
+  put('acf-addr1',sd.address_line1);put('acf-addr2',sd.address_line2);put('acf-town',sd.town);put('acf-county',sd.county);put('acf-postcode',t(sd.postcode).toUpperCase());
+  put('acf-contact',sd.contact_name);put('acf-email',sd.email);put('acf-phone',sd.phone);
+  put('acf-website',t(sd.website).replace(/^https?:\/\//i,'').replace(/\/$/,''));put('acf-company-number',sd.company_number);put('acf-vat',r.vat_number);
+  const days=/(\d{1,3})\s*(?:calendar\s+|working\s+)?days?/i.exec(t(r.payment_terms));if(days&&+days[1]>0)out['acf-terms']=(+days[1])+' days';
+  if(/direct\s+debit/i.test(t(sd.payment_method_note)))out['acf-pm']='Direct Debit';
+  const bank=[['Account name',sd.bank_account_name],['Bank',sd.bank_name],['Sort code',sd.bank_sort_code],['Account number',sd.bank_account_number],['IBAN',sd.bank_iban],['BIC',sd.bank_bic]].filter(x=>t(x[1])).map(x=>x[0]+': '+t(x[1]));
+  const notes=[];
+  if(t(sd.legal_name)&&t(sd.trading_name)&&siNorm(sd.legal_name)!==siNorm(sd.trading_name))notes.push('Registered name: '+t(sd.legal_name)+' (trading as '+t(sd.trading_name)+').');
+  else if(t(sd.legal_name)&&siNorm(sd.legal_name)!==siNorm(out['acf-company']))notes.push('Registered name on their invoice: '+t(sd.legal_name)+'.');
+  if(t(sd.country))notes.push('Country: '+t(sd.country)+'.');
+  if(bank.length)notes.push('Bank details as printed on invoice '+(t(r.invoice_number)||'(no number)')+(r.invoice_date?' dated '+fmtUK(r.invoice_date):'')+':\n'+bank.join('\n')+'\nConfirm with the supplier by phone before paying to these for the first time.');
+  if(t(sd.payment_method_note))notes.push('How they are paid: '+t(sd.payment_method_note)+'.');
+  if(notes.length)out['acf-notes']=notes.join('\n\n');
+  return out;
+}
+let siAccBusy=false;
+async function siAccCreate(){
+  if(!siEdit||siAccBusy)return;siReadForm();
+  const r=siEdit.row,id=r.id;let sd=r.read_data&&r.read_data.supplier_details,readNow=false,readFail='';
+  // Read before the reader picked up supplier details (or typed in by hand with a PDF attached): ask the
+  // reader for them now. Nothing on the invoice itself is changed by this.
+  if(!sd&&siEdit.pdf&&siEdit.pdf.path){
+    siAccBusy=true;toast('Reading the supplier\'s details from the PDF…');
+    try{
+      const f=await fetch(getConfig().url+'/functions/v1/read-invoice',{method:'POST',headers:{apikey:getConfig().key,Authorization:'Bearer '+((typeof covaseAuthToken==='function'&&covaseAuthToken())||getConfig().key),'Content-Type':'application/json'},body:JSON.stringify({path:siEdit.pdf.path})});
+      const j=await f.json().catch(()=>({}));if(!f.ok||!j.ok)throw new Error(j.error||('reader error '+f.status));
+      sd=(j.data&&j.data.supplier_details)||null;readNow=true;
+      if(sd){if(!r.vat_number&&j.data.vendor_vat_number)r.vat_number=j.data.vendor_vat_number;if(!r.vendor&&j.data.vendor)r.vendor=j.data.vendor;if(!r.payment_terms&&j.data.payment_terms)r.payment_terms=j.data.payment_terms;}
+    }catch(e){readFail=billErr(e);}
+    siAccBusy=false;if(!siEdit||siEdit.row.id!==id)return;
+  }
+  const vals=siAccFromInvoice(r,sd);
+  openNewAccount();
+  const set=(fid,v)=>{const e=document.getElementById(fid);if(!e)return;if(e.tagName==='SELECT'&&![...e.options].some(o=>o.value===v)){const o=document.createElement('option');o.value=o.textContent=v;e.appendChild(o);}e.value=v;const lab=e.closest('.form-field')&&e.closest('.form-field').querySelector('label');if(lab)lab.classList.add('acf-read');};
+  document.getElementById('acf-type').value='supplier';toggleAcfBookingEmail();toggleAcfOrdering();if(typeof acfColourRender==='function')acfColourRender();
+  Object.keys(vals).forEach(k=>set(k,vals[k]));
+  document.getElementById('account-modal-title').textContent='New supplier account';
+  const n=document.getElementById('acf-from-note'),filled=Object.keys(vals).length,twin=(allAccounts||[]).filter(a=>siNorm(a.company_name)&&siNorm(a.company_name)===siNorm(vals['acf-company']));
+  n.innerHTML=`<strong>Filled in from invoice${r.invoice_number?' '+esc(r.invoice_number):''}${r.vendor?' from '+esc(r.vendor):''}.</strong> The boxes with a teal edge came from the invoice — check them against the PDF, add anything missing, then save. The invoice will be linked to the new account.`
+    +(twin.length?`<br><strong>There is already an account called ${esc(twin[0].company_name)}${twin[0].type?' ('+esc(twin[0].type)+')':''}</strong> — make sure this is not a second copy.`:'')
+    +(readFail?`<br>The supplier's address and contact details could not be read from the PDF (${esc(readFail)}), so only what was already on the invoice is filled in.`:(!sd?'<br>There is no PDF to read the address and contact details from, so only what was typed on the invoice is filled in.':(filled<=3?'<br>The invoice prints very little about the supplier, so most boxes are blank.':'')))
+    +(vals['acf-notes']&&/Bank details/.test(vals['acf-notes'])?'<br>Their bank details are in <strong>Notes</strong> at the bottom.':'');
+  n.style.display='';document.getElementById('account-modal').classList.add('over');
+  acfAfterCreate=acc=>siAccCreated(id,acc);
+  const b=document.querySelector('#account-modal .modal-body');if(b)b.scrollTop=0;
+}
+// The account exists now: link this invoice (kept straight away, with nothing else on the form saved) and any
+// other unlinked invoice carrying exactly the same supplier name.
+async function siAccCreated(id,acc){
+  if(acc.type==='client'){toast('Account saved as a client, so it was not linked as this invoice\'s supplier','error');return;}
+  const row=allInvoices.find(x=>x.id===id),name=siNorm(siEdit&&siEdit.row.id===id?siEdit.row.vendor:row&&row.vendor);
+  const others=name?allInvoices.filter(x=>x.id!==id&&!x.supplier_account_id&&siNorm(x.vendor)===name):[],ids=[id].concat(others.map(x=>x.id));
+  try{
+    await sbReq('covase_invoices?id=in.('+ids.map(encodeURIComponent).join(',')+')',{method:'PATCH',body:{supplier_account_id:acc.id},prefer:'return=minimal'});
+    allInvoices.forEach(x=>{if(ids.includes(x.id))x.supplier_account_id=acc.id;});
+    if(siEdit&&siEdit.row.id===id){siReadForm();siEdit.row.supplier_account_id=acc.id;siShow();}
+    renderSupplierInvoices();
+    toast('Account created and linked'+(others.length?' — and to '+others.length+' other invoice'+(others.length===1?'':'s')+' from '+acc.company_name:''),'success');
+  }catch(e){
+    if(siEdit&&siEdit.row.id===id){siReadForm();siEdit.row.supplier_account_id=acc.id;siShow();}
+    toast('Account created. The link will be kept when you save the invoice ('+billErr(e)+')','error');
+  }
+}
 async function siNewBlank(){
   try{const row=(await sbReq('covase_invoices',{method:'POST',body:{id:siNewId(),status:'pending',source:'manual',received_at:new Date().toISOString(),is_short_hire:false,line_items:[]}}))[0];allInvoices.unshift(row);renderSupplierInvoices();siOpen(row.id);}
   catch(e){toast('Could not add — '+billErr(e),'error');}
@@ -163,8 +251,8 @@ function siShow(){
     ${on.length?`<div class="bill-banner">Rebilled on ${on.map(i=>`<a href="#" onclick="event.preventDefault();siGoInvoice('${i.id}')">${esc(billNo(i))}${i.status==='draft'?' (draft)':''}</a> to ${esc(i.bill_to_name||'')}`).join(', ')}.</div>`:''}
     <div class="form-section-label">The supplier's invoice</div>
     <div class="form-row">
-      <div class="form-field"><label>Supplier</label><textarea class="bill-grow" rows="1" id="sf-vendor" oninput="billLineGrow(this)" onkeydown="if(event.key==='Enter')event.preventDefault()">${v('vendor')}</textarea></div>
-      <div class="form-field"><label>Supplier account (CRM)</label><select id="sf-account">${lsOptions((allAccounts||[]).filter(a=>a.type!=='client').map(a=>[a.id,a.company_name]),r.supplier_account_id,'— not linked —')}</select></div>
+      <div class="form-field"><label>Supplier</label><textarea class="bill-grow" rows="1" id="sf-vendor" oninput="billLineGrow(this);siAccHint()" onkeydown="if(event.key==='Enter')event.preventDefault()">${v('vendor')}</textarea></div>
+      <div class="form-field"><label>Supplier account (CRM)</label><select id="sf-account" onchange="siAccHint()">${lsOptions((allAccounts||[]).filter(a=>a.type!=='client').map(a=>[a.id,a.company_name]),r.supplier_account_id,'— not linked —')}</select><div class="si-acc-hint" id="si-acc-hint"></div></div>
     </div>
     <div class="form-row quad">
       <div class="form-field"><label>Their invoice no.</label><textarea class="bill-grow" rows="1" id="sf-number" oninput="billLineGrow(this)" onkeydown="if(event.key==='Enter')event.preventDefault()">${v('invoice_number')}</textarea></div>
@@ -185,7 +273,7 @@ function siShow(){
     <div id="si-match"></div>
     <div class="form-field"><label>Notes</label><textarea id="sf-notes" rows="2">${v('notes')}</textarea></div>
     <div id="si-rebill"></div>`;
-  siRenderLines();siFoot();if(siEdit.rebill)siRebillShow();billGrowAll(document.getElementById('si-modal'));
+  siRenderLines();siFoot();if(siEdit.rebill)siRebillShow();siAccHint();billGrowAll(document.getElementById('si-modal'));
 }
 function siRenderLines(){
   document.getElementById('si-lines').innerHTML=siEdit.lines.map(l=>`<div class="bill-line" data-k="${l._k}">

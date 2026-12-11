@@ -715,6 +715,14 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--n800);line-he
 .form-field label.qf-read:hover{text-decoration:underline}
 .form-field:has(> label.qf-read:not(.qf-off)) :is(input,select,textarea){box-shadow:inset 3px 0 0 #03C4B8}
 .form-field label.qf-read.qf-off{color:var(--n500);text-decoration:line-through}
+/* new-account form opened from a supplier invoice: boxes filled from the invoice, and the form sits over the invoice window */
+.form-field:has(label.acf-read) :is(input,select,textarea){box-shadow:inset 3px 0 0 #03C4B8}
+.form-field label.acf-read{color:#0a9e95}
+#account-modal.over{z-index:240}
+@media(min-width:1025px){#account-modal.over{right:auto;width:calc((100vw - min(1400px,97vw))/2 + min(1400px,97vw)*.55);min-width:520px;background:transparent;backdrop-filter:none}#account-modal.over .modal{box-shadow:0 12px 60px rgba(36,34,84,.45)}}
+.si-acc-hint{font-size:12px;color:var(--n500);margin-top:5px;line-height:1.6}
+.si-acc-hint a{color:#0a9e95;font-weight:600;cursor:pointer;text-decoration:none}
+.si-acc-hint a:hover{text-decoration:underline}
 .form-field.qf-field-off :is(input,select,textarea){opacity:.6}
 
 /* ─── Driver onboarding (js/16-onboarding.js) ─── */

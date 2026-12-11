@@ -92,6 +92,10 @@ function populateAccountDatalist(){
 }
 // ─── ACCOUNT MODAL ───
 let editAccountId=null;
+// Set by a screen that opens the new-account form for its own purpose (a supplier invoice):
+// called once with the account just created, cleared whenever the form closes.
+let acfAfterCreate=null;
+function acfNoteClear(){const n=document.getElementById('acf-from-note');if(n){n.style.display='none';n.innerHTML='';}document.querySelectorAll('#account-modal label.acf-read').forEach(l=>l.classList.remove('acf-read'));document.getElementById('account-modal').classList.remove('over');}
 function openNewAccount(){editAccountId=null;document.getElementById('account-modal-title').textContent='New account';clearAccountForm();document.getElementById('account-modal').classList.add('open');}
 function openEditAccount(id){
   const a=allAccounts.find(x=>x.id===id);if(!a)return;editAccountId=id;
@@ -101,17 +105,19 @@ function openEditAccount(id){
   updateAccountDynamicsLink();toggleAcfBookingEmail();toggleAcfOrdering();if(typeof acfColourRender==='function')acfColourRender();
   document.getElementById('account-modal').classList.add('open');
 }
-function closeAccountModal(){document.getElementById('account-modal').classList.remove('open');}
+function closeAccountModal(){document.getElementById('account-modal').classList.remove('open');acfAfterCreate=null;acfNoteClear();}
 function toggleAcfOrdering(){const w=document.getElementById('acf-ordering-wrap');if(w)w.style.display=['dealer','funder','supplier'].includes(document.getElementById('acf-type').value)?'':'none';}
 function toggleAcfBookingEmail(){const w=document.getElementById('acf-booking-email-wrap');if(w)w.style.display=document.getElementById('acf-type').value==='supplier'?'':'none';}
 function clearAccountForm(){fillAddressFields('acf',null);['acf-colour','acf-company','acf-mha','acf-contact','acf-email','acf-phone','acf-dynamics','acf-notes','acf-booking-email','acf-website','acf-company-number','acf-vat','acf-ordering'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});document.getElementById('acf-type').value='client';document.getElementById('acf-status').value='active';document.getElementById('acf-pm').value='BACS';document.getElementById('acf-terms').value='28 days';document.getElementById('acf-manager').value='Simon Homer';updateAccountDynamicsLink();toggleAcfBookingEmail();toggleAcfOrdering();if(typeof acfColourRender==='function')acfColourRender();}
 async function saveAccount(){
   const company=document.getElementById('acf-company').value.trim();if(!company){toast('Company name required','error');return;}
   const payload={company_name:company,type:document.getElementById('acf-type').value,status:document.getElementById('acf-status').value,mha:document.getElementById('acf-mha').value.trim()||null,contact_name:document.getElementById('acf-contact').value.trim()||null,contact_email:document.getElementById('acf-email').value.trim()||null,contact_phone:document.getElementById('acf-phone').value.trim()||null,account_manager:document.getElementById('acf-manager').value,address:document.getElementById('acf-address').value.trim()||null,...readAddressFields('acf'),website:document.getElementById('acf-website').value.trim()||null,company_number:document.getElementById('acf-company-number').value.trim()||null,vat_number:document.getElementById('acf-vat').value.trim()||null,ordering_route:document.getElementById('acf-ordering').value||null,payment_method:document.getElementById('acf-pm').value,payment_terms:document.getElementById('acf-terms').value,dynamics_id:document.getElementById('acf-dynamics').value.trim()||null,notes:document.getElementById('acf-notes').value.trim()||null,booking_email:document.getElementById('acf-booking-email').value.trim()||null,colour:(v=>/^#[0-9a-f]{6}$/i.test(v)?v.toLowerCase():null)(document.getElementById('acf-colour')?.value||''),updated_at:new Date().toISOString()};
+  let made=null;
   try{
     if(editAccountId){await sbReq(`covase_accounts?id=eq.${encodeURIComponent(editAccountId)}`,{method:'PATCH',body:payload,prefer:'return=minimal'});const idx=allAccounts.findIndex(x=>x.id===editAccountId);if(idx>=0)allAccounts[idx]={...allAccounts[idx],...payload};toast('Account updated','success');}
-    else{const res=await sbReq('covase_accounts',{method:'POST',body:{...payload,id:'acc-'+Date.now()}});allAccounts.push(Array.isArray(res)?res[0]:res||{...payload,id:'acc-'+Date.now()});allAccounts.sort((a,b)=>a.company_name.localeCompare(b.company_name));toast('Account saved','success');}
-    closeAccountModal();updateAccountStats();renderAccounts();populateAccountDatalist();updateBadges();
+    else{const newId='acc-'+Date.now(),res=await sbReq('covase_accounts',{method:'POST',body:{...payload,id:newId}});made=(Array.isArray(res)?res[0]:res)||{...payload,id:newId};allAccounts.push(made);allAccounts.sort((a,b)=>a.company_name.localeCompare(b.company_name));toast('Account saved','success');}
+    const after=acfAfterCreate;closeAccountModal();updateAccountStats();renderAccounts();populateAccountDatalist();updateBadges();
+    if(made&&typeof after==='function')after(made);
   }catch(e){toast('Save failed: '+e.message,'error');}
 }
 async function deleteAccount(id){if(!confirm('Remove this account? Cannot be undone.'))return;try{await sbReq(`covase_accounts?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',prefer:'return=minimal'});allAccounts=allAccounts.filter(x=>x.id!==id);updateAccountStats();renderAccounts();populateAccountDatalist();toast('Account removed','success');}catch(e){toast('Delete failed: '+e.message,'error');}}
