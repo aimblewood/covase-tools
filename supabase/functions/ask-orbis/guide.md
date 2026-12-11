@@ -654,6 +654,13 @@ about: How to find, raise, edit, issue, send, mark paid, reopen, void, credit, c
 6. The preview on the right redraws as you type (**Open full size** for a new tab). Phones and tablets have no preview; use **Download draft PDF**.
 7. **Save draft** keeps it, still without a number.
 
+### How invoice files are named
+- Every invoice PDF is named the way Covase always has: the client, then what it is for, then "invoice" and the number, all in lower case apart from registrations. For example "woodland trust hire cars invoice 9169", "andreas stihl andrew acheson hire car invoice 9171", "woodland trust BF23HFH - movement invoice 9172" or "blesma september 2026 management fee invoice 9134".
+- A credit note ends "credit note" and its number. A draft ends "draft" until it is issued.
+- The summary sheet is named like "woodland trust short hire summary 10 12 2026 9169".
+- The middle part comes from the **Charge type** and the jobs on the invoice. For a sundry item or a commission it is the invoice's description, so type that the way you want the file to read.
+- The client's part comes from **Name used in file names** on the account form.
+
 ### Raise a management fee invoice
 1. Start a new invoice, pick the **Account** and choose **Management fees** as the **Charge type**.
 2. Three boxes appear. **Month the fee is for** starts at last month. Type the **Number of vehicles**. **Fee per vehicle a month (£)** comes from the account; type it if the account has none yet.
@@ -1073,6 +1080,11 @@ A new account starts as a Client, Active, BACS, 28 days.
 3. Under **Purchase orders**, press **+ Add a PO**, choose the charge type it is for, type the PO number and, if useful, a note such as the year it covers. One PO per charge type. **Any other charge** is used when a charge type has no PO of its own.
 4. Press **Save fees and POs**. New invoices for that client bring in the fee and the PO for their charge type.
 5. When the client issues a new PO, change the number here.
+
+### Set how a client is written in file names
+1. Open the client's account form (**Edit**). A new account has to be saved first.
+2. In **Name used in file names**, type how the client should appear at the start of every file the system makes, for example "woodland trust". It is kept as soon as you click away, always in lower case.
+3. Leave it empty to use the company name without "The" at the front or "Ltd" / "Limited" at the end.
 
 ### Use the buttons on an open account
 - **Overview** opens the client overview window: everything held for that company in one place.
