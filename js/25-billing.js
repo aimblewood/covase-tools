@@ -145,7 +145,7 @@ function billExport(){
   if(!rows.length){toast('No issued invoices to export yet');return;}
   const cell=v=>{const s=String(v==null?'':v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;},sg=i=>i.kind==='credit'?-1:1;
   const out=[['Number','Invoice to','Description','Customer','Date raised','Net','VAT','Total','Payment','Terms','Due','Status','Paid on','PO number','Prepared by','Charge type']].concat(rows.map(i=>[billNo(i),i.bill_to_name,i.title,i.customer||i.bill_to_name,fmtUK(i.invoice_date),(sg(i)*i.net).toFixed(2),(sg(i)*i.vat).toFixed(2),(sg(i)*i.total).toFixed(2),i.payment_method==='direct_debit'?'Direct Debit':'BACS',i.payment_terms,fmtUK(i.due_date),BILL_STATUS[i.status]||i.status,fmtUK(i.paid_at),i.po_number,i.prepared_by,billCT(i)]));
-  billDownload('﻿'+out.map(r=>r.map(cell).join(',')).join('\r\n'),'Covase invoice list '+billToday()+'.csv','text/csv');
+  billDownload('﻿'+out.map(r=>r.map(cell).join(',')).join('\r\n'),fnReport('covase invoice list')+'.csv','text/csv');
 }
 
 // ── Editor ──
@@ -314,9 +314,9 @@ async function billPreview(){
   }catch(e){note.textContent='Preview not available — '+e.message;}
 }
 async function billPreviewTab(){const w=window.open('','_blank');try{billRead();const bytes=await billPdfBytes(billPdfInv(),billEdit.lines);const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));if(w)w.location=url;else billDownload(bytes,billFileName()+'.pdf','application/pdf');}catch(e){if(w)w.close();toast('Could not make the PDF — '+e.message,'error');}}
-function billFileName(){const i=billEdit.inv;return ('Covase '+(i.kind==='credit'?'credit note ':'invoice ')+billNo(i)+(i.bill_to_name?' '+i.bill_to_name:'')).replace(/[\\/:*?"<>|]+/g,' ').replace(/\s+/g,' ').trim();}
+function billFileName(){return fnInvoice(billEdit.inv,billEdit.lines);}
 async function billPdfDownload(){try{billRead();billDownload(await billPdfBytes(billPdfInv(),billEdit.lines),billFileName()+'.pdf','application/pdf');}catch(e){toast('Could not make the PDF — '+e.message,'error');}}
-async function billSummaryDownload(){try{billRead();billDownload(await billSummaryXlsx(billEdit.inv,billEdit.lines),billFileName().replace(/invoice/,'short hire summary')+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');}catch(e){toast('Could not make the summary — '+e.message,'error');}}
+async function billSummaryDownload(){try{billRead();billDownload(await billSummaryXlsx(billEdit.inv,billEdit.lines),fnSummary(billPdfInv())+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');}catch(e){toast('Could not make the summary — '+e.message,'error');}}
 
 // ── Charge type: its rule, and the PO it brings in ──
 function billAcc(){const e=document.getElementById('bf-account'),id=e?e.value:(billEdit&&billEdit.inv.account_id);return (allAccounts||[]).find(a=>a.id===id)||null;}
@@ -517,7 +517,7 @@ function acfBillingRender(){
   const t=document.getElementById('acf-type'),id=typeof editAccountId!=='undefined'?editAccountId:null,acc=id?(allAccounts||[]).find(a=>a.id===id):null;
   if(!t||t.value!=='client'){w.style.display='none';return;}
   w.style.display='';
-  w.innerHTML=acc?`<div class="form-field"><label>Fees and purchase orders</label><div class="acf-billing-line"><span data-bspo="${esc(acc.id)}">${esc(billPoSummary(acc)||'Nothing kept yet')}</span><button type="button" class="btn btn-edit" onclick="billPoEdit('${esc(acc.id)}')">Edit fees and POs</button></div><div class="bill-hint">The monthly management fee per vehicle, and the POs an invoice brings in for each charge type.</div></div>`
+  w.innerHTML=acc?fnAccBoxHtml(acc)+`<div class="form-field"><label>Fees and purchase orders</label><div class="acf-billing-line"><span data-bspo="${esc(acc.id)}">${esc(billPoSummary(acc)||'Nothing kept yet')}</span><button type="button" class="btn btn-edit" onclick="billPoEdit('${esc(acc.id)}')">Edit fees and POs</button></div><div class="bill-hint">The monthly management fee per vehicle, and the POs an invoice brings in for each charge type.</div></div>`
     :`<div class="form-field"><label>Fees and purchase orders</label><div class="bill-hint">Save the account first — then its monthly fee and POs can be added here.</div></div>`;
 }
 

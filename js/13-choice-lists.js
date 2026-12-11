@@ -472,7 +472,7 @@ async function clExportWorking(){
   const aoa=[['Make','Model','Variant','CAP code','Fuel','CO2','Electric range','Battery kWh','Battery size from','Miles per kWh','MPG used / MPGe (cost-equivalent)','P11D','Term','Mileage','Ratebook payment plan','Ratebook finance','Ratebook service','Payments','Commission / month','Finance rental','Service rental','Irrecoverable VAT','Lease rental restriction','Employer NI','Fuel / energy','Insurance','WLC per month','WLC excl fuel','WLC over term',...yrs.map(y=>'BIK '+y),'BIK value (yr 1)','Tax 20% / month','Tax 40% / month','Grade','On list','Adjusted by hand','Reasons / notes']];
   clResults.forEach(r=>{const v=r.v;aoa.push([v.make,v.model,v.variant||v.desc,v.cap,v.fuel_raw,v.co2,v.ev_range,r.battery??null,r.batterySrc||'',v.fuel==='electric'&&r.mpu?Math.round(r.mpu*100)/100:null,(v.fuel==='electric'?r.mpge:r.mpu)==null?null:Math.round((v.fuel==='electric'?r.mpge:r.mpu)*10)/10,v.p11d,v.term,v.mileage,v.plan,v.finance,v.service,r.payments,r2(r.commissionPm),r2(r.finance),r2(r.service),r2(r.vatLost),r2(r.lrr),r2(r.ni),r2(r.fuelPm),r.insurance,r2(r.wlc),r2(r.wlcNoFuel),r2(r.wlcTerm),...r.years.map(y=>y.rate),r2(r.bikValue),r2(r.bikValue==null?null:r.bikValue*0.2/12),r2(r.bikValue==null?null:r.bikValue*0.4/12),r.grade?r.grade.name:'',r.ok?'Yes':'No',r.edited?'Yes (ratebook P11D '+r.orig.p11d+', finance '+r.orig.finance+', service '+r.orig.service+')':'',[...r.why,...r.flags].join('; ')]);});
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'WLC');
-  const p=clPolicy();XLSX.writeFile(wb,'WLC-'+((p&&p.name)||'ratebook').replace(/[^\w-]+/g,'_')+'-'+new Date().toISOString().slice(0,10)+'.xlsx');
+  const p=clPolicy();XLSX.writeFile(wb,fnReport('wlc working sheet',p&&p.account_id?fnClient(p.account_id):fnClient(null,(p&&p.name)||''))+'.xlsx');
 }
 // Driver-facing: vehicle and personal tax only. Nothing about cost to the company.
 function clGradeLists(p){
@@ -493,7 +493,7 @@ async function clDriverLists(mode){
     lists.forEach(l=>{const aoa=[['Manufacturer','Vehicle','Fuel','CO2 g/km','Electric range (miles)','P11D value',...yrs.flatMap(y=>['BIK % '+y,...bands.map(b=>'Monthly tax at '+b*100+'% '+y)])]];
       l.rows.forEach(r=>aoa.push([r.v.make,r.v.desc+(r.v.mileage!==r.orig.mileage?' ('+Number(r.v.mileage).toLocaleString('en-GB')+' miles a year)':''),r.v.fuel_raw,r.v.co2,r.v.ev_range,r.v.p11d,...yrs.flatMap((y,i)=>[r.years[i].rate,...bands.map(b=>tax(r,i,b))])]));
       XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),l.name.replace(/[\\\/?*\[\]:]/g,' ').slice(0,31)||'List');});
-    XLSX.writeFile(wb,'Choice-list-'+(client||'drivers').replace(/[^\w-]+/g,'_')+'-'+new Date().toISOString().slice(0,10)+'.xlsx');return;
+    XLSX.writeFile(wb,fnReport('choice list',p&&p.account_id?fnClient(p.account_id):fnClient(null,client||''))+'.xlsx');return;
   }
   const m=x=>x==null?'—':lsMoney(x);
   const html=`<style>.cl-page{page-break-after:always;padding-left:0}.cl-page:last-child{page-break-after:auto}table.v{font-size:11px}table.v th{font-size:11px}table.v td{border-bottom:1px solid #eee}h2{font-weight:400;font-size:26px;margin:22px 0 4px}.sub{font-size:13px;color:#666;margin-bottom:12px}</style>`
@@ -502,7 +502,7 @@ async function clDriverLists(mode){
       <table class="v"><tr><th>Vehicle</th><th>Fuel</th><th class="r">CO₂</th><th class="r">Electric<br>range</th><th class="r">P11D</th>${yrs.map(y=>`<th class="r">${esc(y)}<br>BIK %</th>${bands.map(b=>`<th class="r">${esc(y)}<br>tax at ${b*100}%</th>`).join('')}`).join('')}</tr>
       ${l.rows.map(r=>`<tr><td><strong>${esc(r.v.make)}</strong> ${esc(r.v.desc)}${r.v.mileage!==r.orig.mileage?` <span style="color:#888">(${Number(r.v.mileage).toLocaleString('en-GB')} miles a year)</span>`:''}</td><td>${esc(r.v.fuel_raw)}</td><td class="r">${r.v.co2??'—'}</td><td class="r">${r.v.ev_range?r.v.ev_range+' mi':''}</td><td class="r">${m(r.v.p11d)}</td>${yrs.map((y,i)=>`<td class="r">${clPct(r.years[i].rate)}</td>${bands.map(b=>`<td class="r">${m(tax(r,i,b))}</td>`).join('')}`).join('')}</tr>`).join('')}</table>
       <div class="small" style="margin-top:12px">Monthly tax is the company car benefit (P11D value × BIK %) at the income tax rate shown, divided by 12, using HMRC rates for England, Wales and Northern Ireland as published at the date of this list. Scottish rates differ. It ignores any capital contribution, optional extras or other income, and future rates may change. Your own tax position depends on your circumstances.</div>${COVASE_FOOTER}</div>`).join('');
-  lsPrint(html,(client||'Driver')+' choice lists');
+  lsPrint(html,fnReport('choice lists',p&&p.account_id?fnClient(p.account_id):fnClient(null,client||'')));
 }
 
 // ── Policy editor ──
