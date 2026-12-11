@@ -26,7 +26,7 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--n800);line-he
 /* The ORBIS O (Simon, 3 Dec 2026): a still copy of the sign-in wordmark's O; on hover the bodies go round, anticlockwise like the planets. */
 .sb-logo-mark{width:58px;height:58px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
 .sb-logo-mark img{width:100%;height:100%;display:block}
-.sb-logo:hover .sb-logo-mark img{animation:orbis-mark-spin 2.4s linear infinite reverse}
+.sb-logo:hover .sb-logo-mark img{animation:orbis-mark-spin 2.4s linear infinite}
 @keyframes orbis-mark-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.sb-logo:hover .sb-logo-mark img{animation:none}}
 .sb-logo-text .name{font-family:var(--font-head);font-size:26px;font-weight:700;color:#fff;letter-spacing:.5px;line-height:1.05}
@@ -1333,9 +1333,9 @@ body.ask-open #ask-panel{display:flex}
 .cmd-orbit .ring{fill:none;stroke:rgba(255,255,255,.12);stroke-width:1}
 .cmd-orbit .trail{fill:none;stroke-width:2.2;stroke-linecap:round;opacity:.4}
 .cmd-orbit g{transform-origin:200px 200px;transform-box:view-box}
-.cmd-orbit .o1{animation:cmd-spin 90s linear infinite reverse}
-.cmd-orbit .o2{animation:cmd-spin 56s linear infinite reverse}
-.cmd-orbit .o3{animation:cmd-spin 34s linear infinite reverse}
+.cmd-orbit .o1{animation:cmd-spin 90s linear infinite}
+.cmd-orbit .o2{animation:cmd-spin 56s linear infinite}
+.cmd-orbit .o3{animation:cmd-spin 34s linear infinite}
 @keyframes cmd-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.cmd-orbit g{animation:none}}
 .cmd-hero-in{position:relative;max-width:700px}
