@@ -695,7 +695,7 @@ function printQuotation(id){
   <p><strong>To place an order</strong> for this vehicle based on the above figures please return a signed/scanned copy of this quotation to admin@covase.co.uk</p>
   <div class="q-foot"><div class="small">This quotation is in respect of a qualifying car under 7 (2) of the VAT (input tax) order 1992 (as amended). Hirers should independently clarify their VAT position in respect of any restrictions which may be applicable. This quotation is valid for a period of 28 days and is not an offer to enter into a legally binding contract. Acceptance is subject to final credit approval which will be at our sole discretion and to you completing all documents required in connection with this transaction. Where applicable our quotes reflect manufacturer's support. E &amp; O E. * ppm = pence per mile.</div>
   <div class="sig">Name<br>Date<br><br>Signature</div></div></div>${COVASE_FOOTER}`;
-  lsPrint(html,fnLeaseDoc(o.account_id,o.driver_contact_id,lsMake(q.manufacturer),q.model,'quotation',q.quote_no));
+  lsPrint(html,fnLeaseDoc(o.account_id,o.driver_contact_id,lsMake(q.manufacturer),q.model,'quote',q.quote_no));
 }
 
 // ── wiring: view loader, realtime, tap-to-move, startup ──

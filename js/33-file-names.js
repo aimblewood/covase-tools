@@ -80,7 +80,7 @@ function fnSummary(inv){
   const acc=(typeof allAccounts!=='undefined'&&allAccounts||[]).find(a=>a.id===(inv&&inv.account_id));
   return fnJoin(fnClient(acc||null,inv&&(inv.bill_to_name||inv.customer)),'short hire summary',fnDate(inv&&inv.invoice_date),inv&&inv.invoice_number?inv.invoice_number:'draft');
 }
-// Lease paperwork: "kendra energy solutions felix booker ford kuga purchase order 14004" / "… quotation 2005".
+// Lease paperwork: "kendra energy solutions felix booker ford kuga purchase order 14004" / "… quote 2005".
 function fnLeaseDoc(accountId,driverContactId,make,model,what,ref){
   return fnJoin(accountId?fnClient(accountId):'',fnPerson(driverContactId),make,model,what,fnNum(ref));
 }
