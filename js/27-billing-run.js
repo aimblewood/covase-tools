@@ -209,7 +209,7 @@ async function brCreateHires(ix){
       const cur=(await sbReq('covase_hires?id=eq.'+hid+'&select=supplementaries'))[0],arr=(cur.supplementaries||[]).map((s,n)=>{if(s.id)return s;const c=Object.assign({},s,{id:brNewId()});supps.forEach(r=>{if(r.h.id===hid&&r.n===n){r.id=c.id;r.s=c;}});return c;});
       await sbReq('covase_hires?id=eq.'+hid,{method:'PATCH',body:{supplementaries:arr},prefer:'return=minimal'});
     }
-    const base=Object.assign(billAccountDefaults(g.acc),{source:'hire_run',source_ref:{up_to:brUpTo}});if(!g.acc){base.bill_to_name=g.name;base.customer=g.name;}
+    const base=Object.assign(billAccountDefaults(g.acc,'Short hire'),{source:'hire_run',source_ref:{up_to:brUpTo}});if(!g.acc){base.bill_to_name=g.name;base.customer=g.name;}
     const M=['January','February','March','April','May','June','July','August','September','October','November','December'],ids=[];
     if(brMode(g.acc)==='monthly'){
       const mon=M[parseInt(brUpTo.slice(5,7),10)-1]+' '+brUpTo.slice(0,4);
@@ -226,10 +226,10 @@ async function brCreateHires(ix){
 }
 
 // ── Movements ──
-function brMoveLines(m){
+function brMoveLines(m,noRef){
   const job=billR2((Number(m.price_override)>0?Number(m.price_override):Number(m.base_charge)||0)+(Number(m.markup_flat)||0)),meta={reg:m.vehicle_reg||'',job_ref:m.job_ref||'',driver:m.driver_name||''};
   const a=m.pickup_town||m.pickup_postcode||'',b=m.dropoff_town||m.dropoff_postcode||'';
-  const lines=[{line_type:'movement',movement_id:m.id,description:`Collection / Delivery – ${m.vehicle_reg||'vehicle'}${a||b?` from ${a||'?'} to ${b||'?'}`:''}${m.driver_name?' – '+m.driver_name:''}${m.customer_reference?'\nYour reference: '+m.customer_reference:''}`,amount:job,vat_code:'standard',period_from:m.movement_date||null,period_to:m.movement_date||null,meta}];
+  const lines=[{line_type:'movement',movement_id:m.id,description:`Collection / Delivery – ${m.vehicle_reg||'vehicle'}${a||b?` from ${a||'?'} to ${b||'?'}`:''}${m.driver_name?' – '+m.driver_name:''}${m.customer_reference&&!noRef?'\nYour reference: '+m.customer_reference:''}`,amount:job,vat_code:'standard',period_from:m.movement_date||null,period_to:m.movement_date||null,meta}];
   (Array.isArray(m.supplementaries)?m.supplementaries:[]).forEach(s=>{const up=parseFloat(s.upsell_amount),amt=billR2(!isNaN(up)?up:(parseFloat(s.cost_amount)||0));if(!amt)return;
     lines.push({line_type:'movement_supp',movement_id:m.id,description:/^other$/i.test(s.type||'')&&s.notes?s.notes:(s.type||'Additional charge')+(s.notes?' – '+s.notes:''),amount:amt,vat_code:brVat(s.vat_status),cost_amount:billR2(parseFloat(s.cost_amount)||0),meta});});
   const fuel=Number(m.actual_fuel_cost)||0;
@@ -256,10 +256,13 @@ async function brCreateMoves(ix,together){
   const gkey=brKeys[ix];if(brBusy||gkey==null)return;const rows=brMoveRows().filter(r=>(r.m.client_account_id||('name:'+(r.m.customer||'?')))===gkey&&brOn(r));if(!rows.length)return;
   brBusy=true;renderBillRun();
   try{
-    const acc=rows[0].acc,base=Object.assign(billAccountDefaults(acc),{source:'movement'});if(!acc){base.bill_to_name=rows[0].m.customer||'';base.customer=base.bill_to_name;}
+    const acc=rows[0].acc,base=Object.assign(billAccountDefaults(acc,'Vehicle movement'),{source:'movement'});if(!acc){base.bill_to_name=rows[0].m.customer||'';base.customer=base.bill_to_name;}
     const title=m=>`Vehicle movement – ${m.vehicle_reg||''} ${m.pickup_town||''} to ${m.dropoff_town||''}`.replace(/\s+/g,' ').trim(),ids=[];
-    if(together)ids.push(await billCreateDraft(Object.assign({},base,{title:rows.length+' vehicle movements'}),rows.flatMap(r=>r.lines)));
-    else for(const r of rows)ids.push(await billCreateDraft(Object.assign({},base,{title:title(r.m)}),r.lines));
+    // The job's customer reference is the invoice's PO number: it goes in the PO box and is not repeated on the line.
+    // Several jobs with different references on one invoice keep theirs on their own lines.
+    const ref=m=>String(m.customer_reference||'').trim(),refs=[...new Set(rows.map(r=>ref(r.m)).filter(Boolean))],one=refs.length===1&&rows.every(r=>ref(r.m));
+    if(together)ids.push(await billCreateDraft(Object.assign({},base,{title:rows.length+' vehicle movements'},one?{po_number:refs[0]}:{}),rows.flatMap(r=>one?brMoveLines(r.m,true):r.lines)));
+    else for(const r of rows)ids.push(await billCreateDraft(Object.assign({},base,{title:title(r.m)},ref(r.m)?{po_number:ref(r.m)}:{}),ref(r.m)?brMoveLines(r.m,true):r.lines));
     rows.forEach(r=>delete brSel[r.key]);
     await loadBillingData();brBusy=false;renderBillRun();if(typeof updateBadges==='function')updateBadges();
     if(ids.length===1){toast('Draft invoice created — check it, then issue','success');billOpen(ids[0]);}

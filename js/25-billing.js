@@ -18,8 +18,16 @@
 //    js/27-billing-run.js; supplier invoices are js/28-supplier-invoices.js.
 const BILL_CO={name:'Covase Ltd',addr:['Woodgreen Farm Barns','Mead Lane, Upper Basildon','Berkshire, RG8 8NA'],tel:'0345 369 7100',email:'admin@covase.co.uk',web:'www.covase.co.uk',vat:'866 3107 19',reg:'5569777',bank:{name:'Covase Ltd',sort:'30 67 53',acc:'21384560'},small:'Covase Ltd. is a credit broker, not a lender and is a member of the BVRLA (membership number 2181).'};
 const BILL_TERMS=['7 days','14 days','28 days','30 days','45 days','60 days'];
+// What an invoice is for. The wording is what is stored (on the invoice and against an account's POs), so an
+// item can be added or hidden in Settings → Dropdown lists but the built-in ones with a rule are never renamed.
+const BILL_CHARGE_TYPES=['Management fees','Set-up fee','Finance commission','Licence checks','Short hire','Vehicle movement','Sundry item'];
+const BILL_CT_MGMT='Management fees',BILL_CT_SETUP='Set-up fee';
+const BILL_CT_BY_SOURCE={hire_run:'Short hire',movement:'Vehicle movement',licence_run:'Licence checks'};
+// These get a PO of their own each time, so the invoice window never offers to keep one on the account.
+const BILL_CT_ONEOFF=['Short hire','Vehicle movement','Sundry item'];
+const BILL_MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const BILL_STATUS={draft:'Draft',issued:'Issued',sent:'Sent',paid:'Paid',void:'Void'};
-const BILL_LINE_TAG={hire:'Hire',hire_supp:'Hire extra',movement:'Movement',movement_supp:'Movement extra',movement_fuel:'Fuel',rebill:'Rebill',licence_check:'Licence checks'};
+const BILL_LINE_TAG={hire:'Hire',hire_supp:'Hire extra',movement:'Movement',movement_supp:'Movement extra',movement_fuel:'Fuel',rebill:'Rebill',licence_check:'Licence checks',mgmt_fee:'Management fee',setup_fee:'Set-up fee'};
 let allSalesInvoices=[],billLinks=[],billLoaded=false,billFilter='open',billEdit=null,_billPrevTimer=null,_billPrevSeq=0,_billPrevUrl=null;
 // start_date: hire days before it were invoiced the old way. count_end_day: true = the collection day is
 // charged, false = it is not, 'clock' = only when the car goes back later in the day than it was delivered
@@ -35,6 +43,33 @@ function billAddDays(iso,n){return new Date(billT(iso)+n*86400000).toISOString()
 function billSpan(a,b){return Math.round((billT(b)-billT(a))/86400000)+1;} // days, both ends counted
 function billMe(){return (window.covaseMe&&(covaseMe.full_name||covaseMe.email))||'';}
 function billDue(inv){const m=String(inv.payment_terms||'').match(/(\d+)/);return inv.invoice_date&&m?billAddDays(inv.invoice_date,parseInt(m[1],10)):null;}
+function billRef(inv){const r=inv&&inv.source_ref;return r&&typeof r==='object'&&!Array.isArray(r)?r:{};}
+// Charge type: what was picked on the invoice, else what the run that made it implies.
+function billCT(inv){return billRef(inv).charge_type||BILL_CT_BY_SOURCE[inv&&inv.source]||'';}
+function billMonthName(ym){const m=String(ym||'').match(/^(\d{4})-(\d{2})/);return m?BILL_MONTHS[parseInt(m[2],10)-1]+' '+m[1]:'';}
+function billLastMonth(){const t=billToday(),y=parseInt(t.slice(0,4),10),m=parseInt(t.slice(5,7),10);return m===1?(y-1)+'-12':y+'-'+String(m-1).padStart(2,'0');}
+// The POs kept on an account: [{type, po, note}] — type '' is the one for any charge without its own.
+function billPos(acc){
+  const b=(acc&&acc.billing)||{};if(Array.isArray(b.pos))return b.pos.filter(x=>x&&x.po);
+  const o=[];if(b.po_number)o.push({type:'',po:b.po_number});if(b.licence_po)o.push({type:'Licence checks',po:b.licence_po});return o;
+}
+// strict = only a PO kept for exactly this charge type (never borrow the general one).
+function billPoFor(acc,type,strict){const p=billPos(acc),hit=(type&&p.find(x=>x.type===type))||(strict?null:p.find(x=>!x.type));return hit?String(hit.po):'';}
+function billFee(acc,key){const n=Number(((acc&&acc.billing)||{})[key]);return n>0?n:null;}
+function billPoSummary(acc){
+  const out=[],f=billFee(acc,'mgmt_fee'),su=billFee(acc,'setup_fee');
+  if(f)out.push('£'+f.toFixed(2)+' a vehicle a month');if(su)out.push('set-up fee £'+su.toFixed(2));
+  billPos(acc).forEach(x=>out.push((x.type||'Any other charge')+' PO '+x.po));
+  return out.join(' · ');
+}
+// Re-reads the account's billing profile, changes it, saves it — so nothing another window has stored there is lost.
+async function billAccPatch(accId,fn){
+  const acc=(allAccounts||[]).find(a=>a.id===accId);let b=(acc&&acc.billing)||{};
+  const r=await sbReq('covase_accounts?id=eq.'+encodeURIComponent(accId)+'&select=billing');if(r[0])b=r[0].billing||{};
+  const out=Object.assign({},b);fn(out);
+  await sbReq('covase_accounts?id=eq.'+encodeURIComponent(accId),{method:'PATCH',body:{billing:out},prefer:'return=minimal'});
+  if(acc)acc.billing=out;return out;
+}
 function billInv(id){return allSalesInvoices.find(i=>i.id===id);}
 // VAT is worked out once on the invoice (standard-rated net × rate), not line by line — the same sum the database does at issue.
 function billTotals(lines){
@@ -96,12 +131,12 @@ function renderBilling(){
   document.getElementById('bill-filters').innerHTML=F.map(([k,l])=>`<button class="bill-chip${billFilter===k?' on':''}" onclick="billSetFilter('${k}')">${l}</button>`).join('');
   const q=(document.getElementById('bill-search').value||'').trim().toLowerCase();
   let rows=all.filter(i=>billFilter==='all'||(billFilter==='open'&&i.status!=='paid'&&i.status!=='void')||(billFilter==='draft'&&i.status==='draft')||(billFilter==='unpaid'&&(i.status==='issued'||i.status==='sent'))||(billFilter==='overdue'&&billOverdue(i))||(billFilter==='paid'&&i.status==='paid')||(billFilter==='void'&&i.status==='void')||(billFilter==='dd'&&typeof gcWants==='function'&&gcWants(i)));
-  if(q)rows=rows.filter(i=>[billNo(i),i.bill_to_name,i.customer,i.title,i.po_number].join(' ').toLowerCase().includes(q));
+  if(q)rows=rows.filter(i=>[billNo(i),i.bill_to_name,i.customer,i.title,i.po_number,billCT(i)].join(' ').toLowerCase().includes(q));
   rows.sort((a,b)=>(a.status==='draft'?0:1)-(b.status==='draft'?0:1)||(b.invoice_number||0)-(a.invoice_number||0)||String(b.created_at).localeCompare(String(a.created_at)));
   if(!rows.length){el.innerHTML=`<div class="empty-state">${all.length?'Nothing matches.':'No invoices yet. Use <strong>+ New invoice</strong>, or go to <strong>Ready to bill</strong> for short hires and movements.'}</div>`;return;}
   el.innerHTML=`<table class="bill-table"><thead><tr><th>No.</th><th>Date</th><th>Invoice to</th><th>Description</th><th class="num">Net</th><th class="num">VAT</th><th class="num">Total</th><th>Status</th></tr></thead><tbody>${rows.map(i=>{
     const od=billOverdue(i),st=od?'Overdue':BILL_STATUS[i.status]||i.status;
-    return `<tr onclick="billOpen('${i.id}')" class="${i.status==='void'?'void':''}"><td class="no">${esc(billNo(i))}</td><td>${i.invoice_date?fmtUK(i.invoice_date):'—'}</td><td>${esc(i.bill_to_name||'—')}${i.customer&&i.customer!==i.bill_to_name?`<div class="sub">for ${esc(i.customer)}</div>`:''}</td><td>${esc(i.title||'')}${typeof gcBadge==='function'?gcBadge(i):(i.payment_method==='direct_debit'?' <span class="badge badge-sm">DD</span>':'')}</td><td class="num">${fmtMoney(sign(i)*i.net)}</td><td class="num">${fmtMoney(sign(i)*i.vat)}</td><td class="num"><strong>${fmtMoney(sign(i)*i.total)}</strong></td><td><span class="badge bill-st-${od?'overdue':i.status}">${st}</span>${i.status==='paid'&&i.paid_at?`<div class="sub">${fmtUK(i.paid_at)}</div>`:od||i.status==='issued'||i.status==='sent'?`<div class="sub">due ${i.due_date?fmtUK(i.due_date):'—'}</div>`:''}</td></tr>`;}).join('')}</tbody></table>`;
+    return `<tr onclick="billOpen('${i.id}')" class="${i.status==='void'?'void':''}"><td class="no">${esc(billNo(i))}</td><td>${i.invoice_date?fmtUK(i.invoice_date):'—'}</td><td>${esc(i.bill_to_name||'—')}${i.customer&&i.customer!==i.bill_to_name?`<div class="sub">for ${esc(i.customer)}</div>`:''}</td><td>${esc(i.title||'')}${billCT(i)?`<div class="sub">${esc(billCT(i))}</div>`:''}${typeof gcBadge==='function'?gcBadge(i):(i.payment_method==='direct_debit'?' <span class="badge badge-sm">DD</span>':'')}</td><td class="num">${fmtMoney(sign(i)*i.net)}</td><td class="num">${fmtMoney(sign(i)*i.vat)}</td><td class="num"><strong>${fmtMoney(sign(i)*i.total)}</strong></td><td><span class="badge bill-st-${od?'overdue':i.status}">${st}</span>${i.status==='paid'&&i.paid_at?`<div class="sub">${fmtUK(i.paid_at)}</div>`:od||i.status==='issued'||i.status==='sent'?`<div class="sub">due ${i.due_date?fmtUK(i.due_date):'—'}</div>`:''}</td></tr>`;}).join('')}</tbody></table>`;
 }
 
 // The register in the shape of the old invoice-log spreadsheet, plus the money columns the book-keeper needs.
@@ -109,7 +144,7 @@ function billExport(){
   const rows=allSalesInvoices.filter(i=>i.invoice_number).sort((a,b)=>a.invoice_number-b.invoice_number);
   if(!rows.length){toast('No issued invoices to export yet');return;}
   const cell=v=>{const s=String(v==null?'':v);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;},sg=i=>i.kind==='credit'?-1:1;
-  const out=[['Number','Invoice to','Description','Customer','Date raised','Net','VAT','Total','Payment','Terms','Due','Status','Paid on','PO number','Prepared by']].concat(rows.map(i=>[billNo(i),i.bill_to_name,i.title,i.customer||i.bill_to_name,fmtUK(i.invoice_date),(sg(i)*i.net).toFixed(2),(sg(i)*i.vat).toFixed(2),(sg(i)*i.total).toFixed(2),i.payment_method==='direct_debit'?'Direct Debit':'BACS',i.payment_terms,fmtUK(i.due_date),BILL_STATUS[i.status]||i.status,fmtUK(i.paid_at),i.po_number,i.prepared_by]));
+  const out=[['Number','Invoice to','Description','Customer','Date raised','Net','VAT','Total','Payment','Terms','Due','Status','Paid on','PO number','Prepared by','Charge type']].concat(rows.map(i=>[billNo(i),i.bill_to_name,i.title,i.customer||i.bill_to_name,fmtUK(i.invoice_date),(sg(i)*i.net).toFixed(2),(sg(i)*i.vat).toFixed(2),(sg(i)*i.total).toFixed(2),i.payment_method==='direct_debit'?'Direct Debit':'BACS',i.payment_terms,fmtUK(i.due_date),BILL_STATUS[i.status]||i.status,fmtUK(i.paid_at),i.po_number,i.prepared_by,billCT(i)]));
   billDownload('﻿'+out.map(r=>r.map(cell).join(',')).join('\r\n'),'Covase invoice list '+billToday()+'.csv','text/csv');
 }
 
@@ -127,9 +162,9 @@ lsInjectModal('bill-modal',`
 function billBlank(pre){
   return Object.assign({id:null,kind:'invoice',status:'draft',invoice_number:null,account_id:null,bill_to_name:'',bill_to_address:'',bill_to_email:'',customer:'',title:'',invoice_date:null,payment_terms:'30 days',payment_method:'bacs',po_number:'',prepared_by:billMe(),footer_note:'',internal_notes:'',source:'manual',net:0,vat:0,total:0},pre||{});
 }
-function billAccountDefaults(acc){
+function billAccountDefaults(acc,chargeType){
   if(!acc)return {};const b=acc.billing||{};
-  return {account_id:acc.id,bill_to_name:b.invoice_name||acc.company_name||'',bill_to_address:b.invoice_address||acc.address||'',bill_to_email:b.invoice_email||acc.contact_email||'',po_number:b.po_number||'',payment_method:/debit/i.test(acc.payment_method||'')?'direct_debit':'bacs',payment_terms:acc.payment_terms||'30 days',customer:acc.company_name||''};
+  return {account_id:acc.id,bill_to_name:b.invoice_name||acc.company_name||'',bill_to_address:b.invoice_address||acc.address||'',bill_to_email:b.invoice_email||acc.contact_email||'',po_number:billPoFor(acc,chargeType||''),payment_method:/debit/i.test(acc.payment_method||'')?'direct_debit':'bacs',payment_terms:acc.payment_terms||'30 days',customer:acc.company_name||''};
 }
 let _billKey=0;
 function billLineBlank(pre){return Object.assign({_k:++_billKey,description:'',amount:'',vat_code:'standard',vat_rate:20,line_type:'manual'},pre||{});}
@@ -175,10 +210,15 @@ function billShow(){
     </div>
     <div class="form-section-label">The invoice</div>
     <div class="form-row">
+      <div class="form-field"><label>Charge type</label><select id="bf-ct" onchange="billCtPicked()"${dis}>${lsOptions(billCT(i)&&!BILL_CHARGE_TYPES.includes(billCT(i))?BILL_CHARGE_TYPES.concat([billCT(i)]):BILL_CHARGE_TYPES,billCT(i),'— not set —')}</select></div>
+      <div class="bill-hint" id="bf-ct-hint" style="align-self:end;padding-bottom:9px">${ro?'':'What the invoice is for. It brings in the account\'s PO for that charge; Management fees and Set-up fee also write the line for you.'}</div>
+    </div>
+    <div id="bf-rule"></div>
+    <div class="form-row">
       <div class="form-field"><label>Description for the invoice list</label><input id="bf-title" value="${v('title')}" placeholder="e.g. Hire cars – November 2026" oninput="billChanged(1)"${dis}></div>
       <div class="form-row" style="gap:11px">
         <div class="form-field"><label>${cr?'Credit note':'Invoice'} date</label><input type="date" id="bf-date" value="${v('invoice_date')}" oninput="billChanged()"${dis}></div>
-        <div class="form-field"><label>PO number</label><input id="bf-po" value="${v('po_number')}" oninput="billChanged()"${dis}></div>
+        <div class="form-field"><label>PO number</label><input id="bf-po" value="${v('po_number')}" oninput="billChanged();billPoHint()"${dis}><div class="bill-hint" id="bf-po-hint"></div></div>
       </div>
     </div>
     <div class="form-row trio">
@@ -193,7 +233,8 @@ function billShow(){
       <div class="form-field"><label>Note printed under the payment details (optional)</label><textarea id="bf-footer" rows="2" oninput="billChanged()"${dis}>${v('footer_note')}</textarea></div>
       <div class="form-field"><label>Internal notes (never printed)</label><textarea id="bf-notes" rows="2" oninput="billChanged(1)">${v('internal_notes')}</textarea></div>
     </div>`;
-  billRenderLines();billFoot();billAsk(null);
+  if(billEdit._poAuto===undefined&&i.po_number&&i.po_number===billPoFor(billAcc(),billCT(i)))billEdit._poAuto=i.po_number;
+  billRuleShow();billRenderLines();billFoot();billAsk(null);billPoHint();
   document.getElementById('bill-modal').classList.add('open');
   billPreviewSoon(50);
 }
@@ -218,6 +259,7 @@ function billRead(){
   if(!billEdit)return;const i=billEdit.inv,g=id=>{const e=document.getElementById(id);return e?e.value:'';};
   if(i.status==='draft'){
     Object.assign(i,{account_id:g('bf-account')||null,bill_to_name:g('bf-name').trim(),bill_to_address:g('bf-address').replace(/\s+$/,''),bill_to_email:g('bf-email').trim(),customer:g('bf-customer').trim(),title:g('bf-title').trim(),invoice_date:g('bf-date')||null,po_number:g('bf-po').trim(),payment_method:g('bf-method')||'bacs',payment_terms:g('bf-terms'),prepared_by:g('bf-prepared').trim(),footer_note:g('bf-footer').trim()});
+    billRuleRead();
     document.querySelectorAll('#bill-lines .bill-line').forEach(row=>{const l=billEdit.lines.find(x=>x._k==row.dataset.k);if(!l)return;l.description=row.querySelector('textarea').value;const a=row.querySelector('.bill-line-amt').value.trim();l.amount=a===''?'':billR2(billNum(a));l.vat_code=row.querySelector('.bill-line-vat').value;});
     Object.assign(i,billTotals(billEdit.lines));
   }
@@ -231,9 +273,9 @@ function billChanged(quiet){if(!billEdit)return;billEdit.dirty=true;if(quiet)ret
 function billAccountPicked(){
   const acc=(allAccounts||[]).find(a=>a.id===document.getElementById('bf-account').value);
   if(acc){const d=billAccountDefaults(acc),set=(id,val)=>{document.getElementById(id).value=val||'';};
-    set('bf-name',d.bill_to_name);set('bf-address',d.bill_to_address);set('bf-email',d.bill_to_email);set('bf-customer',d.customer);set('bf-po',d.po_number);set('bf-method',d.payment_method);
+    set('bf-name',d.bill_to_name);set('bf-address',d.bill_to_address);set('bf-email',d.bill_to_email);set('bf-customer',d.customer);set('bf-method',d.payment_method);
     const t=document.getElementById('bf-terms');if(![...t.options].some(o=>o.value===d.payment_terms))t.add(new Option(d.payment_terms,d.payment_terms));t.value=d.payment_terms;}
-  billChanged();
+  billPoAuto(true);billRuleShow(true);billRuleApply();billChanged();
 }
 function billAddLine(){billRead();billEdit.lines.push(billLineBlank());billEdit.dirty=true;billRenderLines();const t=document.querySelectorAll('#bill-lines textarea');if(t.length)t[t.length-1].focus();}
 function billRemoveLine(k){billRead();billEdit.lines=billEdit.lines.filter(l=>l._k!==k);billEdit.dirty=true;billRenderLines();billPreviewSoon();}
@@ -276,6 +318,209 @@ function billFileName(){const i=billEdit.inv;return ('Covase '+(i.kind==='credit
 async function billPdfDownload(){try{billRead();billDownload(await billPdfBytes(billPdfInv(),billEdit.lines),billFileName()+'.pdf','application/pdf');}catch(e){toast('Could not make the PDF — '+e.message,'error');}}
 async function billSummaryDownload(){try{billRead();billDownload(await billSummaryXlsx(billEdit.inv,billEdit.lines),billFileName().replace(/invoice/,'short hire summary')+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');}catch(e){toast('Could not make the summary — '+e.message,'error');}}
 
+// ── Charge type: its rule, and the PO it brings in ──
+function billAcc(){const e=document.getElementById('bf-account'),id=e?e.value:(billEdit&&billEdit.inv.account_id);return (allAccounts||[]).find(a=>a.id===id)||null;}
+function billCtNow(){const e=document.getElementById('bf-ct');return e?e.value:billCT(billEdit.inv);}
+function billDraft(){return !!billEdit&&billEdit.inv.status==='draft';}
+// The boxes a charge type adds under the dropdown. Management fees: month, vehicles, fee. Set-up fee: car, driver, reg, delivery, fee.
+function billRuleShow(fromAccount){
+  const el=document.getElementById('bf-rule');if(!el||!billEdit)return;
+  const i=billEdit.inv,ct=billCtNow(),r=billRef(i),acc=billAcc(),a=v=>esc(v==null?'':v);
+  if(!billDraft()||i.kind==='credit'){el.innerHTML='';return;}
+  if(ct===BILL_CT_MGMT){
+    const stored=billFee(acc,'mgmt_fee'),rate=fromAccount||r.mf_rate==null?stored:r.mf_rate;
+    el.innerHTML=`<div class="bill-rule"><div class="form-row trio">
+      <div class="form-field"><label>Month the fee is for</label><input type="month" id="bf-mf-month" value="${a(r.mf_month||billLastMonth())}" oninput="billRuleApply()"></div>
+      <div class="form-field"><label>Number of vehicles</label><input type="number" min="0" step="1" inputmode="numeric" id="bf-mf-n" value="${a(r.mf_vehicles)}" oninput="billRuleApply()"></div>
+      <div class="form-field"><label>Fee per vehicle a month (£)</label><input inputmode="decimal" id="bf-mf-rate" value="${rate==null?'':Number(rate).toFixed(2)}" oninput="billRuleApply()"></div>
+    </div><div class="bill-hint" id="bf-rule-hint"></div></div>`;
+  }else if(ct===BILL_CT_SETUP){
+    const stored=billFee(acc,'setup_fee'),fee=fromAccount||r.su_fee==null?(stored||250):r.su_fee;
+    el.innerHTML=`<div class="bill-rule"><div class="form-row trio">
+      <div class="form-field"><label>Vehicle</label><input id="bf-su-vehicle" placeholder="e.g. Citroen Berlingo" value="${a(r.su_vehicle)}" oninput="billRuleApply()"></div>
+      <div class="form-field"><label>Driver</label><input id="bf-su-driver" value="${a(r.su_driver)}" oninput="billRuleApply()"></div>
+      <div class="form-field"><label>Registration</label><input id="bf-su-reg" value="${a(r.su_reg)}" oninput="billRuleApply()"></div>
+    </div><div class="form-row trio">
+      <div class="form-field"><label>Delivery date</label><input type="date" id="bf-su-delivery" value="${a(r.su_delivery)}" oninput="billRuleApply()"></div>
+      <div class="form-field"><label>Set-up fee (£)</label><input inputmode="decimal" id="bf-su-fee" value="${Number(fee).toFixed(2)}" oninput="billRuleApply()"></div>
+      <div></div>
+    </div><div class="bill-hint" id="bf-rule-hint"></div></div>`;
+  }else el.innerHTML='';
+  billRuleHint();
+}
+// What the boxes say goes on the invoice's record (source_ref), so a saved draft opens as it was left.
+function billRuleRead(){
+  const i=billEdit.inv,e=document.getElementById('bf-ct');if(!e)return;
+  const r=Object.assign({},billRef(i)),ct=e.value,g=id=>{const x=document.getElementById(id);return x?x.value.trim():null;},num=id=>{const v=g(id);return v==null||v===''?null:billR2(billNum(v));};
+  if(ct)r.charge_type=ct;else delete r.charge_type;
+  if(ct===BILL_CT_MGMT){if(document.getElementById('bf-mf-month')){r.mf_month=g('bf-mf-month')||null;const n=parseInt(g('bf-mf-n'),10);r.mf_vehicles=isNaN(n)||n<0?null:n;r.mf_rate=num('bf-mf-rate');}}
+  else['mf_month','mf_vehicles','mf_rate'].forEach(k=>delete r[k]);
+  if(ct===BILL_CT_SETUP){if(document.getElementById('bf-su-fee')){r.su_vehicle=g('bf-su-vehicle')||null;r.su_driver=g('bf-su-driver')||null;r.su_reg=(g('bf-su-reg')||'').toUpperCase()||null;r.su_delivery=g('bf-su-delivery')||null;r.su_fee=num('bf-su-fee');}}
+  else['su_vehicle','su_driver','su_reg','su_delivery','su_fee'].forEach(k=>delete r[k]);
+  i.source_ref=Object.keys(r).length?r:null;
+}
+// Writes the rule's line and the list description from the boxes. Wording follows the invoices raised by hand:
+// "Monthly fleet management fee for September 2026 / 173 vehicles @ £15.00 each". Anything typed on further rows
+// of the line (e.g. "per attached summary") is kept.
+function billRuleApply(){
+  if(!billDraft())return;billRead();
+  const i=billEdit.inv,r=billRef(i);let type=null,head=[],amount='',title='';
+  if(r.charge_type===BILL_CT_MGMT){
+    type='mgmt_fee';const mon=billMonthName(r.mf_month);
+    head=['Monthly fleet management fee'+(mon?' for '+mon:'')];title='Fleet management fee'+(mon?' – '+mon:'');
+    if(r.mf_vehicles!=null&&r.mf_rate!=null){head.push(r.mf_vehicles+' vehicle'+(r.mf_vehicles===1?'':'s')+' @ £'+Number(r.mf_rate).toFixed(2)+' each');amount=billR2(r.mf_vehicles*r.mf_rate);}
+  }else if(r.charge_type===BILL_CT_SETUP){
+    type='setup_fee';const who=[r.su_driver,r.su_reg,r.su_delivery?'delivery '+fmtUK(r.su_delivery):''].filter(Boolean).join(' – ');
+    head=who?['Set-up fee'+(r.su_vehicle?' for '+r.su_vehicle:'')+' for the following driver:',who]:['Set-up fee'+(r.su_vehicle?' for '+r.su_vehicle:'')];
+    title='Set-up fee'+([r.su_driver,r.su_reg].filter(Boolean).length?' – '+[r.su_driver,r.su_reg].filter(Boolean).join(' '):'');
+    amount=r.su_fee==null?'':r.su_fee;
+  }
+  if(!type){billRuleHint();return;}
+  let l=billEdit.lines.find(x=>x.line_type===type);
+  if(!l){
+    l=billEdit.lines.find(x=>(!x.line_type||x.line_type==='manual')&&!String(x.description||'').trim()&&!billNum(x.amount));
+    if(l)l.line_type=type;else{l=billLineBlank({line_type:type});billEdit.lines.unshift(l);}
+    l.meta=null;
+  }
+  const keep=l.meta&&l.meta.gen!=null?String(l.description||'').split('\n').slice(l.meta.gen):[];
+  l.description=head.concat(keep).join('\n');l.amount=amount;l.vat_code='standard';l.meta={gen:head.length};
+  const t=document.getElementById('bf-title');
+  if(t&&(!t.value.trim()||t.value===billEdit._autoTitle||/^Fleet management fee( – [A-Z][a-z]+ \d{4})?$/.test(t.value))){t.value=title;i.title=title;}
+  billEdit._autoTitle=title;billEdit.dirty=true;
+  billRenderLines();billPreviewSoon();billRuleHint();
+}
+function billRuleHint(){
+  const el=document.getElementById('bf-rule-hint');if(!el||!billEdit)return;
+  const acc=billAcc(),ct=billCtNow(),i=billEdit.inv,out=[],fig=id=>{const x=document.getElementById(id);return x&&x.value.trim()!==''?billR2(billNum(x.value)):null;};
+  if(ct===BILL_CT_MGMT){
+    const stored=billFee(acc,'mgmt_fee'),typed=fig('bf-mf-rate');
+    if(!acc)out.push('Pick the account to bring in its monthly fee.');
+    else if(stored)out.push(typed===stored?`${esc(acc.company_name)}'s fee, kept on the account.`:`The account's fee is £${stored.toFixed(2)} a vehicle a month.`);
+    else out.push('No monthly fee is kept on this account yet.');
+    if(acc&&typed>0&&typed!==stored)out.push(`<a href="#" onclick="billFeeKeep('mgmt_fee');return false">Keep £${typed.toFixed(2)} as the account's fee</a>`);
+    const prev=acc?allSalesInvoices.filter(x=>x.account_id===acc.id&&x.id!==i.id&&x.status!=='void'&&x.kind!=='credit'&&billRef(x).charge_type===BILL_CT_MGMT&&billRef(x).mf_vehicles!=null).sort((a,b)=>String(b.source_ref.mf_month||'').localeCompare(String(a.source_ref.mf_month||'')))[0]:null;
+    if(prev)out.push(`Last time: ${prev.source_ref.mf_vehicles} vehicles for ${esc(billMonthName(prev.source_ref.mf_month))}${prev.invoice_number?' (invoice '+esc(billNo(prev))+')':' (a draft)'}.`);
+    const dup=acc&&document.getElementById('bf-mf-month')?allSalesInvoices.find(x=>x.account_id===acc.id&&x.id!==i.id&&x.status!=='void'&&x.kind!=='credit'&&billRef(x).charge_type===BILL_CT_MGMT&&billRef(x).mf_month===document.getElementById('bf-mf-month').value):null;
+    if(dup)out.push(`<span class="bill-warn">${esc(billMonthName(dup.source_ref.mf_month))} is already on ${dup.invoice_number?'invoice '+esc(billNo(dup)):'another draft'}.</span>`);
+  }else if(ct===BILL_CT_SETUP){
+    const stored=billFee(acc,'setup_fee'),typed=fig('bf-su-fee');
+    if(acc&&stored)out.push(typed===stored?`${esc(acc.company_name)}'s set-up fee, kept on the account.`:`The account's set-up fee is £${stored.toFixed(2)}.`);
+    if(acc&&typed>0&&typed!==stored)out.push(`<a href="#" onclick="billFeeKeep('setup_fee');return false">Keep £${typed.toFixed(2)} as the account's set-up fee</a>`);
+  }
+  el.innerHTML=out.join(' ');
+}
+async function billFeeKeep(key){
+  const acc=billAcc(),x=document.getElementById(key==='mgmt_fee'?'bf-mf-rate':'bf-su-fee'),v=x?billR2(billNum(x.value)):0;if(!acc||!(v>0))return;
+  try{await billAccPatch(acc.id,b=>{b[key]=v;});toast('Kept on '+acc.company_name+'\'s account','success');billRuleHint();billPoRefresh(acc.id);}catch(e){toast('Could not save — '+billErr(e),'error');}
+}
+function billCtPicked(){
+  if(!billDraft())return;billRead();
+  const ct=billCtNow(),mine=ct===BILL_CT_MGMT?'mgmt_fee':ct===BILL_CT_SETUP?'setup_fee':null;
+  // A line the previous charge type wrote goes, unless something was typed under it — then it stays as an ordinary line.
+  billEdit.lines=billEdit.lines.filter(l=>{if((l.line_type!=='mgmt_fee'&&l.line_type!=='setup_fee')||l.line_type===mine)return true;
+    if(l.meta&&l.meta.gen!=null&&String(l.description||'').split('\n').length<=l.meta.gen)return false;l.line_type='manual';l.meta=null;return true;});
+  if(!billEdit.lines.length)billEdit.lines.push(billLineBlank());
+  const t=document.getElementById('bf-title');if(t&&billEdit._autoTitle&&t.value===billEdit._autoTitle&&!mine){t.value='';billEdit.inv.title='';}
+  billRuleShow();billPoAuto();
+  if(mine)billRuleApply();else{billRenderLines();billPreviewSoon();}
+  billEdit.dirty=true;
+}
+// The PO box follows the account and the charge type until something else is typed in it.
+function billPoAuto(force){
+  const box=document.getElementById('bf-po');if(!box||!billDraft())return;
+  const want=billPoFor(billAcc(),billCtNow()),cur=box.value.trim();
+  if(force||!cur||cur===billEdit._poAuto){box.value=want;billEdit._poAuto=want;billEdit.inv.po_number=want;}
+  billPoHint();
+}
+function billPoHint(){
+  const el=document.getElementById('bf-po-hint'),box=document.getElementById('bf-po');if(!el||!box||!billEdit)return;
+  const acc=billAcc(),ct=billCtNow(),cur=box.value.trim();let h='';
+  if(billDraft()&&acc){
+    const own=billPoFor(acc,ct,true),gen=billPoFor(acc,''),standing=ct&&!BILL_CT_ONEOFF.includes(ct);
+    if(cur&&ct&&cur===own)h=`The account's ${esc(ct)} PO.`;
+    else if(cur&&cur===gen)h=`The account's PO for any other charge.`;
+    else if(cur&&standing)h=`<a href="#" onclick="billPoKeep();return false">Keep as the account's ${esc(ct)} PO</a>${own?' (now '+esc(own)+')':''}`;
+    else if(!cur&&standing)h=`No ${esc(ct)} PO is kept on this account. <a href="#" onclick="billPoEdit('${acc.id}');return false">Add one</a>`;
+  }
+  el.innerHTML=h;
+}
+async function billPoKeep(){
+  const acc=billAcc(),ct=billCtNow(),box=document.getElementById('bf-po'),po=box?box.value.trim():'';if(!acc||!ct||!po)return;
+  try{
+    await billAccPatch(acc.id,b=>{const pos=billPos({billing:b}).filter(x=>(x.type||'')!==ct).map(x=>Object.assign({},x));pos.push({type:ct,po});b.pos=pos;delete b.po_number;delete b.licence_po;});
+    billEdit._poAuto=po;toast('Kept as '+acc.company_name+'\'s '+ct+' PO','success');billPoHint();billPoRefresh(acc.id);
+  }catch(e){toast('Could not save — '+billErr(e),'error');}
+}
+// A movement's customer reference and the invoice's PO are one thing: typed on the job it comes through to the
+// invoice; typed here on the invoice of a single movement that has none, it goes back on the job.
+async function billPoToJob(inv,lines){
+  const po=String(inv.po_number||'').trim(),ids=[...new Set(lines.map(l=>l.movement_id).filter(Boolean))];
+  if(!po||ids.length!==1||lines.some(l=>l.hire_id))return;
+  const m=(await sbReq('covase_movements?id=eq.'+encodeURIComponent(ids[0])+'&select=id,customer_reference'))[0];
+  if(!m||String(m.customer_reference||'').trim())return;
+  await sbReq('covase_movements?id=eq.'+encodeURIComponent(m.id),{method:'PATCH',body:{customer_reference:po},prefer:'return=minimal'});
+  const loc=typeof allMovements!=='undefined'&&Array.isArray(allMovements)?allMovements.find(x=>x.id===m.id):null;if(loc)loc.customer_reference=po;
+}
+
+// ── Fees and purchase orders kept on an account ──
+lsInjectModal('bill-po-modal',`
+  <div class="modal-header"><div class="modal-title" id="bill-po-title">Fees and purchase orders</div><button class="modal-close" onclick="billPoClose()">✕</button></div>
+  <div class="modal-body" id="bill-po-body"></div>
+  <div class="modal-footer"><button class="btn-secondary-modal" onclick="billPoClose()">Cancel</button><button class="btn-primary-modal" onclick="billPoSave()">Save fees and POs</button></div>`);
+let billPoAccId=null;
+function billPoClose(){document.getElementById('bill-po-modal').classList.remove('open');billPoAccId=null;}
+function billPoRowHtml(x){
+  x=x||{};const types=x.type&&!BILL_CHARGE_TYPES.includes(x.type)?BILL_CHARGE_TYPES.concat([x.type]):BILL_CHARGE_TYPES;
+  return `<div class="bp-row"><select class="bp-type">${lsOptions(types,x.type||'','Any other charge')}</select><input class="bp-po" placeholder="PO number" value="${esc(x.po||'')}"><input class="bp-note" placeholder="Note, e.g. April 2026 to March 2027" value="${esc(x.note||'')}"><button class="btn btn-edit" title="Remove this PO" onclick="this.parentNode.remove()">✕</button></div>`;
+}
+function billPoAddRow(){const w=document.getElementById('bp-rows');w.insertAdjacentHTML('beforeend',billPoRowHtml());const r=w.lastElementChild;if(r)r.querySelector('select').focus();}
+async function billPoEdit(accId){
+  await lsEnsureCrm();const acc=(allAccounts||[]).find(a=>a.id===accId);if(!acc){toast('Save the account first','error');return;}
+  try{const r=await sbReq('covase_accounts?id=eq.'+encodeURIComponent(accId)+'&select=billing');if(r[0])acc.billing=r[0].billing||acc.billing;}catch(e){}
+  billPoAccId=accId;const f=billFee(acc,'mgmt_fee'),su=billFee(acc,'setup_fee'),pos=billPos(acc);
+  document.getElementById('bill-po-title').textContent='Fees and purchase orders — '+acc.company_name;
+  document.getElementById('bill-po-body').innerHTML=`
+    <div class="form-section-label">Fees</div>
+    <div class="form-row">
+      <div class="form-field"><label>Monthly management fee (£ per vehicle)</label><input id="bp-mgmt" inputmode="decimal" value="${f?f.toFixed(2):''}" placeholder="e.g. 15.00"><div class="bill-hint">A Management fees invoice works out vehicles × this.</div></div>
+      <div class="form-field"><label>Set-up fee (£ per vehicle)</label><input id="bp-setup" inputmode="decimal" value="${su?su.toFixed(2):''}" placeholder="250.00 if left blank"></div>
+    </div>
+    <div class="form-section-label">Purchase orders</div>
+    <div class="bill-hint" style="margin-bottom:10px">Keep the POs that stay the same for a while here, one per charge type — a yearly PO for management fees, say. An invoice brings in the one for its charge type; when the client sends a new one, change it here. A PO that belongs to one job (a short hire, a movement) is still typed on the job or the invoice.</div>
+    <div id="bp-rows">${pos.map(billPoRowHtml).join('')}</div>
+    <button class="btn btn-edit" style="width:auto" onclick="billPoAddRow()">+ Add a PO</button>`;
+  document.getElementById('bill-po-modal').classList.add('open');
+}
+async function billPoSave(){
+  const id=billPoAccId;if(!id)return;
+  const rows=[...document.querySelectorAll('#bp-rows .bp-row')].map(r=>({type:r.querySelector('.bp-type').value,po:r.querySelector('.bp-po').value.trim(),note:r.querySelector('.bp-note').value.trim()})).filter(x=>x.po);
+  const seen=new Set(),twice=rows.find(x=>{if(seen.has(x.type))return true;seen.add(x.type);return false;});
+  if(twice){toast('There are two POs for '+(twice.type||'Any other charge')+' — keep one','error');return;}
+  const mg=billR2(billNum(document.getElementById('bp-mgmt').value)),su=billR2(billNum(document.getElementById('bp-setup').value));
+  try{
+    await billAccPatch(id,b=>{if(mg>0)b.mgmt_fee=mg;else delete b.mgmt_fee;if(su>0)b.setup_fee=su;else delete b.setup_fee;
+      b.pos=rows.map(x=>x.note?x:{type:x.type,po:x.po});delete b.po_number;delete b.licence_po;});
+    billPoClose();toast('Fees and POs saved','success');billPoRefresh(id);
+    if(billDraft()&&billEdit.inv.account_id===id||billDraft()&&billAcc()&&billAcc().id===id){billPoAuto();billRuleShow(true);billRuleApply();}
+    if(typeof renderBillRun==='function'&&typeof currentViewId!=='undefined'&&currentViewId==='hires-recharge')renderBillRun();
+  }catch(e){toast('Could not save — '+billErr(e),'error');}
+}
+// Wherever an account's fees and POs are shown in words, bring the words up to date.
+function billPoRefresh(accId){
+  const acc=(allAccounts||[]).find(a=>a.id===accId);
+  document.querySelectorAll('[data-bspo]').forEach(e=>{if(e.dataset.bspo===accId)e.textContent=billPoSummary(acc)||'Nothing kept yet';});
+  acfBillingRender();
+}
+// The account form's own line about them (clients only; a new account has to be saved first).
+function acfBillingRender(){
+  const w=document.getElementById('acf-billing-wrap');if(!w)return;
+  const t=document.getElementById('acf-type'),id=typeof editAccountId!=='undefined'?editAccountId:null,acc=id?(allAccounts||[]).find(a=>a.id===id):null;
+  if(!t||t.value!=='client'){w.style.display='none';return;}
+  w.style.display='';
+  w.innerHTML=acc?`<div class="form-field"><label>Fees and purchase orders</label><div class="acf-billing-line"><span data-bspo="${esc(acc.id)}">${esc(billPoSummary(acc)||'Nothing kept yet')}</span><button type="button" class="btn btn-edit" onclick="billPoEdit('${esc(acc.id)}')">Edit fees and POs</button></div><div class="bill-hint">The monthly management fee per vehicle, and the POs an invoice brings in for each charge type.</div></div>`
+    :`<div class="form-field"><label>Fees and purchase orders</label><div class="bill-hint">Save the account first — then its monthly fee and POs can be added here.</div></div>`;
+}
+
 // ── Saving ──
 function billInvBody(i){
   const b={};['kind','account_id','bill_to_name','bill_to_address','bill_to_email','customer','title','invoice_date','payment_terms','payment_method','po_number','prepared_by','footer_note','internal_notes','net','vat','total','source','source_ref','credit_of'].forEach(k=>{b[k]=i[k]===''?null:(i[k]===undefined?null:i[k]);});
@@ -307,7 +552,9 @@ async function billSave(quiet){
     const old=await sbReq('covase_sales_invoice_lines?invoice_id=eq.'+row.id+'&select=id');
     if(lines.length)await sbReq('covase_sales_invoice_lines',{method:'POST',body:lines.map((l,n)=>billLineBody(l,n,row.id)),prefer:'return=minimal'});
     if(old.length)await sbReq('covase_sales_invoice_lines?id=in.('+old.map(o=>o.id).join(',')+')',{method:'DELETE',prefer:'return=minimal'});
-    billEdit.inv=row;billEdit.lines=lines.map(billLineBlank);billEdit.dirty=false;
+    billPoToJob(row,lines).catch(()=>{});
+    const keepAuto={_poAuto:billEdit._poAuto,_autoTitle:billEdit._autoTitle};
+    billEdit.inv=row;billEdit.lines=lines.map(billLineBlank);billEdit.dirty=false;Object.assign(billEdit,keepAuto);
     await loadBillingData();if(!quiet){toast('Draft saved','success');billShow();}
     billAfterChange();return row.id;
   }catch(e){toast('Save failed — '+billErr(e),'error');return null;}
@@ -369,7 +616,7 @@ function billCredit(){
     billEdit.lines.map(l=>({description:l.description,amount:l.amount,vat_code:l.vat_code,vat_rate:l.vat_rate})));
   toast('Credit note drafted — remove or change lines so it credits only what it should');
 }
-function billCopy(){const i=billEdit.inv;billNew({account_id:i.account_id,bill_to_name:i.bill_to_name,bill_to_address:i.bill_to_address,bill_to_email:i.bill_to_email,customer:i.customer,title:i.title,payment_method:i.payment_method,payment_terms:i.payment_terms,po_number:i.po_number,footer_note:i.footer_note},billEdit.lines.map(l=>({description:l.description,amount:l.amount,vat_code:l.vat_code,vat_rate:l.vat_rate})));}
+function billCopy(){const i=billEdit.inv;billNew({account_id:i.account_id,bill_to_name:i.bill_to_name,bill_to_address:i.bill_to_address,bill_to_email:i.bill_to_email,customer:i.customer,title:i.title,payment_method:i.payment_method,payment_terms:i.payment_terms,po_number:i.po_number,footer_note:i.footer_note,source_ref:billCT(i)?Object.assign({},...Object.keys(billRef(i)).filter(k=>k==='charge_type'||/^(mf|su)_/.test(k)).map(k=>({[k]:billRef(i)[k]})),{charge_type:billCT(i)}):null},billEdit.lines.map(l=>({description:l.description,amount:l.amount,vat_code:l.vat_code,vat_rate:l.vat_rate,line_type:l.line_type==='mgmt_fee'||l.line_type==='setup_fee'?l.line_type:'manual'})));}
 
 // What issuing / paying / voiding means for the jobs on the invoice.
 //  Movements: Awaiting invoice → Invoiced at issue, → Paid when the invoice is paid, back to Awaiting invoice if it is voided.
@@ -442,12 +689,11 @@ async function openBillSettings(){
     </div>
     <div class="form-section-label">How each client is invoiced</div>
     <div class="bill-hint" style="margin-bottom:8px">These fill in the invoice automatically. Leave the name blank to use the company name.</div>
-    <table class="bill-table bill-clients"><thead><tr><th>Client</th><th>Invoice to</th><th>Invoice address</th><th>Email</th><th>PO number</th><th>Licence check PO</th><th>Short hires</th><th>Bill from</th></tr></thead><tbody>${clients.map(a=>{const b=a.billing||{};return `<tr data-id="${a.id}"><td><strong>${esc(a.company_name)}</strong><div class="sub">${esc(a.payment_method||'BACS')} · ${esc(a.payment_terms||'')}</div></td>
+    <table class="bill-table bill-clients"><thead><tr><th>Client</th><th>Invoice to</th><th>Invoice address</th><th>Email</th><th>Fees and POs</th><th>Short hires</th><th>Bill from</th></tr></thead><tbody>${clients.map(a=>{const b=a.billing||{};return `<tr data-id="${a.id}"><td><strong>${esc(a.company_name)}</strong><div class="sub">${esc(a.payment_method||'BACS')} · ${esc(a.payment_terms||'')}</div></td>
       <td><input data-f="invoice_name" value="${esc(b.invoice_name||'')}" placeholder="${esc(a.company_name)}"></td>
       <td><textarea data-f="invoice_address" rows="3" placeholder="One line per row">${esc(b.invoice_address||'')}</textarea></td>
       <td><input data-f="invoice_email" value="${esc(b.invoice_email||'')}" placeholder="${esc(a.contact_email||'')}"></td>
-      <td><input data-f="po_number" value="${esc(b.po_number||'')}"></td>
-      <td><input data-f="licence_po" value="${esc(b.licence_po||'')}" title="Printed on licence-check invoices only"></td>
+      <td><div class="sub" data-bspo="${a.id}">${esc(billPoSummary(a)||'Nothing kept yet')}</div><button class="btn btn-edit" style="margin-top:5px" onclick="billPoEdit('${a.id}')">Edit</button></td>
       <td><select data-f="hire_mode"><option value="per_hire"${b.hire_mode!=='monthly'?' selected':''}>One invoice per hire</option><option value="monthly"${b.hire_mode==='monthly'?' selected':''}>One invoice for the month</option></select><label class="bill-tick"><input type="checkbox" data-f="summary_sheet"${b.summary_sheet?' checked':''}> with summary sheet</label></td>
       <td><input type="date" data-f="bill_from" value="${esc(b.bill_from||'')}"></td></tr>`;}).join('')}</tbody></table>`;
   document.getElementById('bill-settings-modal').classList.add('open');
