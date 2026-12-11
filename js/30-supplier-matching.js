@@ -215,11 +215,11 @@ function smMoveCard(id){
   if(m.supplier&&siEdit.row.vendor&&!smSupplierIs(m,siEdit.row))h+=`<div class="sm-note">The job was given to <strong>${esc(m.supplier)}</strong>; this invoice is from <strong>${esc(siEdit.row.vendor)}</strong>. Fine if they are the same firm — link the supplier account above so it is recognised next time.</div>`;
   if(c.dupe)h+='<div class="sm-note warn">The job price for this movement is on more than one supplier invoice — check it has not been charged twice.</div>';
   h+=smOtherInvs(c);
-  if(locked)h+=`<div class="sm-note">${draft?'This job is already on draft invoice ':'The client has already been invoiced for this job on '}${smOnInvText(c.onInv)}. ${draft?'To change the job, delete the draft, put the figures right here, then make the draft again.':'Anything the supplier has charged on top goes to the client with “Rebill to a client…” below.'}</div>`;
+  if(locked)h+=`<div class="sm-note">${draft?'This job is already on draft invoice ':'The client has already been invoiced for this job on '}${smOnInvText(c.onInv)}. ${draft?'To change the job, delete the draft, put the figures right here, then make the draft again.':'Anything the supplier has charged on top that the client was not billed for can go to them as an extra — the button at the bottom does it.'}</div>`;
   h+=`<table class="bill-table sm-table"><thead><tr><th>Charge</th><th class="num">On the job</th><th class="num">This supplier</th><th></th><th class="num">Client ${locked&&!draft?'was':'is'} charged</th></tr></thead><tbody>${c.rows.map(r=>`<tr><td>${esc(r.label)}${r.key==='fuel'&&r.pct&&!locked?`<div class="sub">+ ${r.pct}% fuel markup set on this job</div>`:''}</td><td class="num">${r.ours==null||(!r.ours&&r.state==='missing')?'—':fmtMoney(r.ours)}</td><td class="num">${r.theirs==null?'—':fmtMoney(r.theirs)}</td><td>${smStateCell('movement',m.id,r,locked)}</td><td class="num">${r.client==null?(r.extra&&locked?'<span class="warn">not charged</span>':'—'):fmtMoney(r.client)}</td></tr>`).join('')}
     <tr class="tot"><td>Total</td><td></td><td class="num">${fmtMoney(c.theirs)}</td><td>${c.clientTotal!=null?'margin '+fmtMoney(c.clientTotal-c.theirs):''}</td><td class="num">${c.clientTotal!=null?fmtMoney(c.clientTotal):'—'}</td></tr></tbody></table>`;
   const before=['quoted','booked','in_progress'].includes(m.movement_status);
-  h+=`<div class="sm-foot">${locked?'':before?`<span>This job is still at <strong>${esc(smStatus('movement',m))}</strong>, so it is not in Ready to bill yet.</span><button type="button" class="btn btn-edit" ${smBusy?'disabled':''} onclick="smMoveOn('${esc(m.id)}')">Move it to Awaiting invoice</button>`:c.ok?'<span class="sm-ok">Everything the supplier charged is on the job.</span><button type="button" class="btn-primary-modal" onclick="smGoBill(\'movement\')">Bill this job</button>':'<span>Put the differences right (or leave them), then bill the job from Ready to bill.</span><button type="button" class="btn btn-edit" onclick="smGoBill(\'movement\')">Ready to bill</button>'}</div></div>`;
+  h+=`<div class="sm-foot">${locked?'':before?`<span>This job is still at <strong>${esc(smStatus('movement',m))}</strong>. Creating the client's invoice moves it on to Awaiting invoice; or do that now on its own.</span><button type="button" class="btn btn-edit" ${smBusy?'disabled':''} onclick="smMoveOn('${esc(m.id)}')">Move it to Awaiting invoice</button>`:c.ok?'<span class="sm-ok">Everything the supplier charged is on the job. It is ready to go to the client.</span>':'<span>Put the differences right (or leave them), then create the client\'s invoice with the button at the bottom.</span>'}</div></div>`;
   return h;
 }
 
@@ -292,7 +292,7 @@ function smHireCard(id){
     if(r.kind==='rft')return `<tr><td>RFT</td><td>${r.ours>0?smRate(r.ours)+' a day':'<span class="warn">none</span>'}</td><td>${r.per!=null?smRate(r.per)+' a day':'—'}<div class="sub">${fmtMoney(r.net)}</div></td><td>${smStateCell('hire',h.id,r,false)}</td><td><span class="sub">inside the day rate</span></td></tr>`;
     return `<tr><td>${esc(r.label)}</td><td>${r.ours==null?'—':fmtMoney(r.ours)}</td><td>${fmtMoney(r.theirs)}</td><td>${smStateCell('hire',h.id,r,false)}</td><td>${r.link?'billed '+fmtMoney(r.link.amount)+' on '+smOnInvText([billInv(r.link.invoice_id)].filter(Boolean)):r.supp&&r.supp.billed_elsewhere?'<span class="sub">invoiced before</span>':r.client!=null?fmtMoney(r.client)+'<div class="sub">not billed yet</div>':'—'}${r.link&&r.state!=='ok'&&r.supp?'<div class="warn">already billed at the old figure</div>':''}</td></tr>`;
   }).join('')}</tbody></table>`;
-  html+=`<div class="sm-foot"><span>${t.sDays!=null?`Supplier has charged <strong>${t.sDays} day${t.sDays===1?'':'s'}</strong>${t.sTo?' up to '+fmtUK(t.sTo):''} over ${t.invoices.length} invoice${t.invoices.length===1?'':'s'}`:'Supplier\'s days are not all printed'}; the client has been billed <strong>${t.cDays} day${t.cDays===1?'':'s'}</strong>${t.cTo?' up to '+fmtUK(t.cTo):''}. Changing a rate here changes what is billed from now on — days already invoiced stay as they were.</span><button type="button" class="btn btn-edit" onclick="smGoBill('hire')">Ready to bill</button></div></div>`;
+  html+=`<div class="sm-foot"><span>${t.sDays!=null?`Supplier has charged <strong>${t.sDays} day${t.sDays===1?'':'s'}</strong>${t.sTo?' up to '+fmtUK(t.sTo):''} over ${t.invoices.length} invoice${t.invoices.length===1?'':'s'}`:'Supplier\'s days are not all printed'}; the client has been billed <strong>${t.cDays} day${t.cDays===1?'':'s'}</strong>${t.cTo?' up to '+fmtUK(t.cTo):''}. Changing a rate here changes what is billed from now on — days already invoiced stay as they were.</span><button type="button" class="btn btn-edit" onclick="smGoBill('hire','${esc(h.id)}')">Open ${esc(smScreen())}</button></div></div>`;
   return html;
 }
 
@@ -370,9 +370,52 @@ async function smMoveOn(id){
   catch(e){toast('Could not move it — '+billErr(e),'error');}
   finally{smBusy=false;if(siEdit)siRenderLines();}
 }
-async function smGoBill(kind){
-  if(siEdit&&!(await siSave(null,true)))return;
-  siClose();showView('hires-recharge');if(typeof brSetTab==='function')brSetTab(kind==='hire'?'hires':'moves');
+// Short hires are billed from Ready to bill (monthly for some clients): go there showing only this client.
+async function smGoBill(kind,id){
+  let key=null;
+  if(siEdit){
+    const n=smNext(siEdit.row,siEdit.lines),hit=kind==='hire'?(n.hires.find(x=>x.h.id===id)||n.hires.find(x=>x.open)||n.hires[0]):(n.moves[0]||null),j=hit&&(hit.h||hit.m);
+    if(j)key=j.client_account_id||('name:'+(j.customer||'?'));
+    if(!(await siSave(siEdit.row.status!=='approved'?'approved':null,true)))return;
+  }
+  siClose();showView('hires-recharge');
+  if(typeof brOnly!=='undefined')brOnly=key;
+  if(typeof brSetTab==='function')brSetTab(kind==='hire'?'hires':'moves');
+}
+async function smGoDraft(){
+  if(!siEdit)return;const n=smNext(siEdit.row,siEdit.lines),d=n.invs.find(i=>i.status==='draft');if(!d)return;
+  if(!(await siSave(null,true)))return;
+  siGoInvoice(d.id);
+}
+// The client's invoice for a matched movement, made here — the same draft Ready to bill would make.
+async function smBillMoves(){
+  if(smBusy||!siEdit)return;
+  const list=smNext(siEdit.row,siEdit.lines).moves;if(!list.length)return;
+  const diffs=list.reduce((s,x)=>s+x.diffs,0);
+  if(diffs&&!confirm('The supplier\'s figures and the job do not agree in '+diffs+' place'+(diffs===1?'':'s')+' (see “Jobs on the system”). The client\'s invoice is made from what is on the job.\n\nCreate it anyway?'))return;
+  smBusy=true;siFoot();
+  try{
+    if(!(await siSave(siEdit.row.status!=='approved'?'approved':null,true)))return;
+    await loadBillingData();
+    const ids=[];
+    for(const x of list){
+      let m=await smFresh('movement',x.m.id);
+      if(billLinksFor('movement_id',m.id).length)continue;            // a colleague got there first
+      if(['quoted','booked','in_progress'].includes(m.movement_status)){
+        await sbReq('covase_movements?id=eq.'+encodeURIComponent(m.id)+'&movement_status=in.(quoted,booked,in_progress)',{method:'PATCH',body:{movement_status:'completed_pending_fuel',updated_at:new Date().toISOString()},prefer:'return=minimal'});
+        m=await smFresh('movement',m.id);
+      }
+      smSpread('movement',m);
+      const acc=brAcc(m.client_account_id),base=Object.assign(billAccountDefaults(acc),{source:'movement'});if(!acc){base.bill_to_name=m.customer||'';base.customer=base.bill_to_name;}
+      ids.push(await billCreateDraft(Object.assign(base,{title:`Vehicle movement – ${m.vehicle_reg||''} ${m.pickup_town||''} to ${m.dropoff_town||''}`.replace(/\s+/g,' ').trim()}),brMoveLines(m)));
+    }
+    await loadBillingData();if(typeof updateBadges==='function')updateBadges();
+    if(!ids.length){toast('Already on an invoice — nothing new was made','success');return;}
+    siClose();
+    if(ids.length===1){toast('Draft invoice created — check it, then issue','success');billOpen(ids[0]);}
+    else toast(ids.length+' draft invoices created — find them under '+(typeof sbLabel==='function'?sbLabel('outgoing'):'Invoices')+' → Drafts','success');
+  }catch(e){toast('Could not create the draft — '+billErr(e),'error');}
+  finally{smBusy=false;if(siEdit)siRenderLines();}
 }
 async function smOpenJob(kind,id){
   if(siEdit&&!(await siSave(null,true)))return;
@@ -384,6 +427,86 @@ async function smOpenJob(kind,id){
 }
 // The client a matched invoice would be rebilled to, when every matched job has the same one.
 function smClientOf(lines){const ids=[...new Set(lines.map(l=>{const j=l.match&&l.match.id?smJob(l.match.kind,l.match.id):null;return j&&j.client_account_id;}).filter(Boolean))];return ids.length===1?ids[0]:'';}
+
+// ── What happens next with a supplier invoice ──
+// Simon, 11 Dec 2026: after an invoice was matched it was not clear how to bill it. One answer per invoice:
+//   move   a matched movement is not on a client invoice        → create the client's invoice here
+//   hire   a matched hire has days / charges the client has not been billed → Ready to bill, on that client
+//   extra  the job is already invoiced but this supplier charged something that is not on it → rebill those lines
+//   rebill lines that are for no job                             → rebill to a client, or "our own cost"
+//   draft / billed  everything is on a client invoice            → nothing to do
+//   own    marked as our own cost; wait = the jobs are not loaded yet
+// Worked out from the invoice lines and the client invoices each time, never stored.
+function smScreen(){return typeof sbLabel==='function'?sbLabel('hires-recharge'):'Ready to bill';}
+function smNext(r,lines){
+  lines=lines||siLines(r);
+  const rebills=siRebills(r.id),own=r.sub_category==='no_rebill',jobs=[];
+  lines.forEach(l=>{if(l.match&&l.match.id&&!jobs.some(x=>x.kind===l.match.kind&&x.id===l.match.id))jobs.push(l.match);});
+  const o={code:'none',jobs,moves:[],hires:[],extra:[],loose:[],looseAll:false,gone:0,own,rebills,invs:rebills.slice()};
+  const addInv=i=>{if(i&&!o.invs.includes(i))o.invs.push(i);},mine=x=>!!(x&&x.r&&x.r.id===r.id);
+  if(jobs.length&&!smLoaded){o.code=own?'own':'wait';return o;}
+  jobs.forEach(j=>{
+    if(j.kind==='movement'){
+      const m=smJob('movement',j.id);if(!m){o.gone++;return;}
+      const c=smMoveCheck(m);
+      if(!c.onInv.length){o.moves.push({m,c,before:['quoted','booked','in_progress'].includes(m.movement_status),diffs:c.rows.filter(q=>q.state==='diff'||q.state==='missing').length+(c.dupe?1:0)});return;}
+      c.onInv.forEach(addInv);
+      if(!rebills.length&&!own)c.rows.forEach(q=>{if(q.state==='missing')q.lines.forEach(x=>{if(mine(x)&&!o.extra.includes(x.l))o.extra.push(x.l);});});
+    }else{
+      const h=smJob('hire',j.id);if(!h){o.gone++;return;}
+      const c=smHireCheck(h),t=c.tot,whole=!!(t.last&&t.cTo&&t.cTo>=t.last),direct=h.billing_status==='direct';let open=0,diffs=0;
+      c.rows.forEach(q=>{
+        if(q.kind==='rft'){if(q.state==='diff'||q.state==='missing')diffs++;return;}
+        if(!mine(q.x))return;
+        if(q.state==='diff'||q.state==='missing'||q.dayDiff)diffs++;
+        if(q.kind==='days'){if(q.cd)q.cd.invs.forEach(addInv);if(!(q.w?(q.cd&&q.cd.days>=q.w.days):whole))open++;}
+        else if(q.link)addInv(billInv(q.link.invoice_id));
+        else if(!(q.supp&&q.supp.billed_elsewhere))open++;
+      });
+      o.hires.push({h,c,open:direct?0:open,diffs,direct});
+    }
+  });
+  if(!rebills.length&&!own){
+    const valued=lines.filter(l=>Number(l.net));
+    o.loose=valued.filter(l=>!(l.match&&l.match.id));
+    o.looseAll=!valued.length&&!jobs.length&&Number(r.subtotal)>0;
+  }
+  const drafts=o.invs.filter(i=>i.status==='draft');
+  o.code=o.moves.length?'move':o.hires.some(x=>x.open)?'hire':o.extra.length?'extra':(o.loose.length||o.looseAll)?'rebill':drafts.length?'draft':o.invs.length?'billed':own?'own':'none';
+  return o;
+}
+// The same thing in words, at the top of the supplier invoice window.
+function smNextHtml(n){
+  if(!n||!siEdit)return '';
+  const r=siEdit.row,P=n=>n===1?'':'s',sum=ls=>fmtMoney(ls.reduce((s,l)=>s+smNet(l),0)),job=(kind,j)=>`<strong>${esc(j.job_ref||(kind==='hire'?'The booking':'The movement'))}</strong>${j.customer?' for '+esc(j.customer):''}`;
+  const inv=list=>list.map(i=>`<a href="#" onclick="event.preventDefault();siGoInvoice('${i.id}')">${i.status==='draft'?'a draft invoice':'invoice '+esc(billNo(i))}</a>${i.bill_to_name?' to '+esc(i.bill_to_name):''}`).join(', ');
+  const also=!siEdit.rebill&&n.code!=='rebill'&&n.code!=='extra'&&n.code!=='wait'&&!(n.code==='own'&&!n.jobs.length)?` <a href="#" class="si-next-alt" onclick="event.preventDefault();siRebillToggle()">Rebill lines to a client by hand</a>`:'';
+  const appr=r.status!=='approved'&&['move','hire','extra','rebill'].includes(n.code)?' The button also approves this invoice.':'';
+  let cls='todo',t='';
+  switch(n.code){
+    case 'wait':cls='';t='Looking up the jobs this invoice is matched to…';break;
+    case 'own':cls='';t=`Our own cost — nothing to bill to a client. <a href="#" onclick="event.preventDefault();siNoRebill(false)">It does need billing</a>`;break;
+    case 'move':t=n.moves.map(x=>`${job('movement',x.m)} has not been billed to the client yet. ${x.diffs?`<span class="warn">The supplier's figures and the job differ in ${x.diffs} place${P(x.diffs)} — check “Jobs on the system” below first.</span>`:'Everything the supplier charged is on the job.'}${x.before?' It is still at '+esc(smStatus('movement',x.m))+' and will be moved on to Awaiting invoice.':''}`).join('<br>')+` <strong>Create the client's invoice</strong> makes the draft and opens it.`;break;
+    case 'hire':t=n.hires.filter(x=>x.open).map(x=>{const q=x.c.tot;return `${job('hire',x.h)}${x.h.driver?' ('+esc(x.h.driver)+')':''}: the client has ${q.cTo?'been billed to '+fmtUK(q.cTo):'not been billed yet'}${q.sTo?'; the supplier has invoiced to '+fmtUK(q.sTo):''}. ${x.diffs?`<span class="warn">The supplier's figures and the booking differ in ${x.diffs} place${P(x.diffs)} — check “Jobs on the system” below first.</span> `:''}`;}).join('<br>')+`What is left goes on the client's next hire invoice, made from <strong>${esc(smScreen())}</strong>.`;break;
+    case 'extra':t=`The job is already on ${inv(n.invs.filter(i=>!n.rebills.includes(i)))||'a client invoice'}, but the supplier has charged ${sum(n.extra)} the client was not billed for: ${esc(n.extra.map(l=>smTidy(l.description)||'a charge').join(', '))}. <strong>Bill the extra to the client</strong> puts ${n.extra.length===1?'it':'them'} on a new draft.`;break;
+    case 'rebill':t=n.jobs.length?`${n.loose.length} line${P(n.loose.length)} (${sum(n.loose)}) ${n.loose.length===1?'is':'are'} not for a booking or movement. Rebill ${n.loose.length===1?'it':'them'} to a client, or mark the invoice as our own cost.`:'This is not matched to a booking or movement. Either rebill it to a client, or mark it as our own cost if nobody is to be billed.';break;
+    case 'draft':t=`On ${inv(n.invs)}. Open the draft to check it and issue it.`;break;
+    case 'billed':cls='done';t=`Billed on ${inv(n.invs)}. Nothing more to do.`;break;
+    default:return '';
+  }
+  if(n.gone)t+=` <span class="warn">${n.gone} matched job${P(n.gone)} ${n.gone===1?'is':'are'} no longer on the system.</span>`;
+  return `<div class="bill-banner si-next ${cls}"><span class="si-next-h">Next step</span><div>${t}${appr}${also}</div></div>`;
+}
+
+// ── Supplier invoices dropped onto Ready to bill ──
+// The same reader and the same window, opened over the top: closing it lands back on the job, ready to bill.
+(function(){
+  const v=document.getElementById('view-hires-recharge');if(!v)return;
+  const pdfs=dt=>dt&&[...dt.types].includes('Files'),over=on=>{const d=document.getElementById('br-drop');if(d)d.classList.toggle('over',on);};
+  v.addEventListener('dragover',e=>{if(brTab!=='lic'&&pdfs(e.dataTransfer)){e.preventDefault();over(true);}});
+  v.addEventListener('dragleave',e=>{if(e.target===v||!v.contains(e.relatedTarget))over(false);});
+  v.addEventListener('drop',e=>{if(brTab==='lic'||!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();over(false);siUpload(e.dataTransfer.files);});
+})();
 
 // ── On the other screens ──
 // Supplier invoices list: the jobs an invoice is matched to.
@@ -404,7 +527,7 @@ function smBillCell(m){
 }
 // Ready to bill → Short hires: how far the supplier's invoices run.
 function smBillHire(h){const t=smFor('hire',h.id);if(!t.length)return '';const d=t.filter(x=>x.l.match.part==='days'&&x.l.period_to).map(x=>x.l.period_to).sort().pop();return `<div class="sub">${esc(h.supplier||'Supplier')} has invoiced${d?' to '+fmtUK(d):''}</div>`;}
-async function smOpenInvoice(id){showView('received');if(!(allInvoices||[]).some(x=>x.id===id))await loadSupplierInvoices();siOpen(id);}
+async function smOpenInvoice(id){if(!(allInvoices||[]).some(x=>x.id===id))await loadSupplierInvoices();siOpen(id);}
 
 // ── Jobs without a supplier invoice (and how each side stands) ──
 function smSinceDefault(){const s=(billSettings&&billSettings.start_date)||billToday();return billAddDays(s.slice(0,8)+'01',-1).slice(0,8)+'01';}

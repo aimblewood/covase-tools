@@ -581,7 +581,15 @@ Two rows for one client with the same registration and overlapping days both car
 - **still out** means the booking has no end date.
 - Fuel showing **none entered** means the draft has no fuel line.
 - VAT follows the VAT status on the booking or charge.
-- The **Supplier's invoice** column: see Supplier invoices.
+- The **Supplier's invoice** column: see Supplier invoices. Clicking the invoice number opens the supplier's invoice over this screen.
+
+### Add the supplier's invoice from here
+1. On **Short hires** or **Movements**, drag the supplier's PDF onto the screen, or press **+ Supplier invoice (PDF)**.
+2. It is read, matched to its job and opened for checking, exactly as on Supplier invoices.
+3. Press the main button at the bottom of that window (for a movement, **Create the client's invoice**). Close the window and you are back on this screen.
+
+### Showing one client only
+Arriving here from a supplier's invoice for a hire shows that client only. Press **Show every client** to see everyone again.
 
 ## ready-to-bill-licence-checks | Ready to bill: licence checks
 needs: hires-recharge
@@ -763,13 +771,14 @@ Invoices paid by Direct Debit are collected through GoCardless. Everything is do
 ## supplier-invoices | Supplier invoices
 needs: received
 views: received
-about: How to add, check, approve, query and delete a supplier's invoice, and how to rebill its lines to a client with a markup.
+about: How to add, check, approve, query and delete a supplier's invoice, what its next step is, and how to bill it or rebill its lines to a client.
 
 The log of invoices Covase receives from suppliers. Open **Supplier invoices** in the sidebar.
 
 ### Find an invoice
-1. Use the chips above the list: **To check** (waiting for a person, including queries), **To rebill** (approved, not yet on a client invoice), **Rebilled**, **Matched to a job**, **Not for rebilling**, **Everything**.
+1. Use the chips above the list: **To check** (waiting for a person, including queries), **To bill** (checked, but the client has not been billed yet), **Billed** (on a client invoice or a draft), **Our own cost**, **Everything**.
 2. Or type in the search box (supplier, their number, description, PO or a matched job number). It searches within the chip you are on.
+3. The **Next step** column says where each invoice stands: **Check it**, **Query**, **Bill the client**, **On a draft**, **Billed on** with the client invoice number, or **Our own cost**.
 
 ### Add an invoice from a PDF
 1. Drag the PDF (or several) onto the screen, or press **+ Add supplier invoice (PDF)** and pick the files. PDFs only, up to 20MB each.
@@ -796,16 +805,24 @@ The log of invoices Covase receives from suppliers. Open **Supplier invoices** i
 
 An invoice added before this was built is read again for the supplier's details when you click the link; that takes a few seconds and changes nothing on the invoice. Bank details copied from an invoice should be confirmed with the supplier by phone before the first payment.
 
+### Do the next step
+The coloured **Next step** note at the top of the window says what this invoice is waiting for, and the main button at the bottom does it. Pressing it also approves the invoice if it was still to check.
+1. Matched to a movement the client has not been billed for: **Create the client's invoice** makes the draft from what is on the job and opens it. A job at an earlier stage is moved to Awaiting invoice first. If the supplier's figures and the job differ, you are asked before it is made.
+2. Matched to a booking with days or charges the client has not been billed: the button opens Ready to bill showing that client only, where the hire invoice is made.
+3. The job is already invoiced but the supplier charged something the client was not billed for: **Bill the extra to the client** opens the rebill box with only those lines ticked and the client chosen.
+4. Not matched to any job: choose **Rebill to a client…**, or **Our own cost — nothing to bill** if nobody is to be billed. **It does need billing** in the note undoes that.
+5. Already on a draft: **Open the draft invoice**. Already billed: the note names the client invoice and there is nothing to do.
+6. **Rebill lines to a client by hand** in the note opens the rebill box whatever the next step is.
+
 ### Save, approve or query it
 1. **Save** keeps your changes and leaves the status alone.
-2. **Save and approve** marks it **Approved**.
+2. **Save and approve** marks it **Approved** without billing anything yet.
 3. **Mark as a query** marks it **Query**. It stays under **To check**.
-4. **Not for rebilling** takes it out of **To rebill** (and approves it if it was still to check). **It does need rebilling** undoes that.
-5. **Read the PDF again** re-reads the stored PDF and replaces what is typed in the window.
-6. **Delete** removes it from the log after a confirmation. The PDF is kept. It is not offered once the invoice has been rebilled.
+4. **Read the PDF again** re-reads the stored PDF and replaces what is typed in the window.
+5. **Delete** removes it from the log after a confirmation. The PDF is kept. It is not offered once the invoice has been rebilled.
 
 ### Rebill it to a client
-1. Open the invoice and press **Rebill to a client…**.
+1. Open the invoice and press **Rebill to a client…** (offered when the invoice is not matched to a job; otherwise use **Rebill lines to a client by hand**).
 2. Choose the **Client**.
 3. Type a **Markup**, or leave it empty to charge at cost. Choose **% on each line** or **£ in total, spread across the lines**.
 4. Untick any line that should not go on. The table shows **Supplier cost** beside **Client is charged**, and the margin.
@@ -814,7 +831,8 @@ An invoice added before this was built is read again for the supplier's details 
 ### Good to know
 - A banner saying the invoice looks like a second copy means the same supplier and invoice number are already in the log. It is only a warning.
 - Some supplier invoices arrive by email and are read on their own. They appear as **To check** and are checked the same way, but have no **Read the PDF again** button.
-- **Rebilled** is worked out from client invoices, not ticked by hand. Delete or void the client invoice and the supplier invoice returns to **To rebill**.
+- **Billed** is worked out from client invoices, not ticked by hand. Delete or void the client invoice and the supplier invoice returns to **To bill**.
+- Supplier invoices can also be added from Ready to bill; they land in this same list.
 - Lines matched to a booking or movement start unticked when rebilling, because they reach the client through the job.
 - On a phone or small tablet the PDF pane is not shown, only the form.
 
@@ -846,7 +864,7 @@ A line on a supplier's invoice can be matched to the booking or movement it is f
 4. On a booking, the button sets the cost per day or the RFT per day to the supplier's figure, or adds a delivery, collection or other charge at the supplier's cost. The amount added on for the client is never touched.
 5. Each button changes that one thing on the job, and nothing changes without a press.
 6. A different number of days from the booking is shown, with no button.
-7. A movement at an earlier stage has **Move it to Awaiting invoice**. When everything agrees, **Bill this job** opens **Ready to bill**.
+7. A movement at an earlier stage has **Move it to Awaiting invoice**. When everything agrees, press **Create the client's invoice** at the bottom of the window.
 
 ### See jobs with no supplier invoice
 1. Press the dashed chip **Jobs without a supplier invoice**.
@@ -855,10 +873,10 @@ A line on a supplier's invoice can be matched to the booking or movement it is f
 4. The last column says **No supplier invoice yet**, **Agrees**, or that the two sides differ.
 
 ### Good to know
-- A movement already on a client invoice is never changed from here. Anything the supplier charged on top goes out with **Rebill to a client…**.
+- A movement already on a client invoice is never changed from here. Anything the supplier charged on top goes out with **Bill the extra to the client**.
 - Changing a booking's rate only affects days not yet invoiced.
-- In the list, a matched invoice shows its job numbers, and **Billed to client on** shows the client invoice the job is on.
-- An invoice with every line matched is not counted under **To rebill**.
+- In the list, a matched invoice shows its job numbers, and **Next step** shows the client invoice the job is on once it has been billed.
+- A matched invoice stays under **To bill** until its job is on a client invoice or a draft.
 - On **Ready to bill**, the **Movements** tab has a **Supplier's invoice** column: the invoice number and amount, whether it agrees, or **not in yet**. On **Short hires**, a row says how far the supplier has invoiced.
 
 ## claims | Claims

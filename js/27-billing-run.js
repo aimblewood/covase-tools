@@ -24,7 +24,7 @@
 // MOVEMENTS. Jobs at "Awaiting invoice" with no live invoice line: job price
 // (override or base, + markup), each supplementary, and fuel + its markup.
 // Issuing the invoice moves the job to Invoiced (25-billing.js).
-let brTab='hires',brUpTo=null,brHires=[],brMoves=[],brRunLoaded=false,brSel={},brToOv={},brRateOv={},brShowOld=false,brShowWait=false,brBusy=false,brKeys=[];
+let brTab='hires',brUpTo=null,brHires=[],brMoves=[],brRunLoaded=false,brSel={},brToOv={},brRateOv={},brShowOld=false,brShowWait=false,brBusy=false,brKeys=[],brOnly=null; // brOnly: show one client only (arriving from a supplier invoice)
 // Until this screen has been opened, counts elsewhere (sidebar, dashboards) work from the bookings and movements already loaded.
 function brPoolH(){return brRunLoaded?brHires:(typeof allHires!=='undefined'&&allHires||[]);}
 function brPoolM(){return brRunLoaded?brMoves:(typeof allMovements!=='undefined'&&allMovements||[]).filter(m=>m.movement_status==='completed_pending_fuel');}
@@ -37,8 +37,9 @@ lsInjectView('view-hires-recharge',`
     <div class="bill-tabs"><button id="br-tab-hires" onclick="brSetTab('hires')">Short hires</button><button id="br-tab-moves" onclick="brSetTab('moves')">Movements</button><button id="br-tab-lic" onclick="brSetTab('lic')">Licence checks</button></div>
     <label class="br-upto" id="br-upto-wrap">Bill hire days up to <input type="date" id="br-upto" onchange="brUpTo=this.value||brDefaultUpTo();brToOv={};renderBillRun()"></label>
     <button class="topbar-btn" onclick="loadBillRun()">Refresh</button>
+    <label class="topbar-btn" id="br-add-si" style="cursor:pointer" title="Add the supplier's invoice for a job here: it is read, matched and opened for you to check">+ Supplier invoice (PDF)<input type="file" accept="application/pdf,.pdf" multiple style="display:none" onchange="siUpload(this.files);this.value=''"></label>
   </div>
-  <div class="content"><div id="br-body"><div class="empty-state">Loading…</div></div></div>`);
+  <div class="content"><div class="bill-drop" id="br-drop">Got the supplier's invoice for one of these jobs? Drop the PDF here. It is read, matched to the job and opened for you to check, then you are back here to bill it.</div><div id="br-body"><div class="empty-state">Loading…</div></div></div>`);
 
 function brDefaultUpTo(){const t=billToday();return billAddDays(t.slice(0,8)+'01',-1);}
 function brSetTab(t){brTab=t;renderBillRun();}
@@ -131,9 +132,12 @@ function renderBillRun(){
   ['hires','moves','lic'].forEach(t=>{const b=document.getElementById('br-tab-'+t);if(b)b.classList.toggle('on',brTab===t);});
   const up=document.getElementById('br-upto');if(up&&brUpTo)up.value=brUpTo;
   document.getElementById('br-upto-wrap').style.visibility=brTab==='hires'?'visible':'hidden';
+  ['br-drop','br-add-si'].forEach(id=>{const d=document.getElementById(id);if(d)d.style.display=brTab==='lic'||typeof siUpload!=='function'?'none':'';});
   if(!billLoaded){el.innerHTML='<div class="empty-state">Loading…</div>';return;}
-  el.innerHTML=brTab==='hires'?brHiresHtml():brTab==='lic'&&typeof lbHtml==='function'?lbHtml():brMovesHtml();
+  el.innerHTML=(brOnly&&brTab!=='lic'?brOnlyBar():'')+(brTab==='hires'?brHiresHtml():brTab==='lic'&&typeof lbHtml==='function'?lbHtml():brMovesHtml());
 }
+function brOnlyName(){const a=brAcc(brOnly);return a?a.company_name:String(brOnly||'').replace(/^name:/,'');}
+function brOnlyBar(){return `<div class="bill-banner br-only"><span>Showing <strong>${esc(brOnlyName())}</strong> only.</span><button class="btn btn-edit" onclick="brOnly=null;renderBillRun()">Show every client</button></div>`;}
 function brGroups(){
   const g={};
   const add=(r,kind)=>{const k=r.h.client_account_id||('name:'+(r.h.customer||'?'));(g[k]=g[k]||{key:k,acc:r.acc,name:(r.acc&&r.acc.company_name)||r.h.customer||'No client',hires:[],supps:[],hidden:[],waiting:[]})[kind].push(r);};
@@ -144,10 +148,10 @@ function brGroups(){
   return Object.values(g).sort((a,b)=>a.name.localeCompare(b.name));
 }
 function brHiresHtml(){
-  const groups=brGroups(),hiddenN=groups.reduce((s,g)=>s+g.hidden.length,0),waitN=groups.reduce((s,g)=>s+g.waiting.length,0),shown=groups.filter(g=>g.hires.length||g.supps.length);
+  const groups=brGroups(),hiddenN=groups.reduce((s,g)=>s+g.hidden.length,0),waitN=groups.reduce((s,g)=>s+g.waiting.length,0),shown=groups.filter(g=>(g.hires.length||g.supps.length)&&(!brOnly||g.key===brOnly));
   const start=billSettings.start_date;
   let html=`<div class="notes-box">Hire days not yet on an invoice, up to <strong>${fmtUK(brUpTo)}</strong>${start?`. Days before <strong>${fmtUK(start)}</strong> were invoiced the old way and are left out, unless the client has its own start date (Invoices → Billing set-up); "already invoiced to" sets it per hire`:''}. Extra charges: delivery goes on a hire's first invoice, collection once the car has gone back, anything else from its date. Nothing is sent from here — each button makes a draft invoice for you to check.</div>`;
-  if(!shown.length)html+=`<div class="empty-state">Nothing to bill up to ${fmtUK(brUpTo)}.</div>`;
+  if(!shown.length)html+=`<div class="empty-state">Nothing to bill${brOnly?' for '+esc(brOnlyName()):''} up to ${fmtUK(brUpTo)}.${brOnly?' Move the “Bill hire days up to” date later to bill this month\'s days.':''}</div>`;
   shown.forEach(g=>{
     const monthly=brMode(g.acc)==='monthly',rows=g.hires.concat(g.supps),on=rows.filter(brOn),tot=on.reduce((s,r)=>s+r.amount,0),nHire=new Set(on.map(r=>r.h.id)).size;
     html+=`<div class="br-client"><div class="br-head"><div><strong>${esc(g.name)}</strong><span class="br-mode">${monthly?'One invoice for the month'+(g.acc&&g.acc.billing&&g.acc.billing.summary_sheet?' + summary sheet':''):'One invoice per hire'}</span></div>
@@ -239,7 +243,7 @@ function brMoveLines(m){
 function brMoveRows(){return brPoolM().filter(m=>!billLinks.some(l=>l.movement_id===m.id&&billLive(l.invoice_id))).map(m=>{const lines=brMoveLines(m);return {key:'m:'+m.id,m,acc:brAcc(m.client_account_id),lines,amount:billR2(lines.reduce((s,l)=>s+l.amount,0))};});}
 function brMovesHtml(){
   const g={};brMoveRows().forEach(r=>{const k=r.m.client_account_id||('name:'+(r.m.customer||'?'));(g[k]=g[k]||{key:k,acc:r.acc,name:(r.acc&&r.acc.company_name)||r.m.customer||'No client',rows:[]}).rows.push(r);});
-  const groups=Object.values(g).sort((a,b)=>a.name.localeCompare(b.name));
+  const groups=Object.values(g).filter(x=>!brOnly||x.key===brOnly).sort((a,b)=>a.name.localeCompare(b.name));
   let html=`<div class="notes-box">Movements at <strong>Awaiting invoice</strong> that are not on an invoice yet. Each draft carries the job price, any extra charges and fuel with its markup, exactly as on the movement. The last column shows the supplier's own invoice for the job once it has been logged under Supplier invoices and matched. Issuing the invoice moves the job to Invoiced.</div>`;
   if(!groups.length)return html+'<div class="empty-state">No movements are waiting to be invoiced.</div>';
   groups.forEach(gr=>{
@@ -298,4 +302,5 @@ function billHireReady(h){
   finally{brUpTo=keep;}
 }
 
-window.EXTRA_VIEW_LOADERS=Object.assign(window.EXTRA_VIEW_LOADERS||{},{'hires-recharge':loadBillRun});
+// Arriving from the sidebar shows everyone; smGoBill (30-supplier-matching.js) sets brOnly after the screen is up.
+window.EXTRA_VIEW_LOADERS=Object.assign(window.EXTRA_VIEW_LOADERS||{},{'hires-recharge':()=>{brOnly=null;return loadBillRun();}});
