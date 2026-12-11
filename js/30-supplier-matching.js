@@ -406,8 +406,10 @@ async function smBillMoves(){
         m=await smFresh('movement',m.id);
       }
       smSpread('movement',m);
-      const acc=brAcc(m.client_account_id),base=Object.assign(billAccountDefaults(acc),{source:'movement'});if(!acc){base.bill_to_name=m.customer||'';base.customer=base.bill_to_name;}
-      ids.push(await billCreateDraft(Object.assign(base,{title:`Vehicle movement – ${m.vehicle_reg||''} ${m.pickup_town||''} to ${m.dropoff_town||''}`.replace(/\s+/g,' ').trim()}),brMoveLines(m)));
+      const acc=brAcc(m.client_account_id),base=Object.assign(billAccountDefaults(acc,'Vehicle movement'),{source:'movement'});if(!acc){base.bill_to_name=m.customer||'';base.customer=base.bill_to_name;}
+      // As in Ready to bill: the job's customer reference is the invoice's PO number and is not repeated on the line.
+      const ref=String(m.customer_reference||'').trim();
+      ids.push(await billCreateDraft(Object.assign(base,{title:`Vehicle movement – ${m.vehicle_reg||''} ${m.pickup_town||''} to ${m.dropoff_town||''}`.replace(/\s+/g,' ').trim()},ref?{po_number:ref}:{}),brMoveLines(m,!!ref)));
     }
     await loadBillingData();if(typeof updateBadges==='function')updateBadges();
     if(!ids.length){toast('Already on an invoice — nothing new was made','success');return;}

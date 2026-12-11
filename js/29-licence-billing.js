@@ -120,7 +120,7 @@ function lbHtml(){
   const shown=groups.filter(g=>g.bill.length||g.needs.length||(lbShowCovered&&g.covered.length));
   if(!shown.length)html+='<div class="empty-state">Nothing waiting to be billed.</div>';
   shown.forEach(g=>{
-    const on=g.bill.filter(lbOn),ix=lbKeyIx(g.key),lpo=g.acc&&g.acc.billing&&g.acc.billing.licence_po;
+    const on=g.bill.filter(lbOn),ix=lbKeyIx(g.key),lpo=billPoFor(g.acc,'Licence checks',true);
     html+=`<div class="br-client"><div class="br-head"><div><strong>${esc(g.name)}</strong>${g.acc?(lpo?`<span class="br-mode">PO ${esc(lpo)}</span>`:''):'<span class="br-mode lb-warn">not matched to a client</span>'}</div>
       <div class="br-head-r"><span>${on.length} check${on.length===1?'':'s'} ticked · <strong>${fmtMoney(on.length*price)}</strong> before VAT</span><button class="btn-primary-modal" ${on.length&&!lbBusy?'':'disabled'} onclick="lbCreate(${ix})">Create draft invoice</button></div></div>`;
     if(g.needs.length){
@@ -200,7 +200,7 @@ async function lbCreate(ix){
   lbBusy=true;renderBillRun();
   try{
     const base=Object.assign(billAccountDefaults(g.acc),{source:'licence_run',source_ref:{checks:rows.length},title:'Driving licence checks – '+lbPeriod(rows)});
-    base.po_number=(g.acc&&g.acc.billing&&g.acc.billing.licence_po)||''; // licence checks have their own PO; never borrow the short-hire one
+    base.po_number=billPoFor(g.acc,'Licence checks',true); // licence checks have their own PO; never borrow the short-hire one
     if(!g.acc){base.bill_to_name=g.name;base.customer=g.name;}
     const lines=Object.keys(LB_CATS).map(cat=>({cat,rows:rows.filter(r=>r.cat===cat)})).filter(x=>x.rows.length).map(x=>lbLine(x.cat,x.rows));
     const id=await billCreateDraft(base,lines);

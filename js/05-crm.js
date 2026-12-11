@@ -107,7 +107,7 @@ function openEditAccount(id){
 }
 function closeAccountModal(){document.getElementById('account-modal').classList.remove('open');acfAfterCreate=null;acfNoteClear();}
 function toggleAcfOrdering(){const w=document.getElementById('acf-ordering-wrap');if(w)w.style.display=['dealer','funder','supplier'].includes(document.getElementById('acf-type').value)?'':'none';}
-function toggleAcfBookingEmail(){const w=document.getElementById('acf-booking-email-wrap');if(w)w.style.display=document.getElementById('acf-type').value==='supplier'?'':'none';}
+function toggleAcfBookingEmail(){if(typeof acfBillingRender==='function')acfBillingRender();const w=document.getElementById('acf-booking-email-wrap');if(w)w.style.display=document.getElementById('acf-type').value==='supplier'?'':'none';}
 function clearAccountForm(){fillAddressFields('acf',null);['acf-colour','acf-company','acf-mha','acf-contact','acf-email','acf-phone','acf-dynamics','acf-notes','acf-booking-email','acf-website','acf-company-number','acf-vat','acf-ordering'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});document.getElementById('acf-type').value='client';document.getElementById('acf-status').value='active';document.getElementById('acf-pm').value='BACS';document.getElementById('acf-terms').value='28 days';document.getElementById('acf-manager').value='Simon Homer';updateAccountDynamicsLink();toggleAcfBookingEmail();toggleAcfOrdering();if(typeof acfColourRender==='function')acfColourRender();}
 async function saveAccount(){
   const company=document.getElementById('acf-company').value.trim();if(!company){toast('Company name required','error');return;}

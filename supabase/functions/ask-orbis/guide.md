@@ -340,7 +340,7 @@ The Movements screen holds every job where a transport supplier moves a vehicle 
 
 ### Add a movement
 1. Click **+ New Movement**.
-2. Choose the client in **Customer account** (the only box that must be filled). Add their PO or job number in **Customer reference**.
+2. Choose the client in **Customer account** (the only box that must be filled). Add their PO number in **Customer PO / reference** if they gave one: it goes on the invoice as its PO number, so it is only typed once. If it is left blank and a PO is typed on the job's invoice later, the system puts it back on the job.
 3. Set the **Movement date** and choose the **Supplier**. **Status** starts at **Quoted** and **Quote date** at today.
 4. Start typing a name in **Contact at pickup**. The system searches Dynamics; pick the person and their name, mobile and address are filled in. Or type the name and **Pickup contact phone** by hand.
 5. If the address is not filled, type the **Postcode** and click **Find addresses** (or press Enter in the postcode box), then pick from the list. It fills **Address line 1**, **Address line 2**, **Town** and **County**. You can also type the address.
@@ -630,7 +630,7 @@ Every charged check is the same price, set in Billing set-up.
 - Checks on a draft or invoice leave the list. Delete the draft or void the invoice and they return.
 - Taking a name out of the draft's wording does not free the check. Untick it before making the draft.
 - Checks before **Bill licence checks from** are never offered but still count as a driver's last check, so older spreadsheets can be added as history.
-- The invoice uses the client's **Licence check PO**, never the short-hire PO.
+- The invoice uses the Licence checks PO kept on the client's account (**Edit fees and POs** on the account form), never a PO kept for another charge.
 - A file added by mistake cannot be removed from this screen.
 
 ## invoices | Invoices
@@ -642,16 +642,35 @@ about: How to find, raise, edit, issue, send, mark paid, reopen, void, credit, c
 
 ### Find an invoice
 1. The chips filter the list: **Open** (not paid or void; the starting view), **Drafts**, **Awaiting payment**, **Overdue**, **Paid**, **Void**, **Everything**. The tiles above total drafts, awaiting payment, overdue and **Raised this month**.
-2. Search matches number, name, customer, description or PO number.
+2. Search matches number, name, customer, description, PO number or charge type. The charge type shows in small print under the description.
 3. Click a row to open it. **Export list** downloads every numbered invoice as a CSV file.
 
 ### Raise an invoice by hand
 1. Press **+ New invoice** (top of the screen or in the sidebar), or **+ Invoice this account** on an account's card.
-2. Pick the **Account**. Name, address, email, PO number, payment method and terms fill in from the account and Billing set-up; overtype anything. For someone not in the system, just type in **Invoice to (name)**.
-3. **Description for the invoice list** shows in the list, not on the invoice.
-4. Under **Lines**, type a description and an amount before VAT, and choose **VAT 20%** or **No VAT**. **+ Add line** adds another; the arrows (**Move up**, **Move down**) reorder and the cross (**Remove line**) deletes.
-5. The preview on the right redraws as you type (**Open full size** for a new tab). Phones and tablets have no preview; use **Download draft PDF**.
-6. **Save draft** keeps it, still without a number.
+2. Pick the **Account**. Name, address, email, payment method and terms fill in from the account and Billing set-up; overtype anything. For someone not in the system, just type in **Invoice to (name)**.
+3. Choose the **Charge type**: what the invoice is for (Management fees, Set-up fee, Finance commission, Licence checks, Short hire, Vehicle movement, Sundry item). The **PO number** box then fills with the PO kept on the account for that charge, if there is one. Type a different PO over it at any time.
+4. **Description for the invoice list** shows in the list, not on the invoice.
+5. Under **Lines**, type a description and an amount before VAT, and choose **VAT 20%** or **No VAT**. **+ Add line** adds another; the arrows (**Move up**, **Move down**) reorder and the cross (**Remove line**) deletes.
+6. The preview on the right redraws as you type (**Open full size** for a new tab). Phones and tablets have no preview; use **Download draft PDF**.
+7. **Save draft** keeps it, still without a number.
+
+### Raise a management fee invoice
+1. Start a new invoice, pick the **Account** and choose **Management fees** as the **Charge type**.
+2. Three boxes appear. **Month the fee is for** starts at last month. Type the **Number of vehicles**. **Fee per vehicle a month (£)** comes from the account; type it if the account has none yet.
+3. The system writes the line (for example "Monthly fleet management fee for November 2026, 173 vehicles @ £15.00 each"), works out the amount, fills in the description for the list and brings in the account's Management fees PO.
+4. Anything you type on further rows of that line, such as "per attached summary", is kept when the boxes change.
+5. The small print under the boxes says how many vehicles were billed last time, and warns if that month is already on another invoice for the client.
+6. If you typed a fee the account does not hold, a link under the boxes keeps it on the account for next time.
+
+### Raise a set-up fee invoice
+1. Start a new invoice, pick the **Account** and choose **Set-up fee** as the **Charge type**.
+2. Fill in **Vehicle**, **Driver**, **Registration** and **Delivery date**. **Set-up fee (£)** comes from the account, or starts at 250.00 if the account has none.
+3. The system writes the line and brings in the account's Set-up fee PO.
+
+### POs on an invoice
+- The small print under **PO number** says where the PO came from.
+- If you type a PO the account does not hold, the link under the box (Keep as the account's PO for that charge) saves it on the account for that charge type. This is not offered for Short hire, Vehicle movement or Sundry item, which get a PO of their own each time.
+- An invoice made in Ready to bill for a single movement takes the job's **Customer PO / reference** as its PO number.
 
 ### Issue it
 1. Open the draft and press the Issue invoice button, then confirm.
@@ -709,10 +728,9 @@ Only an admin can change it, and it can only go up. Everyone else sees it greyed
 Under **How each client is invoiced** there is a row for every client account:
 1. **Invoice to**: the name on the invoice. Leave blank to use the company name.
 2. **Invoice address** and **Email**: leave blank to use the ones on the account.
-3. **PO number**: filled in on that client's invoices.
-4. **Licence check PO**: used on licence-check invoices only.
-5. **Short hires**: **One invoice per hire** or **One invoice for the month**. Ticking **with summary sheet** adds a reminder beside the client's name in Ready to bill.
-6. **Bill from**: that client's own start date for hire days.
+3. **Fees and POs**: shows the monthly management fee and the POs kept for that client. **Edit** opens the same window as **Edit fees and POs** on the account form.
+4. **Short hires**: **One invoice per hire** or **One invoice for the month**. Ticking **with summary sheet** adds a reminder beside the client's name in Ready to bill.
+5. **Bill from**: that client's own start date for hire days.
 
 ### Good to know
 - These details fill in new invoices and drafts. Drafts already made keep what they have.
@@ -1049,6 +1067,13 @@ Accounts holds every company Covase deals with: clients, funders, suppliers and 
 
 A new account starts as a Client, Active, BACS, 28 days.
 
+### Keep a client's fees and POs
+1. Open the client's account form (**Edit**). Under **Fees and purchase orders** press **Edit fees and POs**. A new account has to be saved first.
+2. Type the **Monthly management fee (£ per vehicle)** and, if wanted, the **Set-up fee (£ per vehicle)**.
+3. Under **Purchase orders**, press **+ Add a PO**, choose the charge type it is for, type the PO number and, if useful, a note such as the year it covers. One PO per charge type. **Any other charge** is used when a charge type has no PO of its own.
+4. Press **Save fees and POs**. New invoices for that client bring in the fee and the PO for their charge type.
+5. When the client issues a new PO, change the number here.
+
 ### Use the buttons on an open account
 - **Overview** opens the client overview window: everything held for that company in one place.
 - **Edit** opens the account form; make the change and click **Save account**.
@@ -1062,7 +1087,7 @@ A new account starts as a Client, Active, BACS, 28 days.
 - If **Dynamics ID** is filled in, an **Open in Dynamics** link appears on the card and the form.
 - There is no import button on this screen. A client can be brought in from Dynamics on the booking form instead: use the **Dynamics** link beside **Customer account**; picking a company that is not here yet asks whether to create it.
 - **Old address** only shows on accounts whose address was typed before addresses were split into separate boxes. It is kept for reference and cannot be edited.
-- Admins can add their own choices to the Account manager and Payment terms lists in Settings, under **Dropdown lists**.
+- Admins can add their own choices to the Account manager and Payment terms lists, and to the invoice Charge types, in Settings, under **Dropdown lists**.
 
 ## contacts | Contacts
 needs: contacts
