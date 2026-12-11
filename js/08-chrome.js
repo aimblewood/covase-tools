@@ -231,6 +231,7 @@ async function initRealtime(){
 const SB_ITEMS={
   'command-centre':{icon:sbIco('command-centre'),label:'Command centre',view:'command-centre',section:'Overview'},
   'calendar':{icon:sbIco('calendar'),label:'Calendar',view:'calendar',section:'Overview'},
+  'patch-notes':{icon:sbIco('sparkle'),label:'Patch notes',view:'patch-notes',badge:'badge-patch-notes',alert:true,section:'Overview'},
   'received':{icon:sbIco('received'),label:'Supplier invoices',view:'received',badge:'badge-pending'},
   'outgoing':{icon:sbIco('outgoing'),label:'Invoices',view:'outgoing',badge:'badge-bill-drafts'},
   'new-invoice':{button:true,label:'+ New invoice',action:'billNew()'},
@@ -258,7 +259,7 @@ const SB_ITEMS={
   'gocardless':{icon:sbIco('gocardless'),label:'GoCardless',disabled:true}
 };
 const DEFAULT_SB_LAYOUT={sections:[
-  {label:'Overview',items:['command-centre','calendar']},
+  {label:'Overview',items:['command-centre','calendar','patch-notes']},
   {label:'Billing',items:['hires-recharge','outgoing','received','new-invoice']},
   {label:'Short Hires',items:['hires-dashboard','hires-pipeline']},
   {label:'Logistics',items:['movements']},

@@ -178,6 +178,7 @@ function covaseAfterAuthChange(){
 function covaseCanSee(k){
   const me=window.covaseMe;
   if(k==='users')return !!(me&&me.role==='admin');
+  if(k==='patch-notes')return true; // what's new is for everyone; each note is filtered by the screen it is about
   // Changing the shared look is never implied by "Everything" — admins, or a login given it by hand (Simon, 3 Dec 2026).
   if(k==='customise')return !!(me&&(me.role==='admin'||me.can_customise));
   if(!me||me.role==='admin')return true;
