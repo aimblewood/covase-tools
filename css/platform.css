@@ -1730,3 +1730,14 @@ body.ask-open #ask-panel{display:flex}
 .dd-add input{flex:1;min-width:0}
 .dd-msg{font-size:12px;color:#b45309;min-height:16px;margin-top:6px}
 @media(max-width:700px){.dd-table .dd-mv .btn,.dd-table .dd-act .btn{padding:8px 10px}.dd-table .dd-mv{width:92px}}
+
+/* Charge type rules and the fees / PO window (11 Dec 2026) */
+.bill-rule{background:var(--n50);border:1px solid var(--n200);border-left:3px solid var(--covase);border-radius:10px;padding:11px 13px 9px;margin:0 0 12px}
+.bill-rule .form-row{margin-bottom:6px}
+.bill-rule .bill-hint a,#bf-po-hint a,#bf-ct-hint a{color:#04726c;font-weight:600;text-decoration:underline}
+.bill-warn{color:#b45309;font-weight:600}
+.bp-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(110px,.8fr) minmax(150px,1.3fr) auto;gap:8px;margin-bottom:8px;align-items:center}
+.bp-row select,.bp-row input{background:var(--n50);border:1px solid var(--n200);color:var(--n800);padding:8px 10px;border-radius:8px;font-size:13px;font-family:inherit;width:100%;min-width:0}
+.bp-row select:focus,.bp-row input:focus{border-color:var(--covase);background:#fff;outline:none}
+.acf-billing-line{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px;color:var(--n700,#374151);background:var(--n50);border:1px solid var(--n200);border-radius:8px;padding:8px 10px}
+@media(max-width:700px){.bp-row{grid-template-columns:1fr 1fr}.bp-row .bp-note{grid-column:1 / 2}}

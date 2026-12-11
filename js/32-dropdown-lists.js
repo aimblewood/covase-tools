@@ -47,6 +47,8 @@ const DD_LISTS=[
   {key:'vehicle_contract',group:'Vehicles',label:'Contract type',where:'Vehicle form',ids:['vf-conttype'],locked:['Full Maintenance','Non Maintenance']},
   {key:'order_source',group:'Orders and quotes',label:'Order source',where:'Order form',ids:['of-source']},
   {key:'order_decision',group:'Orders and quotes',label:'Decision timeframe',where:'Order form',ids:['of-decision']},
+  {key:'charge_types',group:'Invoices',label:'Charge types',where:'Invoice window, and the POs kept on an account',arr:()=>BILL_CHARGE_TYPES,locked:['Management fees','Set-up fee','Licence checks','Short hire','Vehicle movement','Sundry item'],
+    hint:'Management fees and Set-up fee fill the invoice in from a few boxes. A charge type you add here is a label: it can have its own PO on an account, and shows in the invoice list.'},
   {key:'order_lost',group:'Orders and quotes',label:'Reasons an order was lost',where:'Moving an order to Lost',arr:()=>LOST_REASONS,locked:['Price','Other']},
   {key:'quote_fuel',group:'Orders and quotes',label:'Quote: fuel',where:'Quote editor',arr:ddQuoteArr('fuel_type'),locked:['Electric']},
   {key:'quote_trans',group:'Orders and quotes',label:'Quote: gearbox',where:'Quote editor',arr:ddQuoteArr('transmission')},
