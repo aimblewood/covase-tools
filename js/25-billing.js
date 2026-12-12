@@ -322,7 +322,7 @@ async function billSummaryDownload(){try{billRead();billDownload(await billSumma
 function billAcc(){const e=document.getElementById('bf-account'),id=e?e.value:(billEdit&&billEdit.inv.account_id);return (allAccounts||[]).find(a=>a.id===id)||null;}
 function billCtNow(){const e=document.getElementById('bf-ct');return e?e.value:billCT(billEdit.inv);}
 function billDraft(){return !!billEdit&&billEdit.inv.status==='draft';}
-// The boxes a charge type adds under the dropdown. Management fees: month, vehicles, fee. Set-up fee: car, driver, reg, delivery, fee.
+// The boxes a charge type adds under the dropdown. Management fees: month, vehicles, fee. Set-up fee: car, driver, reg, delivery, fee — once per vehicle.
 function billRuleShow(fromAccount){
   const el=document.getElementById('bf-rule');if(!el||!billEdit)return;
   const i=billEdit.inv,ct=billCtNow(),r=billRef(i),acc=billAcc(),a=v=>esc(v==null?'':v);
@@ -335,18 +335,48 @@ function billRuleShow(fromAccount){
       <div class="form-field"><label>Fee per vehicle a month (£)</label><input inputmode="decimal" id="bf-mf-rate" value="${rate==null?'':Number(rate).toFixed(2)}" oninput="billRuleApply()"></div>
     </div><div class="bill-hint" id="bf-rule-hint"></div></div>`;
   }else if(ct===BILL_CT_SETUP){
-    const stored=billFee(acc,'setup_fee'),fee=fromAccount||r.su_fee==null?(stored||250):r.su_fee;
-    el.innerHTML=`<div class="bill-rule"><div class="form-row trio">
-      <div class="form-field"><label>Vehicle</label><input id="bf-su-vehicle" placeholder="e.g. Citroen Berlingo" value="${a(r.su_vehicle)}" oninput="billRuleApply()"></div>
-      <div class="form-field"><label>Driver</label><input id="bf-su-driver" value="${a(r.su_driver)}" oninput="billRuleApply()"></div>
-      <div class="form-field"><label>Registration</label><input id="bf-su-reg" value="${a(r.su_reg)}" oninput="billRuleApply()"></div>
-    </div><div class="form-row trio">
-      <div class="form-field"><label>Delivery date</label><input type="date" id="bf-su-delivery" value="${a(r.su_delivery)}" oninput="billRuleApply()"></div>
-      <div class="form-field"><label>Set-up fee (£)</label><input inputmode="decimal" id="bf-su-fee" value="${Number(fee).toFixed(2)}" oninput="billRuleApply()"></div>
-      <div></div>
-    </div><div class="bill-hint" id="bf-rule-hint"></div></div>`;
+    const stored=billFee(acc,'setup_fee'),items=billSuItems(r);
+    items.forEach(x=>{if(fromAccount||x.fee==null)x.fee=stored||250;});
+    el.innerHTML=`<div class="bill-rule"><div id="bf-su-list">${items.map((x,n)=>billSuRowHtml(x,n,items.length)).join('')}</div>
+      <div class="bill-su-add"><button type="button" class="btn btn-edit" onclick="billSuAdd()">+ Add another vehicle</button></div>
+      <div class="bill-hint" id="bf-rule-hint"></div></div>`;
   }else el.innerHTML='';
   billRuleHint();
+}
+// Set-up fees: one invoice can carry several vehicles, each with its own line. They are kept as source_ref.su_items
+// [{id,vehicle,driver,reg,delivery,fee}]; an invoice saved before that has the single su_vehicle / su_driver… keys, read as one vehicle.
+function billSuItems(r){
+  r=r||{};
+  if(Array.isArray(r.su_items)&&r.su_items.length)return r.su_items.map(x=>Object.assign({},x));
+  return [{id:'su0',vehicle:r.su_vehicle||null,driver:r.su_driver||null,reg:r.su_reg||null,delivery:r.su_delivery||null,fee:r.su_fee==null?null:r.su_fee}];
+}
+function billSuRowHtml(x,n,count){
+  const a=v=>esc(v==null?'':v),fee=x.fee;
+  return `<div class="bill-su-row" data-id="${a(x.id)}">${count>1?`<div class="bill-su-head"><span>Vehicle ${n+1}</span><a href="#" onclick="billSuRemove('${a(x.id)}');return false">Remove</a></div>`:''}
+    <div class="form-row trio">
+      <div class="form-field"><label>Vehicle</label><input class="su-vehicle" placeholder="e.g. Citroen Berlingo" value="${a(x.vehicle)}" oninput="billRuleApply()"></div>
+      <div class="form-field"><label>Driver</label><input class="su-driver" value="${a(x.driver)}" oninput="billRuleApply()"></div>
+      <div class="form-field"><label>Registration</label><input class="su-reg" value="${a(x.reg)}" oninput="billRuleApply()"></div>
+    </div><div class="form-row trio">
+      <div class="form-field"><label>Delivery date</label><input type="date" class="su-delivery" value="${a(x.delivery)}" oninput="billRuleApply()"></div>
+      <div class="form-field"><label>Set-up fee (£)</label><input inputmode="decimal" class="su-fee" value="${fee==null?'':Number(fee).toFixed(2)}" oninput="billRuleApply()"></div>
+      <div></div>
+    </div></div>`;
+}
+function billSuAdd(){
+  if(!billDraft())return;billRead();
+  const i=billEdit.inv,r=Object.assign({},billRef(i)),items=billSuItems(r),last=items[items.length-1];
+  // The new vehicle starts with the fee of the one above it (the account's, or whatever was typed for this invoice).
+  items.push({id:'su'+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36),vehicle:null,driver:null,reg:null,delivery:null,fee:last&&last.fee!=null?last.fee:(billFee(billAcc(),'setup_fee')||250)});
+  r.su_items=items;i.source_ref=r;
+  billRuleShow();billRuleApply();
+  const rows=document.querySelectorAll('#bf-su-list .bill-su-row'),f=rows.length?rows[rows.length-1].querySelector('.su-vehicle'):null;if(f)f.focus();
+}
+function billSuRemove(id){
+  if(!billDraft())return;billRead();
+  const i=billEdit.inv,r=Object.assign({},billRef(i)),items=billSuItems(r).filter(x=>x.id!==id);if(!items.length)return;
+  r.su_items=items;i.source_ref=r;
+  billRuleShow();billRuleApply();
 }
 // What the boxes say goes on the invoice's record (source_ref), so a saved draft opens as it was left.
 function billRuleRead(){
@@ -355,8 +385,12 @@ function billRuleRead(){
   if(ct)r.charge_type=ct;else delete r.charge_type;
   if(ct===BILL_CT_MGMT){if(document.getElementById('bf-mf-month')){r.mf_month=g('bf-mf-month')||null;const n=parseInt(g('bf-mf-n'),10);r.mf_vehicles=isNaN(n)||n<0?null:n;r.mf_rate=num('bf-mf-rate');}}
   else['mf_month','mf_vehicles','mf_rate'].forEach(k=>delete r[k]);
-  if(ct===BILL_CT_SETUP){if(document.getElementById('bf-su-fee')){r.su_vehicle=g('bf-su-vehicle')||null;r.su_driver=g('bf-su-driver')||null;r.su_reg=(g('bf-su-reg')||'').toUpperCase()||null;r.su_delivery=g('bf-su-delivery')||null;r.su_fee=num('bf-su-fee');}}
-  else['su_vehicle','su_driver','su_reg','su_delivery','su_fee'].forEach(k=>delete r[k]);
+  const suOld=['su_vehicle','su_driver','su_reg','su_delivery','su_fee'];
+  if(ct===BILL_CT_SETUP){const rows=document.querySelectorAll('#bf-su-list .bill-su-row');
+    if(rows.length){r.su_items=[...rows].map(row=>{const q=c=>{const x=row.querySelector('.'+c);return x?x.value.trim():'';},f=q('su-fee');
+        return {id:row.dataset.id,vehicle:q('su-vehicle')||null,driver:q('su-driver')||null,reg:q('su-reg').toUpperCase()||null,delivery:q('su-delivery')||null,fee:f===''?null:billR2(billNum(f))};});
+      suOld.forEach(k=>delete r[k]);}}
+  else suOld.concat('su_items').forEach(k=>delete r[k]);
   i.source_ref=Object.keys(r).length?r:null;
 }
 // Writes the rule's line and the list description from the boxes. Wording follows the invoices raised by hand:
@@ -369,12 +403,7 @@ function billRuleApply(){
     type='mgmt_fee';const mon=billMonthName(r.mf_month);
     head=['Monthly fleet management fee'+(mon?' for '+mon:'')];title='Fleet management fee'+(mon?' – '+mon:'');
     if(r.mf_vehicles!=null&&r.mf_rate!=null){head.push(r.mf_vehicles+' vehicle'+(r.mf_vehicles===1?'':'s')+' @ £'+Number(r.mf_rate).toFixed(2)+' each');amount=billR2(r.mf_vehicles*r.mf_rate);}
-  }else if(r.charge_type===BILL_CT_SETUP){
-    type='setup_fee';const who=[r.su_driver,r.su_reg,r.su_delivery?'delivery '+fmtUK(r.su_delivery):''].filter(Boolean).join(' – ');
-    head=who?['Set-up fee'+(r.su_vehicle?' for '+r.su_vehicle:'')+' for the following driver:',who]:['Set-up fee'+(r.su_vehicle?' for '+r.su_vehicle:'')];
-    title='Set-up fee'+([r.su_driver,r.su_reg].filter(Boolean).length?' – '+[r.su_driver,r.su_reg].filter(Boolean).join(' '):'');
-    amount=r.su_fee==null?'':r.su_fee;
-  }
+  }else if(r.charge_type===BILL_CT_SETUP){billSuApply(r);return;}
   if(!type){billRuleHint();return;}
   let l=billEdit.lines.find(x=>x.line_type===type);
   if(!l){
@@ -386,6 +415,37 @@ function billRuleApply(){
   l.description=head.concat(keep).join('\n');l.amount=amount;l.vat_code='standard';l.meta={gen:head.length};
   const t=document.getElementById('bf-title');
   if(t&&(!t.value.trim()||t.value===billEdit._autoTitle||/^Fleet management fee( – [A-Z][a-z]+ \d{4})?$/.test(t.value))){t.value=title;i.title=title;}
+  billEdit._autoTitle=title;billEdit.dirty=true;
+  billRenderLines();billPreviewSoon();billRuleHint();
+}
+// Set-up fees: one line per vehicle, in the order of the boxes, each in the hand-raised wording
+// ("Set-up fee for Citroen Berlingo for the following driver: / Name – REG – delivery 01/12/2026"). Typed rows under a line are kept.
+function billSuApply(r){
+  const i=billEdit.inv,items=billSuItems(r),ids=items.map(x=>x.id),typed=l=>l.meta&&l.meta.gen!=null?String(l.description||'').split('\n').slice(l.meta.gen):[];
+  // A line written before there could be several vehicles belongs to the first one.
+  const old=billEdit.lines.find(l=>l.line_type==='setup_fee'&&!(l.meta&&l.meta.su));
+  if(old&&!billEdit.lines.some(l=>l.line_type==='setup_fee'&&l.meta&&l.meta.su===ids[0]))old.meta=Object.assign({},old.meta||{},{su:ids[0]});
+  // A vehicle taken off takes its line with it, unless something was typed under it — then it stays as an ordinary line.
+  billEdit.lines=billEdit.lines.filter(l=>{if(l.line_type!=='setup_fee'||(l.meta&&ids.includes(l.meta.su)))return true;
+    if(!typed(l).length)return false;l.line_type='manual';l.meta=null;return true;});
+  let prev=null;
+  items.forEach(x=>{
+    const who=[x.driver,x.reg,x.delivery?'delivery '+fmtUK(x.delivery):''].filter(Boolean).join(' – ');
+    const head=who?['Set-up fee'+(x.vehicle?' for '+x.vehicle:'')+' for the following driver:',who]:['Set-up fee'+(x.vehicle?' for '+x.vehicle:'')];
+    let l=billEdit.lines.find(y=>y.line_type==='setup_fee'&&y.meta&&y.meta.su===x.id);
+    if(!l){
+      if(prev){l=billLineBlank({line_type:'setup_fee'});billEdit.lines.splice(billEdit.lines.indexOf(prev)+1,0,l);}
+      else{l=billEdit.lines.find(y=>(!y.line_type||y.line_type==='manual')&&!String(y.description||'').trim()&&!billNum(y.amount));
+        if(l)l.line_type='setup_fee';else{l=billLineBlank({line_type:'setup_fee'});billEdit.lines.unshift(l);}}
+      l.meta=null;
+    }
+    l.description=head.concat(typed(l)).join('\n');l.amount=x.fee==null?'':x.fee;l.vat_code='standard';l.meta={gen:head.length,su:x.id};
+    prev=l;
+  });
+  if(!billEdit.lines.length)billEdit.lines.push(billLineBlank());
+  const one=items[0],title=items.length>1?'Set-up fees – '+items.length+' vehicles':'Set-up fee'+([one.driver,one.reg].filter(Boolean).length?' – '+[one.driver,one.reg].filter(Boolean).join(' '):'');
+  const t=document.getElementById('bf-title');
+  if(t&&(!t.value.trim()||t.value===billEdit._autoTitle||/^Set-up fees – \d+ vehicles$/.test(t.value))){t.value=title;i.title=title;}
   billEdit._autoTitle=title;billEdit.dirty=true;
   billRenderLines();billPreviewSoon();billRuleHint();
 }
@@ -403,14 +463,23 @@ function billRuleHint(){
     const dup=acc&&document.getElementById('bf-mf-month')?allSalesInvoices.find(x=>x.account_id===acc.id&&x.id!==i.id&&x.status!=='void'&&x.kind!=='credit'&&billRef(x).charge_type===BILL_CT_MGMT&&billRef(x).mf_month===document.getElementById('bf-mf-month').value):null;
     if(dup)out.push(`<span class="bill-warn">${esc(billMonthName(dup.source_ref.mf_month))} is already on ${dup.invoice_number?'invoice '+esc(billNo(dup)):'another draft'}.</span>`);
   }else if(ct===BILL_CT_SETUP){
-    const stored=billFee(acc,'setup_fee'),typed=fig('bf-su-fee');
-    if(acc&&stored)out.push(typed===stored?`${esc(acc.company_name)}'s set-up fee, kept on the account.`:`The account's set-up fee is £${stored.toFixed(2)}.`);
+    const stored=billFee(acc,'setup_fee'),items=billSuItems(billRef(i)),fees=[...document.querySelectorAll('#bf-su-list .su-fee')].map(x=>x.value.trim()===''?null:billR2(billNum(x.value)));
+    const same=fees.length&&fees.every(f=>f===fees[0]),typed=same?fees[0]:null;
+    if(fees.length>1)out.push(`${fees.length} vehicles, one line each: ${fmtMoney(billR2(fees.reduce((t,f)=>t+(f||0),0)))} before VAT.`);
+    if(acc&&stored)out.push(same&&typed===stored?`${esc(acc.company_name)}'s set-up fee, kept on the account.`:`The account's set-up fee is £${stored.toFixed(2)}.`);
     if(acc&&typed>0&&typed!==stored)out.push(`<a href="#" onclick="billFeeKeep('setup_fee');return false">Keep £${typed.toFixed(2)} as the account's set-up fee</a>`);
+    // The same registration twice: on this invoice, or already on another set-up fee invoice for the client.
+    const reg=x=>String(x||'').replace(/\s+/g,'').toUpperCase(),mine=items.map(x=>reg(x.reg)).filter(Boolean);
+    const twice=[...new Set(mine.filter((x,n)=>mine.indexOf(x)!==n))];
+    if(twice.length)out.push(`<span class="bill-warn">${esc(twice.join(', '))} is on this invoice twice.</span>`);
+    if(acc)mine.filter((x,n)=>mine.indexOf(x)===n).forEach(g=>{
+      const dup=allSalesInvoices.find(x=>x.account_id===acc.id&&x.id!==i.id&&x.status!=='void'&&x.kind!=='credit'&&billRef(x).charge_type===BILL_CT_SETUP&&billSuItems(billRef(x)).some(y=>reg(y.reg)===g));
+      if(dup)out.push(`<span class="bill-warn">${esc(g)} already has a set-up fee on ${dup.invoice_number?'invoice '+esc(billNo(dup)):'another draft'}.</span>`);});
   }
   el.innerHTML=out.join(' ');
 }
 async function billFeeKeep(key){
-  const acc=billAcc(),x=document.getElementById(key==='mgmt_fee'?'bf-mf-rate':'bf-su-fee'),v=x?billR2(billNum(x.value)):0;if(!acc||!(v>0))return;
+  const acc=billAcc(),x=key==='mgmt_fee'?document.getElementById('bf-mf-rate'):document.querySelector('#bf-su-list .su-fee'),v=x?billR2(billNum(x.value)):0;if(!acc||!(v>0))return;
   try{await billAccPatch(acc.id,b=>{b[key]=v;});toast('Kept on '+acc.company_name+'\'s account','success');billRuleHint();billPoRefresh(acc.id);}catch(e){toast('Could not save — '+billErr(e),'error');}
 }
 function billCtPicked(){

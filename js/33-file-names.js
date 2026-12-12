@@ -60,7 +60,8 @@ function fnInvoiceItem(inv,lines,client){
     return fnUniq(L.map(l=>l.movement_id)).length>1?'movements':'movement';
   }
   if(ct==='Management fees'){const mon=typeof billMonthName==='function'?billMonthName(r.mf_month):'';return (mon?mon+' ':'')+'management fee';}
-  if(ct==='Set-up fee')return [r.su_driver,r.su_vehicle,'set up fee'].filter(Boolean).join(' ');
+  if(ct==='Set-up fee'){const su=Array.isArray(r.su_items)&&r.su_items.length?r.su_items:[{driver:r.su_driver,vehicle:r.su_vehicle}];
+    return su.length>1?'set up fees':[su[0].driver,su[0].vehicle,'set up fee'].filter(Boolean).join(' ');}
   if(ct==='Licence checks')return 'licence checks';
   // Anything else: the invoice's own description, without the client's name or a stray "invoice" in it.
   let t=fnClean(inv&&inv.title);
