@@ -239,8 +239,8 @@ function flToggle(){
   const on=localStorage.getItem('covase_fl_on')==='1';
   if(on&&flEdit){flEditEnd();}
   localStorage.setItem('covase_fl_on',on?'0':'1');
-  flToggleDraw();Object.values(FL_FORMS).forEach(flButton);
-  toast(on?'Edit layout buttons are hidden again':'Edit layout is on — open any form and press Edit layout at the top','success');
+  flToggleDraw();Object.values(FL_FORMS).forEach(flButton);if(typeof slButtons==='function')slButtons();
+  toast(on?'Edit layout buttons are hidden again':'Edit layout is on — open a form or an invoice screen and press Edit layout at the top','success');
 }
 function flToggleDraw(){
   const panel=document.getElementById('config-panel');if(!panel)return;
@@ -248,7 +248,7 @@ function flToggleDraw(){
   if(!flIsAdmin()){if(b)b.remove();return;}
   if(!b){b=flEl('button','save-btn sb-panel-btn no-ico');b.type='button';b.id='fl-toggle';b.onclick=flToggle;panel.appendChild(b);}
   const on=localStorage.getItem('covase_fl_on')==='1';
-  b.textContent=on?'Form layouts: On':'Form layouts: Off';b.title='Shows an Edit layout button at the top of every form, on this computer. Admins only.';
+  b.textContent=on?'Form layouts: On':'Form layouts: Off';b.title='Shows an Edit layout button at the top of forms and the invoice screens, on this computer. Admins only.';
   b.classList.toggle('fl-toggle-on',on);
 }
 
@@ -390,4 +390,4 @@ function flWatch(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',flWatch);else flWatch();
 {const _after=covaseAfterAuthChange;covaseAfterAuthChange=function(){const r=_after.apply(this,arguments);
-  try{if(window.covaseMe&&!flCfgAt)flLoad();flToggleDraw();Object.values(FL_FORMS).forEach(flButton);}catch(e){}return r;};}
+  try{if(window.covaseMe&&!flCfgAt)flLoad().then(()=>{if(typeof slOnCfg==='function')slOnCfg();});else if(typeof slButtons==='function')slButtons();flToggleDraw();Object.values(FL_FORMS).forEach(flButton);}catch(e){}return r;};}

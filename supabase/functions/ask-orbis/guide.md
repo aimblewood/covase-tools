@@ -1784,7 +1784,7 @@ Settings holds the wording and lists the system works from. Press **Settings** a
 ## customise-look | Customise look
 needs: customise
 views:
-about: Organising and renaming the sidebar, rearranging the boxes on forms, fonts, edit mode, card designers, ORBIS colours and badge colour, all of which change the look for everyone.
+about: Sidebar organiser, rearranging forms and the invoice screens, fonts, edit mode, card designers, ORBIS and badge colours. All change the look for everyone.
 
 Customise look changes how Covase Tools looks for every login, not just yours. Press **Customise look** at the foot of the sidebar to open its panel. It only shows for admins and for logins given the **Customise look** tick in Users. These tools rely on dragging, so use a computer.
 
@@ -1824,9 +1824,21 @@ An admin can change where the boxes sit on most forms. The layout is shared: onc
 7. Type in a section's name to rename it, use its arrows to move the whole section, **Remove section** to merge its boxes into the section next to it, or **+ Add section** for a new one.
 8. Press **Save layout**. **Cancel** leaves the form as it was, and **Put back to standard** followed by **Save layout** returns to the original layout.
 
-The forms that can be rearranged are the booking form, the replace vehicle window, the movement form, the fine form, the account form, the contact form, the vehicle form (each tab has its own layout, so edit the tab you are on), the lease order form, the quote form and the client policy form in Choice lists. Invoices, supplier invoices, onboarding cases and the Users window cannot be rearranged yet.
+The forms that can be rearranged are the booking form, the replace vehicle window, the movement form, the fine form, the account form, the contact form, the vehicle form (each tab has its own layout, so edit the tab you are on), the lease order form, the quote form and the client policy form in Choice lists. The windows for an invoice, a supplier invoice, an onboarding case and a user cannot be rearranged yet.
 
 Changing the layout only moves boxes. It never changes what is saved or worked out. A box that only appears in certain cases, such as one for suppliers only, shows faintly while you edit and still appears only when it applies. If a new box is added to a form later, it appears at the end of its usual section. A form nobody has rearranged looks exactly as it always did.
+
+### Rearrange an invoice screen (admins only)
+With **Form layouts: On**, the three invoice screens (the supplier invoices list, the invoices list and Ready to bill) also have an **Edit layout** button at the top. The layout is shared: once saved, everyone sees it.
+1. Open the screen and press **Edit layout**. A panel opens down the right-hand side and the screen changes as you go.
+2. Each line in the panel has arrow buttons to move it earlier or later, and **Hide**, which turns into **Show**.
+3. **Parts of the screen** moves the big pieces, for example the summary tiles below the list. The chips and the list itself cannot be hidden.
+4. **Summary tiles** sets the order of the tiles and hides ones you never look at.
+5. **Filter chips** (on Ready to bill, **Tabs**) sets their order and hides ones you do not use. Press **Opens here** on the one the screen should start on.
+6. Under the columns heading, set the order of the list's columns, hide columns, and pick a width for each: **Auto width**, **Narrow**, **Medium** or **Wide**. On Ready to bill the short hire days, supplementary charges and movements lists each have their own columns. The tick box column cannot be hidden.
+7. Press **Save layout**. **Cancel** leaves the screen as it was, and **Put back to standard** followed by **Save layout** returns to the original.
+
+Changing the layout never changes a figure, what a chip counts, or what an export contains. A screen nobody has rearranged looks exactly as it always did. The licence checks lists on Ready to bill and the other list screens cannot be rearranged yet.
 
 ### ORBIS colours and the alert badge colour
 1. **ORBIS colours** sets the three colours (**Covase**, **ORBIS**, **Perx**) of the orbiting mark on the sign-in page, the sidebar and the browser tab.

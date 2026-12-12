@@ -1929,3 +1929,26 @@ body.ask-open #ask-panel{display:flex}
 @media(max-width:700px){.fl-grid>.fl-w2,.fl-grid>.fl-w8,.fl-grid>.fl-w9{grid-column:auto/span 12}}
 .fl-grid>.fl-br{grid-column-start:1}
 .fl-btn.fl-btn-on{border-color:var(--covase);color:#0a9e95;font-weight:700}
+
+/* ── Edit layout on list screens (36-screen-layout.js) ── */
+.sl-hide{display:none!important}
+.content>.stats-row.sl-in{padding-left:0;padding-right:0}
+@media(min-width:1025px){.stats-row[data-sl-n="3"]{grid-template-columns:repeat(3,1fr)}.stats-row[data-sl-n="2"]{grid-template-columns:repeat(2,1fr)}.stats-row[data-sl-n="1"]{grid-template-columns:1fr}}
+.topbar .sl-edit-btn{white-space:nowrap}
+#sl-panel{position:fixed;top:0;right:0;bottom:0;width:380px;max-width:100vw;z-index:300;background:#fff;box-shadow:-8px 0 30px rgba(20,16,50,.18);display:flex;flex-direction:column;font-family:var(--font-body)}
+body.sl-open .main{margin-right:380px;min-width:0}
+body.sl-open .content{overflow-x:auto}
+body.sl-open .topbar{flex-wrap:wrap}
+.sl-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 18px;border-bottom:1px solid var(--n200);font-size:14px;color:var(--indigo)}
+.sl-body{flex:1;overflow-y:auto;padding:12px 18px 18px}
+.sl-note{font-size:12px;color:var(--n500);margin:0 0 8px;line-height:1.45}
+.sl-sec{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--n500);margin:16px 0 6px;padding-top:12px;border-top:1px solid var(--n200)}
+.sl-row{display:flex;align-items:center;gap:5px;padding:5px 0;font-size:12.5px;color:var(--n800)}
+.sl-row .sl-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl-row .sl-name em{color:var(--n500);font-size:11px}
+.sl-row-off .sl-name{color:var(--n500);text-decoration:line-through}
+.sl-row .sl-hb{min-width:44px}
+.sl-row .sl-w{font-size:11px;padding:3px 4px;border:1px solid var(--n200);border-radius:6px;background:#fff;font-family:var(--font-body);max-width:92px}
+.sl-foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--n200);background:var(--n50)}
+@media(max-width:1024px){body.sl-open .main{margin-right:0}#sl-panel{width:100vw;top:auto;height:62dvh;border-top:1px solid var(--n200);box-shadow:0 -8px 30px rgba(20,16,50,.18)}body.sl-open .main{padding-bottom:62dvh}}
+body.sl-open #ask-fab{display:none}
