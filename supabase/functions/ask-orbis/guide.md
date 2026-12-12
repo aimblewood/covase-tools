@@ -1458,6 +1458,17 @@ WLC (whole life cost) is what a car costs the company each month: rentals, VAT t
 5. **Budgets are** says what each grade's budget is measured against: **Whole life cost per month**, **Whole life cost per year**, or **Whole life cost over a set term**. For a set term, type the number of months in **Budget term (months)**, for example 36 for a client that budgets over three years; left blank it uses the lease term. The figure is the monthly whole life cost times that many months, and the table shows it in its own column.
 6. Press **Save policy**. **Delete policy** removes it.
 
+### Rearrange the policy form (admins only)
+An admin can change where the boxes sit on the policy form. The layout is shared: once saved, everyone sees it.
+1. Open a policy and press **Edit layout** at the top of the window. Only admins have this button.
+2. Drag a box to where you want it, or use the arrow buttons on it to move it earlier or later.
+3. The width button on each box says **Quarter**, **Third**, **Half** or **Full**. Press it to change how wide the box is.
+4. Press **Hide** on a box nobody uses. It moves to the hidden list at the bottom, where **Show** brings it back. A hidden box keeps whatever the policy already holds. Policy name, term, mileage and the grades cannot be hidden.
+5. Type in a section's name to rename it, use its arrows to move the whole section, **Remove section** to merge its boxes into the section next to it, or **+ Add section** for a new one.
+6. Press **Save layout**. **Cancel** leaves the form as it was, and **Put back to standard** followed by **Save layout** returns to the original layout.
+
+Changing the layout only moves boxes. It never changes what a policy works out. If a new box is added to the form later, it appears at the end of its usual section.
+
 ### Update tax tables and fuel prices
 1. Press **Tax tables**.
 2. Press **Fetch latest prices**, or type the petrol, diesel and electricity prices in with their as-of dates.
