@@ -137,33 +137,33 @@ When nothing is waiting it says **All clear**.
 - It keeps itself up to date. **Refresh** reloads everything; the time of the last update is beside it.
 - Outlook calendar entries are not shown here, only on the calendar.
 
-## patch-notes | Patch notes
+## patch-notes | Updates
 needs: everyone
 views: patch-notes
-about: Where to see what has changed in the system, what the red number beside Patch notes means, and how to filter, search and mark the notes as read.
+about: Where to see what has changed in the system, what the red number beside Updates means, and how to filter, search and mark the updates as read.
 
-**Patch notes** in the sidebar is the list of what has changed in the system, newest first, written in plain words. Everyone has it. You only see notes about screens your login can open.
+**Updates** in the sidebar is the list of what has changed in the system, newest first, written in plain words. Everyone has it. You only see updates about screens your login can open.
 
 ### See what is new to you
-- A red number beside **Patch notes** in the sidebar is how many notes you have not read yet. It follows your login, so it is the same on your computer and your phone.
-- The dark panel at the top says how many things are new since you last looked and links to the biggest ones. Notes you have not read are marked **New to you**, and a line further down shows where the ones you have already seen begin.
+- A red number beside **Updates** in the sidebar is how many updates you have not read yet. It follows your login, so it is the same on your computer and your phone.
+- The dark panel at the top says how many things are new since you last looked and links to the biggest ones. Updates you have not read are marked **New to you**, and a line further down shows where the ones you have already seen begin.
 - Leaving the screen counts as having read them. **Mark all as read** does the same without leaving.
 
-### Read a note
-Each note is tagged **New**, **Improved** or **Fixed**, and labelled with the screen it is about and the time it went live.
-- The dark button on a note opens the screen it is about.
+### Read an update
+Each update is tagged **New**, **Improved** or **Fixed**, and labelled with the screen it is about and the time it went live.
+- The dark button on an update opens the screen it is about.
 - **Ask how it works** opens Ask and asks the question for you.
-- Where a note has a picture, click it (**See it**) to see it full size. Click anywhere to close it.
+- Where an update has a picture, click it (**See it**) to see it full size. Click anywhere to close it.
 
 ### Find a particular change
 - **Everything**, **New**, **Improved** and **Fixed** above the list show one kind of change.
-- **By screen** on the right lists the screens with changes. Click one to see only its notes; click it again to go back.
-- The search box looks through the wording of every note.
+- **By screen** on the right lists the screens with changes. Click one to see only its updates; click it again to go back.
+- The search box looks through the wording of every update.
 
 ### Good to know
-- New notes appear by themselves when something changes; there is nothing to refresh.
+- New ones appear by themselves when something changes; there is nothing to refresh.
 - A login that has never opened the screen is shown the last two weeks as new.
-- Notes for admins only are marked **Admins**.
+- Updates for admins only are marked **Admins**.
 
 ## calendar | Calendar
 needs: calendar
