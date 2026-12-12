@@ -1750,6 +1750,10 @@ body.ask-open #ask-panel{display:flex}
 .bill-rule .form-row{margin-bottom:6px}
 .bill-rule .bill-hint a,#bf-po-hint a,#bf-ct-hint a{color:#04726c;font-weight:600;text-decoration:underline}
 .bill-warn{color:#b45309;font-weight:600}
+.bill-su-row+.bill-su-row{border-top:1px dashed var(--n200);margin-top:8px;padding-top:9px}
+.bill-su-head{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--n500);margin-bottom:5px}
+.bill-su-head a{color:#b45309;font-weight:600;text-transform:none;letter-spacing:0;text-decoration:underline}
+.bill-su-add{margin:4px 0 6px}
 .bp-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(110px,.8fr) minmax(150px,1.3fr) auto;gap:8px;margin-bottom:8px;align-items:center}
 .bp-row select,.bp-row input{background:var(--n50);border:1px solid var(--n200);color:var(--n800);padding:8px 10px;border-radius:8px;font-size:13px;font-family:inherit;width:100%;min-width:0}
 .bp-row select:focus,.bp-row input:focus{border-color:var(--covase);background:#fff;outline:none}

@@ -700,7 +700,10 @@ about: How to find, raise, edit, issue, send, mark paid, reopen, void, credit, c
 ### Raise a set-up fee invoice
 1. Start a new invoice, pick the **Account** and choose **Set-up fee** as the **Charge type**.
 2. Fill in **Vehicle**, **Driver**, **Registration** and **Delivery date**. **Set-up fee (£)** comes from the account, or starts at 250.00 if the account has none.
-3. The system writes the line and brings in the account's Set-up fee PO.
+3. For more than one vehicle on the same invoice, press **+ Add another vehicle** and fill in the next one. Each new vehicle starts with the fee of the one above it, and each fee can be changed on its own. **Remove** beside a vehicle takes it off again.
+4. The system writes one line per vehicle, each with its own amount, and brings in the account's Set-up fee PO. With several vehicles the description for the list reads "Set-up fees – 3 vehicles".
+5. Anything you type on further rows of a vehicle's line is kept when the boxes change.
+6. The small print under the boxes adds up the fees, and warns if a registration is on the invoice twice or already has a set-up fee on another invoice for the client.
 
 ### POs on an invoice
 - The small print under **PO number** says where the PO came from.
