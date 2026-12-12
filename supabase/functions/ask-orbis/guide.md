@@ -1428,7 +1428,7 @@ about: How to import a funder ratebook, work out whole-life costs, apply a clien
 
 A choice list is the set of cars a client's drivers may pick from, with the cost to the company worked out for each. Open **Choice lists** in the sidebar.
 
-WLC (whole life cost) is what a car costs the company each month: rentals, VAT that cannot be reclaimed, lease rental restriction, employer's NI, and fuel or electricity. BIK is the company car tax percentage for a tax year. P11D is the list value that tax is worked out on.
+WLC (whole life cost) is what a car costs the company each month: rentals, VAT that cannot be reclaimed, lease rental restriction, employer's NI, and fuel or electricity, plus insurance when the client's policy asks for it. BIK is the company car tax percentage for a tax year. P11D is the list value that tax is worked out on.
 
 ### Import a ratebook
 1. Press **Import ratebook** and choose the funder's CSV or Excel file.
@@ -1453,7 +1453,10 @@ WLC (whole life cost) is what a car costs the company each month: rentals, VAT t
 ### Set up or change a client policy
 1. Press **New policy**, or pick one and press **Edit**.
 2. Fill in the name, client, delivery date, term and mileage; payment profile and commission; grades and budgets; allowed fuels, minimum ranges, maximum CO₂ and P11D, brands and wording to leave off; and the driver list options.
-3. Press **Save policy**. **Delete policy** removes it.
+3. **VAT the client can reclaim %** starts at 100, which suits a fully VAT-registered client: only the half of the finance rental's VAT that nobody can reclaim on a car is counted as a cost. Type 0 for a client that reclaims no VAT at all (a charity, for example) and all the VAT on the finance and service rentals goes into the whole life cost. A partly exempt client sits in between.
+4. **Insurance £ per year, per car (0 = leave out)** adds a yearly insurance cost to every car, spread across the months. When it is set, the table gains an **Insurance** column.
+5. **Budgets are** says what each grade's budget is measured against: **Whole life cost per month**, **Whole life cost per year**, or **Whole life cost over a set term**. For a set term, type the number of months in **Budget term (months)**, for example 36 for a client that budgets over three years; left blank it uses the lease term. The figure is the monthly whole life cost times that many months, and the table shows it in its own column.
+6. Press **Save policy**. **Delete policy** removes it.
 
 ### Update tax tables and fuel prices
 1. Press **Tax tables**.
