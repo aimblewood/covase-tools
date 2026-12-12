@@ -1,7 +1,9 @@
 // ─── UPDATES screen (was 'Patch notes' until 12 Dec 2026; Simon, 11 Dec 2026) ───
 // One screen that tells staff, in plain words, what has changed in ORBIS and when.
 // Notes live in covase_patch_notes (phase-patch-notes.sql): members can only read
-// them — Claude adds a row with each piece of work. "Read up to" is kept per login
+// them — Claude adds a row with each piece of work. The global admin (Simon alone)
+// can also change a note's wording and remove / restore it from the screen
+// (phase-patch-notes-admin-edit.sql; the database refuses anyone else, other admins included). "Read up to" is kept per login
 // in covase_patch_notes_seen, so the sidebar count follows the person, not the computer.
 // A note only shows to people who can open the screen it is about (needs:).
 // In the wording, {received} / {outgoing} / … become that screen's sidebar name,
@@ -27,6 +29,7 @@ function pnLoad(force){
       PN_NOTES=(rows||[]).map(pnRow).filter(n=>n.ms<=Date.now()+60000);pnOff=false;
       try{const s=await sbReq('covase_patch_notes_seen?select=seen_at&limit=1');pnSeenMs=s&&s[0]?new Date(s[0].seen_at).getTime():null;}catch(e){}
       pnLoaded=true;
+      if(pnAdmin())pnLoadGone();
     }catch(e){pnOff=true;PN_NOTES=[];}
   })().finally(()=>{pnLoading=null;pnBadge();if(typeof currentViewId!=='undefined'&&currentViewId==='patch-notes')renderPatchNotes();});
   return pnLoading;
@@ -144,7 +147,9 @@ function pnCard(n){
     +'<div class="pn-main"><div class="pn-meta"><span class="pn-type pn-'+n.type+'">'+ico(t.icon)+t.label+'</span>'
     +'<button type="button" class="pn-area'+(pnArea===n.area?' on':'')+'" onclick="pnSet(\'area\',\''+esc(n.area)+'\')" title="Show only '+esc(pnAreaName(n))+'">'+pnAreaIcon(n)+esc(pnAreaName(n))+'</button>'
     +(n.needs==='admin'?'<span class="pn-who">'+ico('lock')+'Admins</span>':'')
-    +'<span class="pn-time">'+pnTime(n)+'</span>'+(isNew?'<span class="pn-fresh">New to you</span>':'')+'</div>'
+    +'<span class="pn-time">'+pnTime(n)+'</span>'
+    +(pnAdmin()?'<span class="pn-tools"><button type="button" class="pn-tool" onclick="pnEdit(\''+n.id+'\')" title="Change the wording of this update">'+ico('edit')+'Edit</button><button type="button" class="pn-tool del" onclick="pnDelete(\''+n.id+'\')" title="Take this update off the list for everyone">'+ico('trash')+'Delete</button></span>':'')
+    +(isNew?'<span class="pn-fresh">New to you</span>':'')+'</div>'
     +'<h3>'+pnText(n.title)+'</h3><p class="pn-sum">'+pnText(n.sum)+'</p>'
     +(n.pts&&n.pts.length?'<ul class="pn-pts">'+n.pts.map(p=>'<li>'+pnText(p)+'</li>').join('')+'</ul>':'')
     +(acts.length?'<div class="pn-acts">'+acts.join('')+'</div>':'')+'</div>'
@@ -183,11 +188,111 @@ function renderPatchNotes(){
   const el=document.getElementById('pn-body');if(!el)return;
   if(!pnLoaded){el.innerHTML=pnOff?'<div class="pn-empty">'+ico('info')+'<p>Updates can\u2019t be read just now.</p><button type="button" class="pn-btn" onclick="pnLoad(true)">Try again</button></div>':'<div class="loading">Loading…</div>';return;}
   const all=pnMine();
-  if(!all.length){el.innerHTML='<div class="pn-empty">'+ico('sparkle')+'<p>Nothing to report yet. Changes to the screens you use will appear here.</p></div>';return;}
-  el.innerHTML=pnHero(all)+'<div class="pn-wrap"><div class="pn-col">'+pnBar(all)+'<div id="pn-list">'+pnListHtml()+'</div></div>'+pnSide(all)+'</div>';
+  if(!all.length){el.innerHTML='<div class="pn-empty">'+ico('sparkle')+'<p>Nothing to report yet. Changes to the screens you use will appear here.</p></div><div id="pn-gone">'+pnGoneHtml()+'</div>';return;}
+  el.innerHTML=pnHero(all)+'<div class="pn-wrap"><div class="pn-col">'+pnBar(all)+'<div id="pn-list">'+pnListHtml()+'</div><div id="pn-gone">'+pnGoneHtml()+'</div></div>'+pnSide(all)+'</div>';
   const up=document.getElementById('pn-updated');if(up&&all[0])up.textContent='Last change '+pnDayLabel(pnDayKey(all[0])).big.toLowerCase()+' at '+pnTime(all[0]);
   const rb=document.getElementById('pn-readall');if(rb)rb.style.display=all.some(pnIsNew)?'':'none';
 }
+
+// ─── Global admin: edit the wording, delete, restore (Simon, 12 Dec 2026) ───
+// "i want me as a global admin alone": Simon's login only, not every admin. The database
+// is what enforces it (covase_is_global_admin(), phase-patch-notes-admin-edit.sql — keep
+// PN_OWNER in step with the email there); the buttons are simply not drawn for anyone else. Delete = deleted_at stamp, so a note
+// can be put back: Undo for ten seconds, then 'Deleted updates' under the list.
+// Notes Claude is holding back until a change is live have no deleted_by and never show here.
+let PN_GONE=[],pnGoneOpen=false,pnEditId=null,pnUndoTimer=null,pnUndoId=null;
+const PN_COLS='id,live_at,type,area,needs,title,summary,points,image,ask,go,big';
+const PN_OWNER='simon.homer@covase.co.uk';
+function pnAdmin(){
+  if(!(window.covaseMe&&window.covaseMe.role==='admin'))return false;
+  const s=typeof covaseSession==='function'?covaseSession():null;
+  return String(s&&s.user&&s.user.email||'').toLowerCase()===PN_OWNER;
+}
+function pnLoadGone(){
+  return sbReq('covase_patch_notes?deleted_at=not.is.null&deleted_by=not.is.null&select='+PN_COLS+',deleted_at,deleted_by&order=deleted_at.desc&limit=100')
+    .then(rows=>{PN_GONE=(rows||[]).map(r=>Object.assign(pnRow(r),{goneAt:r.deleted_at,goneBy:r.deleted_by||''}));})
+    .catch(()=>{PN_GONE=[];}) // before the SQL is run the columns don't exist: no list, nothing else breaks
+    .then(()=>{const el=document.getElementById('pn-gone');if(el)el.innerHTML=pnGoneHtml();});
+}
+function pnGoneHtml(){
+  if(!pnAdmin()||!PN_GONE.length)return '';
+  const who=e=>{const s=String(e||'').split('@')[0].replace(/[._]+/g,' ');return s?s.replace(/\b[a-z]/g,c=>c.toUpperCase()):'';};
+  return '<div class="pn-gone"><button type="button" class="pn-gone-head" onclick="pnGoneOpen=!pnGoneOpen;document.getElementById(\'pn-gone\').innerHTML=pnGoneHtml()">'+ico('trash')+'<span>Deleted updates</span><em>'+PN_GONE.length+'</em><i>'+(pnGoneOpen?'Hide':'Show')+'</i></button>'
+    +(pnGoneOpen?'<p class="pn-gone-note">Only you see this list. Nobody else can see these updates until you restore them.</p>'+PN_GONE.map(n=>{
+      const d=new Date(n.goneAt);
+      return '<div class="pn-gone-row"><div><b>'+pnText(n.title)+'</b><span>Deleted '+esc(d.toLocaleDateString('en-GB',{day:'numeric',month:'long'}))+' at '+esc(d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}))+(who(n.goneBy)?' by '+esc(who(n.goneBy)):'')+'</span></div>'
+        +'<button type="button" class="pn-btn" onclick="pnRestore(\''+n.id+'\')">'+ico('undo')+' Restore</button></div>';
+    }).join(''):'')+'</div>';
+}
+function pnWhy(e){
+  const m=String(e&&e.message||e||'');
+  if(/held back/i.test(m))return 'That update is being held back until its change is live';
+  if(/permission denied|row-level|42501/i.test(m))return 'Only the global admin can change the updates';
+  return 'That didn\u2019t save. Please try again';
+}
+// PATCH one note; an empty answer means the database let nothing through (not an admin).
+async function pnPatch(id,body){
+  const r=await sbReq('covase_patch_notes?id=eq.'+encodeURIComponent(id)+'&select='+PN_COLS,{method:'PATCH',body:body});
+  if(!r||!r.length)throw new Error('permission denied');
+  return r[0];
+}
+lsInjectModal('pn-edit-modal',`
+  <div class="modal-header"><div class="modal-title">Edit this update</div><button class="modal-close" onclick="pnEditClose()">✕</button></div>
+  <div class="modal-body">
+    <div class="pn-edit-note">Everyone who can see this update sees the new wording straight away. Put *stars* round words to make them bold.</div>
+    <div class="form-field" style="max-width:220px"><label for="pn-e-type">Kind of change</label><select id="pn-e-type"><option value="new">New</option><option value="improved">Improved</option><option value="fixed">Fixed</option></select></div>
+    <div class="form-field"><label for="pn-e-title">Heading</label><input id="pn-e-title" maxlength="160" autocomplete="off"></div>
+    <div class="form-field"><label for="pn-e-sum">Sentence under the heading</label><textarea id="pn-e-sum" rows="3" maxlength="600"></textarea></div>
+    <div class="form-field"><label for="pn-e-pts">Points, one on each line (leave empty for none)</label><textarea id="pn-e-pts" rows="5"></textarea></div>
+  </div>
+  <div class="modal-footer"><button class="btn-secondary-modal" onclick="pnEditClose()">Cancel</button><button class="btn-primary-modal" id="pn-e-save" onclick="pnEditSave()">Save update</button></div>`);
+function pnEdit(id){
+  const n=PN_NOTES.find(x=>x.id===id);if(!n||!pnAdmin())return;
+  pnEditId=id;
+  document.getElementById('pn-e-type').value=n.type;
+  document.getElementById('pn-e-title').value=n.title;
+  document.getElementById('pn-e-sum').value=n.sum;
+  document.getElementById('pn-e-pts').value=(n.pts||[]).join('\n');
+  document.getElementById('pn-edit-modal').classList.add('open');
+  setTimeout(()=>{const t=document.getElementById('pn-e-title');if(t&&!(typeof IS_TOUCH!=='undefined'&&IS_TOUCH))t.focus();},60);
+}
+function pnEditClose(){pnEditId=null;const m=document.getElementById('pn-edit-modal');if(m)m.classList.remove('open');}
+async function pnEditSave(){
+  const id=pnEditId;if(!id)return;
+  const one=v=>String(v||'').replace(/\s+/g,' ').trim();
+  const body={type:document.getElementById('pn-e-type').value,title:one(document.getElementById('pn-e-title').value),summary:one(document.getElementById('pn-e-sum').value),
+    points:document.getElementById('pn-e-pts').value.split('\n').map(one).filter(Boolean)};
+  if(!body.title){toast('Give the update a heading','error');return;}
+  if(!body.summary){toast('Write the sentence under the heading','error');return;}
+  const btn=document.getElementById('pn-e-save');btn.disabled=true;
+  try{
+    const row=await pnPatch(id,body);
+    const i=PN_NOTES.findIndex(x=>x.id===id);if(i>=0)PN_NOTES[i]=pnRow(row);
+    pnEditClose();renderPatchNotes();toast('Update saved','success');
+  }catch(e){toast(pnWhy(e),'error');}
+  finally{btn.disabled=false;}
+}
+async function pnDelete(id){
+  const n=PN_NOTES.find(x=>x.id===id);if(!n||!pnAdmin())return;
+  try{await pnPatch(id,{deleted_at:new Date().toISOString()});}catch(e){toast(pnWhy(e),'error');return;}
+  PN_NOTES=PN_NOTES.filter(x=>x.id!==id);
+  pnBadge();renderPatchNotes();pnLoadGone();
+  pnUndoShow(id,'Update deleted: '+n.title);
+}
+async function pnRestore(id){
+  pnUndoHide();
+  try{await pnPatch(id,{deleted_at:null});}catch(e){toast(pnWhy(e),'error');return;}
+  PN_GONE=PN_GONE.filter(x=>x.id!==id);
+  await pnLoad(true);toast('Update restored','success');
+}
+function pnUndoShow(id,text){
+  let bar=document.getElementById('pn-undo');
+  if(!bar){bar=document.createElement('div');bar.id='pn-undo';bar.className='wa-undo pn-undo';bar.innerHTML='<span class="wa-undo-text"></span><button type="button" onclick="pnRestore(pnUndoId)">Undo</button>';document.body.appendChild(bar);}
+  pnUndoId=id;bar.querySelector('span').textContent=text;bar.hidden=false;
+  clearTimeout(pnUndoTimer);pnUndoTimer=setTimeout(pnUndoHide,10000);
+}
+function pnUndoHide(){clearTimeout(pnUndoTimer);const bar=document.getElementById('pn-undo');if(bar)bar.hidden=true;}
+
 window.EXTRA_VIEW_LOADERS=Object.assign(window.EXTRA_VIEW_LOADERS||{},{'patch-notes':loadPatchNotes});
 // The sidebar badge = notes you haven't read yet. Leaving the screen counts as having read them.
 {const _ub=typeof updateBadges==='function'?updateBadges:null;if(_ub)updateBadges=function(){const r=_ub.apply(this,arguments);try{pnBadge();}catch(e){}return r;};}
