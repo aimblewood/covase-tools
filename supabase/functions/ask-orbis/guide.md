@@ -1465,15 +1465,7 @@ WLC (whole life cost) is what a car costs the company each month: rentals, VAT t
 6. Press **Save policy**. **Delete policy** removes it.
 
 ### Rearrange the policy form (admins only)
-An admin can change where the boxes sit on the policy form. The layout is shared: once saved, everyone sees it.
-1. Open a policy and press **Edit layout** at the top of the window. Only admins have this button.
-2. Drag a box to where you want it, or use the arrow buttons on it to move it earlier or later.
-3. The width button on each box says **Quarter**, **Third**, **Half** or **Full**. Press it to change how wide the box is.
-4. Press **Hide** on a box nobody uses. It moves to the hidden list at the bottom, where **Show** brings it back. A hidden box keeps whatever the policy already holds. Policy name, term, mileage and the grades cannot be hidden.
-5. Type in a section's name to rename it, use its arrows to move the whole section, **Remove section** to merge its boxes into the section next to it, or **+ Add section** for a new one.
-6. Press **Save layout**. **Cancel** leaves the form as it was, and **Put back to standard** followed by **Save layout** returns to the original layout.
-
-Changing the layout only moves boxes. It never changes what a policy works out. If a new box is added to the form later, it appears at the end of its usual section.
+An admin can change where the boxes sit on the policy form, as on most forms. Switch **Form layouts: Off** to on in the Customise look panel at the foot of the sidebar, open a policy and press **Edit layout** at the top of the window. Policy name, term, mileage and the grades cannot be hidden. Changing the layout only moves boxes; it never changes what a policy works out. The full steps are under Customise look.
 
 ### Update tax tables and fuel prices
 1. Press **Tax tables**.
@@ -1792,7 +1784,7 @@ Settings holds the wording and lists the system works from. Press **Settings** a
 ## customise-look | Customise look
 needs: customise
 views:
-about: Organising and renaming the sidebar, fonts, edit mode, card designers, ORBIS colours and badge colour, all of which change the look for everyone.
+about: Organising and renaming the sidebar, rearranging the boxes on forms, fonts, edit mode, card designers, ORBIS colours and badge colour, all of which change the look for everyone.
 
 Customise look changes how Covase Tools looks for every login, not just yours. Press **Customise look** at the foot of the sidebar to open its panel. It only shows for admins and for logins given the **Customise look** tick in Users. These tools rely on dragging, so use a computer.
 
@@ -1820,6 +1812,21 @@ Customise look changes how Covase Tools looks for every login, not just yours. P
 3. Click a placed field to make it bold, italic, a different size or coloured.
 4. The movement designer also sets the **Calendar chip**, the short label on calendar days.
 5. Press **Save layout**.
+
+### Rearrange the boxes on a form (admins only)
+An admin can change where the boxes sit on most forms. The layout is shared: once saved, everyone sees it. Only admins can do this, whatever other ticks a login has.
+1. In the Customise look panel press **Form layouts: Off** so that it reads **Form layouts: On**. This switch is for your login on this computer only, and it just decides whether you see the **Edit layout** button. Layouts already saved stay in place whether it is on or off.
+2. Open a form and press **Edit layout** at the top of the window.
+3. Drag a box to where you want it, or use the arrow buttons on it to move it earlier or later.
+4. The width button on each box says **Quarter**, **Third**, **Half**, **Two thirds** or **Full**. Press it to change how wide the box is.
+5. The bent-arrow button on a box makes it start a new row. Press it again and the box follows the one before it.
+6. Press **Hide** on a box nobody uses. It moves to the hidden list at the bottom, where **Show** brings it back. A hidden box keeps whatever the record already holds. Boxes the form cannot work without cannot be hidden.
+7. Type in a section's name to rename it, use its arrows to move the whole section, **Remove section** to merge its boxes into the section next to it, or **+ Add section** for a new one.
+8. Press **Save layout**. **Cancel** leaves the form as it was, and **Put back to standard** followed by **Save layout** returns to the original layout.
+
+The forms that can be rearranged are the booking form, the replace vehicle window, the movement form, the fine form, the account form, the contact form, the vehicle form (each tab has its own layout, so edit the tab you are on), the lease order form, the quote form and the client policy form in Choice lists. Invoices, supplier invoices, onboarding cases and the Users window cannot be rearranged yet.
+
+Changing the layout only moves boxes. It never changes what is saved or worked out. A box that only appears in certain cases, such as one for suppliers only, shows faintly while you edit and still appears only when it applies. If a new box is added to a form later, it appears at the end of its usual section. A form nobody has rearranged looks exactly as it always did.
 
 ### ORBIS colours and the alert badge colour
 1. **ORBIS colours** sets the three colours (**Covase**, **ORBIS**, **Perx**) of the orbiting mark on the sign-in page, the sidebar and the browser tab.
