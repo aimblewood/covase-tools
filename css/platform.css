@@ -1864,10 +1864,10 @@ body.ask-open #ask-panel{display:flex}
 /* ── Edit layout (35-form-layout.js) ── */
 .fl-root{display:flex;flex-direction:column;gap:14px}
 .fl-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px 11px}
-.fl-grid>.fl-u{grid-column:span 12;min-width:0;position:relative;margin-bottom:0}
-.fl-grid>.fl-w3{grid-column:span 3}
-.fl-grid>.fl-w4{grid-column:span 4}
-.fl-grid>.fl-w6{grid-column:span 6}
+.fl-grid>.fl-u{grid-column:auto/span 12;min-width:0;position:relative;margin-bottom:0}
+.fl-grid>.fl-w3{grid-column:auto/span 3}
+.fl-grid>.fl-w4{grid-column:auto/span 4}
+.fl-grid>.fl-w6{grid-column:auto/span 6}
 .fl-grid>.fl-hint{grid-column:1/-1}
 .fl-hidden{display:none}
 .modal-header .fl-edit-btn{margin-left:auto;margin-right:10px;white-space:nowrap}
@@ -1894,4 +1894,16 @@ body.ask-open #ask-panel{display:flex}
 .fl-tray-title{flex-basis:100%;font-size:11px;color:var(--n500);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 .fl-tray-none{font-size:12px;color:var(--n400)}
 .fl-chip{display:inline-flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--n200);border-radius:8px;padding:5px 6px 5px 10px;font-size:12px;color:var(--n800)}
-@media(max-width:700px){.fl-grid>.fl-u{grid-column:span 12}.fl-editbar{position:static}}
+@media(max-width:700px){.fl-grid>.fl-u{grid-column:auto/span 12}.fl-editbar{position:static}}
+.fl-grid>.fl-w2{grid-column:auto/span 2}
+.fl-grid>.fl-w8{grid-column:auto/span 8}
+.fl-grid>.fl-w9{grid-column:auto/span 9}
+.fl-root>.form-section-label.fl-notitle{display:none}
+.fl-root>.form-section-label:first-child{border-top:none;padding-top:0}
+.fl-editing .fl-u.fl-cond{display:block!important;opacity:.6}
+.fl-editing .fl-u.fl-cond::before{content:"Only shows when it applies";display:block;font-size:10px;color:var(--n400);margin-bottom:2px}
+.modal-overlay.fl-on .modal-tabs{display:none}
+.sb-config-panel .sb-panel-btn.fl-toggle-on{background:var(--covase)!important;color:var(--indigo)!important}
+@media(max-width:700px){.fl-grid>.fl-w2,.fl-grid>.fl-w8,.fl-grid>.fl-w9{grid-column:auto/span 12}}
+.fl-grid>.fl-br{grid-column-start:1}
+.fl-btn.fl-btn-on{border-color:var(--covase);color:#0a9e95;font-weight:700}
