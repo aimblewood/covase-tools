@@ -1,4 +1,4 @@
-// ─── PATCH NOTES (Simon, 11 Dec 2026) ───
+// ─── UPDATES screen (was 'Patch notes' until 12 Dec 2026; Simon, 11 Dec 2026) ───
 // One screen that tells staff, in plain words, what has changed in ORBIS and when.
 // Notes live in covase_patch_notes (phase-patch-notes.sql): members can only read
 // them — Claude adds a row with each piece of work. "Read up to" is kept per login
@@ -66,7 +66,7 @@ function pnTime(n){return new Date(n.ms).toLocaleTimeString('en-GB',{hour:'2-dig
 
 lsInjectView('view-patch-notes',`
   <div class="topbar">
-    <h1>Patch notes</h1>
+    <h1>Updates</h1>
     <span class="cmd-updated" id="pn-updated"></span>
     <button class="topbar-btn" id="pn-readall" onclick="pnMarkAll()">✓ Mark all as read</button>
   </div>
@@ -131,7 +131,7 @@ function pnBar(all){
   const count=t=>all.filter(n=>t==='all'||n.type===t).length;
   const pill=(t,label)=>'<button type="button" class="filter-pill'+(pnFilter===t?' active':'')+'" onclick="pnSet(\'type\',\''+t+'\')">'+(t!=='all'?'<i class="pn-dot pn-'+t+'"></i>':'')+label+' <em>'+count(t)+'</em></button>';
   return '<div class="pn-bar"><div class="pn-pills">'+pill('all','Everything')+pill('new','New')+pill('improved','Improved')+pill('fixed','Fixed')+'</div>'
-    +'<label class="pn-search">'+ico('search')+'<input type="search" placeholder="Search the notes…" value="'+esc(pnQuery)+'" oninput="pnSearch(this.value)"></label></div>';
+    +'<label class="pn-search">'+ico('search')+'<input type="search" placeholder="Search the updates…" value="'+esc(pnQuery)+'" oninput="pnSearch(this.value)"></label></div>';
 }
 function pnCard(n){
   const t=PN_TYPES[n.type],isNew=pnIsNew(n);
@@ -181,7 +181,7 @@ function pnSide(all){
 function pnList(){const el=document.getElementById('pn-list');if(el)el.innerHTML=pnListHtml();}
 function renderPatchNotes(){
   const el=document.getElementById('pn-body');if(!el)return;
-  if(!pnLoaded){el.innerHTML=pnOff?'<div class="pn-empty">'+ico('info')+'<p>Patch notes can\u2019t be read just now.</p><button type="button" class="pn-btn" onclick="pnLoad(true)">Try again</button></div>':'<div class="loading">Loading…</div>';return;}
+  if(!pnLoaded){el.innerHTML=pnOff?'<div class="pn-empty">'+ico('info')+'<p>Updates can\u2019t be read just now.</p><button type="button" class="pn-btn" onclick="pnLoad(true)">Try again</button></div>':'<div class="loading">Loading…</div>';return;}
   const all=pnMine();
   if(!all.length){el.innerHTML='<div class="pn-empty">'+ico('sparkle')+'<p>Nothing to report yet. Changes to the screens you use will appear here.</p></div>';return;}
   el.innerHTML=pnHero(all)+'<div class="pn-wrap"><div class="pn-col">'+pnBar(all)+'<div id="pn-list">'+pnListHtml()+'</div></div>'+pnSide(all)+'</div>';
