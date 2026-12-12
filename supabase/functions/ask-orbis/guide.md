@@ -160,11 +160,11 @@ Each update is tagged **New**, **Improved** or **Fixed**, and labelled with the 
 - **By screen** on the right lists the screens with changes. Click one to see only its updates; click it again to go back.
 - The search box looks through the wording of every update.
 
-### Change or delete an update (admins only)
-Only admins have these buttons; nobody else sees them.
+### Change or delete an update (Simon only)
+Only Simon, as global admin, has these buttons; nobody else sees them, other admins included.
 - **Edit** on an update opens a window where you can change the kind of change, the heading, the sentence under it and the points (one on each line). **Save update** keeps it, and everyone sees the new wording straight away.
 - **Delete** on an update takes it off the list for everyone at once. For ten seconds a bar at the bottom offers **Undo**.
-- After that, a deleted update can still be brought back: **Deleted updates** under the list shows what was deleted, when and by whom, with **Restore** beside each one. Only admins see that list.
+- After that, a deleted update can still be brought back: **Deleted updates** under the list shows what was deleted, when and by whom, with **Restore** beside each one. Only Simon sees that list.
 
 ### Good to know
 - New ones appear by themselves when something changes; there is nothing to refresh.

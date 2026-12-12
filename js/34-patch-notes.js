@@ -1,9 +1,9 @@
 // ─── UPDATES screen (was 'Patch notes' until 12 Dec 2026; Simon, 11 Dec 2026) ───
 // One screen that tells staff, in plain words, what has changed in ORBIS and when.
 // Notes live in covase_patch_notes (phase-patch-notes.sql): members can only read
-// them — Claude adds a row with each piece of work. Admins can also change a note's
-// wording and remove / restore it from the screen (phase-patch-notes-admin-edit.sql;
-// the database refuses anyone else). "Read up to" is kept per login
+// them — Claude adds a row with each piece of work. The global admin (Simon alone)
+// can also change a note's wording and remove / restore it from the screen
+// (phase-patch-notes-admin-edit.sql; the database refuses anyone else, other admins included). "Read up to" is kept per login
 // in covase_patch_notes_seen, so the sidebar count follows the person, not the computer.
 // A note only shows to people who can open the screen it is about (needs:).
 // In the wording, {received} / {outgoing} / … become that screen's sidebar name,
@@ -194,14 +194,20 @@ function renderPatchNotes(){
   const rb=document.getElementById('pn-readall');if(rb)rb.style.display=all.some(pnIsNew)?'':'none';
 }
 
-// ─── Admins: edit the wording, delete, restore (Simon, 12 Dec 2026) ───
-// The database is what enforces "admins only" (phase-patch-notes-admin-edit.sql); the
-// buttons are simply not drawn for anyone else. Delete = deleted_at stamp, so a note
+// ─── Global admin: edit the wording, delete, restore (Simon, 12 Dec 2026) ───
+// "i want me as a global admin alone": Simon's login only, not every admin. The database
+// is what enforces it (covase_is_global_admin(), phase-patch-notes-admin-edit.sql — keep
+// PN_OWNER in step with the email there); the buttons are simply not drawn for anyone else. Delete = deleted_at stamp, so a note
 // can be put back: Undo for ten seconds, then 'Deleted updates' under the list.
 // Notes Claude is holding back until a change is live have no deleted_by and never show here.
 let PN_GONE=[],pnGoneOpen=false,pnEditId=null,pnUndoTimer=null,pnUndoId=null;
 const PN_COLS='id,live_at,type,area,needs,title,summary,points,image,ask,go,big';
-function pnAdmin(){return !!(window.covaseMe&&window.covaseMe.role==='admin');}
+const PN_OWNER='simon.homer@covase.co.uk';
+function pnAdmin(){
+  if(!(window.covaseMe&&window.covaseMe.role==='admin'))return false;
+  const s=typeof covaseSession==='function'?covaseSession():null;
+  return String(s&&s.user&&s.user.email||'').toLowerCase()===PN_OWNER;
+}
 function pnLoadGone(){
   return sbReq('covase_patch_notes?deleted_at=not.is.null&deleted_by=not.is.null&select='+PN_COLS+',deleted_at,deleted_by&order=deleted_at.desc&limit=100')
     .then(rows=>{PN_GONE=(rows||[]).map(r=>Object.assign(pnRow(r),{goneAt:r.deleted_at,goneBy:r.deleted_by||''}));})
@@ -212,7 +218,7 @@ function pnGoneHtml(){
   if(!pnAdmin()||!PN_GONE.length)return '';
   const who=e=>{const s=String(e||'').split('@')[0].replace(/[._]+/g,' ');return s?s.replace(/\b[a-z]/g,c=>c.toUpperCase()):'';};
   return '<div class="pn-gone"><button type="button" class="pn-gone-head" onclick="pnGoneOpen=!pnGoneOpen;document.getElementById(\'pn-gone\').innerHTML=pnGoneHtml()">'+ico('trash')+'<span>Deleted updates</span><em>'+PN_GONE.length+'</em><i>'+(pnGoneOpen?'Hide':'Show')+'</i></button>'
-    +(pnGoneOpen?'<p class="pn-gone-note">Only admins see this list. Nobody else can see these updates until you restore them.</p>'+PN_GONE.map(n=>{
+    +(pnGoneOpen?'<p class="pn-gone-note">Only you see this list. Nobody else can see these updates until you restore them.</p>'+PN_GONE.map(n=>{
       const d=new Date(n.goneAt);
       return '<div class="pn-gone-row"><div><b>'+pnText(n.title)+'</b><span>Deleted '+esc(d.toLocaleDateString('en-GB',{day:'numeric',month:'long'}))+' at '+esc(d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}))+(who(n.goneBy)?' by '+esc(who(n.goneBy)):'')+'</span></div>'
         +'<button type="button" class="pn-btn" onclick="pnRestore(\''+n.id+'\')">'+ico('undo')+' Restore</button></div>';
@@ -221,7 +227,7 @@ function pnGoneHtml(){
 function pnWhy(e){
   const m=String(e&&e.message||e||'');
   if(/held back/i.test(m))return 'That update is being held back until its change is live';
-  if(/permission denied|row-level|42501/i.test(m))return 'Only admins can change the updates';
+  if(/permission denied|row-level|42501/i.test(m))return 'Only the global admin can change the updates';
   return 'That didn\u2019t save. Please try again';
 }
 // PATCH one note; an empty answer means the database let nothing through (not an admin).
