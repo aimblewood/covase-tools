@@ -1045,8 +1045,16 @@ async function applyReply(id){
   if(r.engine_cc!=null)patch.engine_cc=r.engine_cc;
   if(r.ev_range!=null)patch.ev_range=r.ev_range;
   if(r.date_of_registration)patch.date_of_registration=r.date_of_registration;
-  if(r.agreed_start_date)patch.start_date=r.agreed_start_date;
-  if(r.agreed_end_date)patch.end_date=r.agreed_end_date;
+  // Dates from the reply never overwrite a different date on the booking without asking:
+  // the reader can put a bare weekday in the wrong week (CVM-0026, Dec 2026).
+  const h0=(allHires||[]).find(x=>x.id===r.hire_id);
+  const dCh=[];
+  const d10=v=>String(v||'').slice(0,10);
+  if(h0&&r.agreed_start_date&&h0.start_date&&d10(h0.start_date)!==d10(r.agreed_start_date))dCh.push('start date '+fmtUK(h0.start_date)+' becomes '+fmtUK(r.agreed_start_date));
+  if(h0&&r.agreed_end_date&&h0.end_date&&d10(h0.end_date)!==d10(r.agreed_end_date))dCh.push('end date '+fmtUK(h0.end_date)+' becomes '+fmtUK(r.agreed_end_date));
+  const keepDates=dCh.length&&!confirm("The supplier's reply gives different dates from the booking: "+dCh.join(', ')+".\n\nOK = change the booking's dates.\nCancel = keep the booking's dates (the rest of the reply is still applied).\n\nCheck the dates against the email first.");
+  if(r.agreed_start_date&&!keepDates)patch.start_date=r.agreed_start_date;
+  if(r.agreed_end_date&&!keepDates)patch.end_date=r.agreed_end_date;
   try{
     await sbReq('covase_hires?id=eq.'+encodeURIComponent(r.hire_id),{method:'PATCH',body:patch,prefer:'return=minimal'});
     await sbReq('covase_supplier_replies?id=eq.'+encodeURIComponent(id),{method:'PATCH',body:{status:'applied'},prefer:'return=minimal'});
@@ -1081,10 +1089,23 @@ async function applyMovementReply(id){
   const m=(allMovements||[]).find(x=>x.id===r.movement_id);
   const patch={updated_at:now};
   if(!m||m.movement_status==='quoted')patch.movement_status='booked';
+  // Offer the agreed collection date when it differs from the job's date. Never silent:
+  // the reader can put a bare weekday in the wrong week (CVM-0026, Dec 2026). A movement
+  // has one date (collection); a different delivery day goes in the job's notes.
+  const d10=v=>String(v||'').slice(0,10);
+  const col=d10(r.agreed_start_date),del=d10(r.agreed_end_date);
+  if(m&&col&&d10(m.movement_date)!==col){
+    const two=!!del&&del!==col;
+    const was=m.movement_date?fmtUK(m.movement_date):'';
+    if(confirm("The supplier's reply gives collection on "+fmtUK(col)+(two?' and delivery on '+fmtUK(del):'')+".\n"+(was?'The job is dated '+was+'.':'The job has no date.')+"\n\nOK = change the job's date to "+fmtUK(col)+(two?' and note the delivery date on the job':'')+".\nCancel = "+(was?'keep '+was:'leave it blank')+" (the reply is still applied).\n\nCheck the date against the email first.")){
+      patch.movement_date=col;
+      if(two){const line='Agreed with supplier: collect '+fmtUK(col)+', deliver '+fmtUK(del)+'.';if(String(m.notes||'').indexOf(line)===-1)patch.notes=(m.notes?m.notes+'\n':'')+line;}
+    }
+  }
   try{
     await sbReq('covase_movements?id=eq.'+encodeURIComponent(r.movement_id),{method:'PATCH',body:patch,prefer:'return=minimal'});
     await sbReq('covase_supplier_replies?id=eq.'+encodeURIComponent(id),{method:'PATCH',body:{status:'applied'},prefer:'return=minimal'});
-    toast('Movement confirmed'+(patch.movement_status?' — set to Booked':'')+(r.price!=null?' · supplier quoted £'+r.price+' — check pricing':''),'success');
+    toast('Movement confirmed'+(patch.movement_status?' — set to Booked':'')+(patch.movement_date?' · date set to '+fmtUK(patch.movement_date):'')+(r.price!=null?' · supplier quoted £'+r.price+' — check pricing':''),'success');
     movementsLoaded=false;loadMovements();loadSupplierReplies();
   }catch(e){toast('Apply failed: '+e.message,'error');}
 }

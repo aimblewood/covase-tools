@@ -477,9 +477,9 @@ The system reads replies from suppliers in the rentals@ and logistics@ mailboxes
 - Attachments show as chips; pictures open over the page, other files in a new tab.
 
 ### Apply a reply
-- **Apply to booking**: sets the booking to Booked and copies in what the reply gave: supplier reference, reg, vehicle details, start and end dates.
+- **Apply to booking**: sets the booking to Booked and copies in what the reply gave: supplier reference, reg, vehicle details, start and end dates. If the reply's dates differ from dates already on the booking, a box asks first: OK changes the booking's dates, Cancel keeps them and applies the rest.
 - **Apply — collection confirmed**: records the collection date if given. The booking moves to Off-hired by itself when that time arrives.
-- **Apply to movement**: moves a Quoted movement to Booked. A quoted price is not copied across.
+- **Apply to movement**: moves a Quoted movement to Booked. A quoted price is not copied across. If the reply gives a collection date different from the job's date, a box asks first: OK changes the job's date to the collection date (a different delivery day is written in the job's notes), Cancel keeps the job's date. Either way the reply is applied.
 - **Keep Requested · re-source**: leaves a declined booking as Requested so another supplier can be found.
 
 Each takes the card off the queue.
@@ -508,6 +508,7 @@ Click **View thread** for every email sent and received for that job. Click a li
 It goes to the booking email on the supplier's account; the job number is added to the subject.
 
 ### Good to know
+- The summary and dates on a card are the system's reading of the email. When a supplier names only a weekday and it is not clear which week is meant, the dates are left empty and the summary says the date needs confirming. Check dates against the email before applying.
 - The mailboxes are read automatically during the working day. **Check replies now** reads both at once; the list reloads after a few seconds. **Refresh** only reloads the list.
 - The number beside Review queue in the sidebar is how many cards are waiting; it hides at zero.
 - The system will not send to a no-reply address. If a supplier has no booking email, add one on its account.
