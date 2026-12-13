@@ -1475,7 +1475,7 @@ An admin can change where the boxes sit on the policy form, as on most forms. Sw
 4. Press **Save**.
 
 ### Produce the outputs
-1. **Working sheet** downloads a spreadsheet of every car at that term and mileage, on or off the list, with all the sums.
+1. **Working sheet** downloads a spreadsheet with all the sums for the cars on the list at that term and mileage. Cars the policy leaves off are not in it; to see those and why, set **Show** to **Left off** on screen.
 2. **Driver lists** opens a printable page, one list per grade; **Driver lists XLSX** downloads the same as a spreadsheet.
 
 ### Good to know
