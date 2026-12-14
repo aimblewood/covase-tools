@@ -1241,7 +1241,7 @@ Open the row and click the cross at the end. It asks first, and it cannot be und
 ## vehicle-record | Vehicle record
 needs: fleet, vehicles
 views: fleet, vehicles
-about: How to open a lease vehicle's record and use it: stage, checklist, financials, dealer purchase orders, driver allocation, mileage and history.
+about: How to open a lease vehicle's record and use it: stage, checklist, financials, dealer purchase orders, driver allocation, mileage, connected car data and history.
 
 The vehicle record is one window with everything about a lease vehicle. Open it by clicking a card on the **Lease fleet** board, or on the **Vehicles** screen by expanding a vehicle and pressing **Open record**. It also opens from a vehicle row in a client's **Overview**, and on its own after a quote is accepted.
 
@@ -1270,6 +1270,15 @@ The funder's two addresses come from the funder's account, under **Other address
 ### Log mileage and read the projection
 1. On the **Mileage** tab enter the **Date**, **Odometer (miles)** and **Source**, then press **+ Add reading**.
 2. The projection shows **Latest**, **Average** (miles a year), **Projected at end** of the term, **Allowance**, **Position** (percentage over or under) and **Excess cost**. A warning appears when it is heading more than 10% over or under.
+
+### Connected car
+The **Connected car** tab is for cars that report their own data through Orbis, the connected-car system.
+1. The box at the top says whether the car is marked as connected. Press **Mark as connected** when you can see the car reporting in Orbis, or **Mark as not connected** to take the mark off. It records who marked it and when.
+2. Under it are the **VIN**, registration, client and driver. Orbis knows a car by its VIN, so a car with no VIN shows a note asking for one; add it with **Edit all fields**.
+3. **Latest from the car** lists the newest value of everything the car has reported, such as mileage, battery level or fuel level. Each row shows the value, when the car reported it, where the figure is from and when it was fetched.
+4. **Show every reading** lists the earlier ones too.
+
+What a car can report depends on its maker, so the list differs from car to car. Only a row marked From the car is a reading off the vehicle itself; anything else is shown in amber. Readings cannot be typed in or changed on this tab; a mileage you have read yourself goes on the **Mileage** tab. Until the link to Orbis is switched on for a client the list is empty.
 
 ### Milestones and history
 **Milestones** lists every key date, plus renewal (delivery + term) and first MOT due. **Fines, claims & moves** lists the fines, accident claims and movements recorded against the registration.
@@ -1371,6 +1380,17 @@ about: How to use the lease fleet board: find a vehicle, move it to the next sta
 1. Type in the search box — it looks at registration, client, driver and make / model.
 2. The board normally shows only vehicles still on order (the columns up to **Order complete**). Press **Show on fleet & off hire** to add those two columns; press it again to hide them.
 3. A vehicle with no registration yet shows as **Reg TBC**. Cancelled vehicles are not shown.
+4. A teal dot beside the registration means the car is marked as a connected car. Press **Connected cars only** to see just those; press it again for all of them.
+
+### Bring cars in from Dynamics
+Fleet cars that are still only in Dynamics can be brought in a few at a time.
+1. Press **Bring in from Dynamics** (it is also on the **Vehicles** screen).
+2. Type or paste the registrations, one per line, and press **Look up in Dynamics**.
+3. Each car is listed with its client, driver and VIN. New means it will be added; Already here means the vehicle exists and only its empty boxes will be filled in, nothing typed is overwritten. A registration Dynamics does not have, or has more than once, is skipped.
+4. Cars that Dynamics does not have as On Fleet start unticked; tick one to bring it in anyway. The Notes column says when a client is not linked to an account here or the VIN is missing.
+5. Tick **Mark them as connected in Orbis** if these are connected cars, then press the **Bring in** button.
+
+A car that is On Fleet in Dynamics arrives in the **On fleet** column, so press **Show on fleet & off hire** to see it. The driver is added to Contacts if they are not there already. Nothing is changed in Dynamics.
 
 ### Move a vehicle on
 1. Drag the card to another column, or press the arrow button on the card, which names the next stage. On a phone, press **Move** on the card and pick the stage.

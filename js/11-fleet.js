@@ -36,12 +36,14 @@ function stageChecklist(v,stage){const c=STAGE_CHECKLIST[stage];if(!c)return [];
 function daysSince(iso){if(!iso)return null;return Math.floor((Date.now()-new Date(iso).getTime())/864e5);}
 
 // ── Fleet board ──
-let fleetShowSettled=false,fleetLoaded=false;
+let fleetShowSettled=false,fleetLoaded=false,fleetConnectedOnly=false;
 lsInjectView('view-fleet',`
   <div class="topbar">
     <h1>Lease fleet</h1>
     <input class="search-box" type="text" id="fleet-search" placeholder="Search reg, client, driver, vehicle…" oninput="renderFleet()">
     <button class="filter-pill" id="fleet-settled-btn" onclick="fleetShowSettled=!fleetShowSettled;this.classList.toggle('active',fleetShowSettled);renderFleet()">Show on fleet &amp; off hire</button>
+    <button class="filter-pill" id="fleet-connected-btn" onclick="fleetConnectedOnly=!fleetConnectedOnly;this.classList.toggle('active',fleetConnectedOnly);renderFleet()">Connected cars only</button>
+    <button class="topbar-btn" onclick="cxImportOpen()">Bring in from Dynamics</button>
     <button class="topbar-btn" onclick="loadFleet()">↻ Refresh</button>
   </div>
   <div class="stats-row">
@@ -59,7 +61,7 @@ async function loadFleet(){
 function renderFleet(){
   const wrap=document.getElementById('fleet-kanban');if(!wrap)return;
   const q=(document.getElementById('fleet-search')?.value||'').toLowerCase();
-  const rows=(allVehicles||[]).filter(v=>v.status!=='cancelled').filter(v=>searchHit(q,[vehicleLabel(v),accName(v.account_id),conName(v.driver_id)]));
+  const rows=(allVehicles||[]).filter(v=>v.status!=='cancelled').filter(v=>!fleetConnectedOnly||v.connected_car).filter(v=>searchHit(q,[vehicleLabel(v),accName(v.account_id),conName(v.driver_id)]));
   const stages=LEASE_STAGES.filter(s=>fleetShowSettled||!['on_fleet','off_hire'].includes(s[0]));
   wrap.style.gridTemplateColumns=`repeat(${stages.length},minmax(200px,1fr))`;
   wrap.innerHTML=stages.map(([key,label])=>{
@@ -85,7 +87,7 @@ function fleetCard(v){
   const move=IS_TOUCH?`<button type="button" class="kan-move" onclick="openTapMove(event,'lease','${esc(v.id)}')">⇄ Move</button>`:'';
   return `<div class="mv-kan-wrap" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${esc(v.id)}')">
     <div class="kan-card${days>=14?' ls-stuck':''}" onclick="openVehicleRecord('${esc(v.id)}')"><div class="kan-card-grid">
-      <div class="kan-card-l1">${esc(vehicleRegOf(v)||'Reg TBC')}</div><div class="kan-card-r">${list.length?done+'/'+list.length:''}</div>
+      <div class="kan-card-l1">${esc(vehicleRegOf(v)||'Reg TBC')}${v.connected_car?' <span class="cx-dot on" title="Connected car"></span>':''}</div><div class="kan-card-r">${list.length?done+'/'+list.length:''}</div>
       <div class="kan-card-l2">${esc([lsMake(v.manufacturer||v.make),v.model].filter(Boolean).join(' ')||v.name||'')}</div><div class="kan-card-r"></div>
       <div class="kan-card-l3">${esc(accName(v.account_id)||'—')} · ${esc(conName(v.driver_id)||'no driver')}</div>
       ${v.expected_delivery_date&&!['on_fleet','off_hire'].includes(st)?`<div class="kan-card-l4">Delivery ${esc(fmtUK(v.expected_delivery_date))}${days!=null?' · '+days+'d in stage':''}</div>`:(days!=null?`<div class="kan-card-l4">${days}d in stage</div>`:'')}
@@ -113,7 +115,7 @@ async function toggleChecklist(id,stage,key,on){
 }
 
 // ── Vehicle record ──
-let vrId=null,vrTab='summary',vrData={pos:[],allocs:[],miles:[],fines:[],claims:[],movements:[]};
+let vrId=null,vrTab='summary',vrData={pos:[],allocs:[],miles:[],fines:[],claims:[],movements:[],readings:[]};
 lsInjectModal('vehicle-record-modal',`
   <div class="modal-header"><div><div class="modal-title" id="vr-title">Vehicle</div><div id="vr-sub" style="font-size:12px;color:var(--n500);margin-top:2px"></div></div><button class="modal-close" onclick="closeVehicleRecord()">✕</button></div>
   <div class="modal-body" style="padding-top:8px"><div id="vr-stagebar" class="ls-stagebar"></div><div class="seg" id="vr-tabs" style="margin:10px 0 14px;flex-wrap:wrap"></div><div id="vr-body"></div></div>
@@ -124,7 +126,7 @@ async function openVehicleRecord(id){
   await lsEnsureCrm();
   if(!(allVehicles||[]).find(x=>x.id===id)){try{const r=await sbReq(`covase_vehicles?id=eq.${encodeURIComponent(id)}`);if(r[0])allVehicles.unshift(r[0]);}catch(e){}}
   const v=(allVehicles||[]).find(x=>x.id===id);if(!v){toast('Vehicle not found','error');return;}
-  vrId=id;vrIdLast=id;vrTab='summary';vrData={pos:[],allocs:[],miles:[],fines:[],claims:[],movements:[]};
+  vrId=id;vrIdLast=id;vrTab='summary';vrData={pos:[],allocs:[],miles:[],fines:[],claims:[],movements:[],readings:[]};
   document.getElementById('vehicle-record-modal').classList.add('open');renderVehicleRecord();loadVehicleRecordData();
 }
 function closeVehicleRecord(){document.getElementById('vehicle-record-modal').classList.remove('open');vrId=null;}
@@ -132,14 +134,15 @@ async function loadVehicleRecordData(){
   const id=vrId,v=(allVehicles||[]).find(x=>x.id===id);if(!v)return;const reg=vehicleRegOf(v).replace(/\s+/g,'');
   const safe=p=>p.catch(()=>[]);
   const enc=encodeURIComponent;
-  const [pos,allocs,miles,fines,claims,movements]=await Promise.all([
+  const [pos,allocs,miles,fines,claims,movements,readings]=await Promise.all([
     safe(sbReq(`covase_purchase_orders?vehicle_id=eq.${enc(id)}&order=created_at.desc`)),
     safe(sbReq(`covase_assignments?vehicle_id=eq.${enc(id)}&order=start_date.desc`)),
     safe(sbReq(`covase_mileage_readings?vehicle_id=eq.${enc(id)}&order=reading_date.desc`)),
     reg?safe(sbReq(`covase_fines?vehicle_reg=eq.${enc(reg)}&order=created_at.desc&limit=100`)):[],
     reg?safe(sbReq(`covase_claims?vehicle_reg=eq.${enc(reg)}&order=incident_date.desc&limit=100`)):[],
-    reg?safe(sbReq(`covase_movements?vehicle_reg=eq.${enc(reg)}&order=movement_date.desc&limit=100`)):[]]);
-  if(vrId!==id)return;vrData={pos,allocs,miles,fines,claims,movements};renderVehicleRecord();
+    reg?safe(sbReq(`covase_movements?vehicle_reg=eq.${enc(reg)}&order=movement_date.desc&limit=100`)):[],
+    safe(sbReq(`covase_vehicle_readings?vehicle_id=eq.${enc(id)}&order=taken_at.desc&limit=300`))]);
+  if(vrId!==id)return;vrData={pos,allocs,miles,fines,claims,movements,readings};renderVehicleRecord();
 }
 const VR_TABS=[['summary','Summary'],['financials','Financials'],['orders','Purchase orders'],['allocations','Driver & allocations'],['mileage','Mileage'],['milestones','Milestones'],['history','Fines, claims & moves']];
 function renderVehicleRecord(){

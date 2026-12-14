@@ -1956,3 +1956,12 @@ body.sl-open .topbar{flex-wrap:wrap}
 .sl-foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--n200);background:var(--n50)}
 @media(max-width:1024px){body.sl-open .main{margin-right:0}#sl-panel{width:100vw;top:auto;height:62dvh;border-top:1px solid var(--n200);box-shadow:0 -8px 30px rgba(20,16,50,.18)}body.sl-open .main{padding-bottom:62dvh}}
 body.sl-open #ask-fab{display:none}
+
+/* Connected cars (37-connected-cars.js) */
+.cx-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--n300);vertical-align:middle;margin:0 2px}
+.cx-dot.on{background:var(--covase);box-shadow:0 0 0 3px rgba(3,211,198,.22)}
+.cx-state.on{border-color:var(--covase)}
+.cx-warn{color:#a2660b}
+.cx-tick{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--n600)}
+.cx-table td{vertical-align:top}
+#cx-found{margin-top:10px;overflow-x:auto}
