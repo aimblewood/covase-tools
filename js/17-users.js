@@ -80,10 +80,10 @@ function usrModuleList(){
   // Sidebar items grouped as in the standard layout; buttons/disabled/Users itself left out.
   const used=new Set(),groups=[];
   (DEFAULT_SB_LAYOUT.sections||[]).forEach(sec=>{
-    const items=sec.items.filter(k=>SB_ITEMS[k]&&!SB_ITEMS[k].button&&!SB_ITEMS[k].disabled&&k!=='users');
+    const items=sec.items.filter(k=>SB_ITEMS[k]&&!SB_ITEMS[k].button&&!SB_ITEMS[k].disabled&&k!=='users'&&k!=='patch-notes');
     items.forEach(k=>used.add(k));if(items.length)groups.push([sec.label,items]);
   });
-  const rest=Object.keys(SB_ITEMS).filter(k=>!used.has(k)&&!SB_ITEMS[k].button&&!SB_ITEMS[k].disabled&&k!=='users');
+  const rest=Object.keys(SB_ITEMS).filter(k=>!used.has(k)&&!SB_ITEMS[k].button&&!SB_ITEMS[k].disabled&&k!=='users'&&k!=='patch-notes');
   if(rest.length)groups.push(['Other',rest]);
   groups.push(['Settings and look',USR_EXTRA_PERMS.map(e=>e[0])]);
   return groups;

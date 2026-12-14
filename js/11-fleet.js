@@ -317,7 +317,8 @@ function printPo(id){
     <tr><td>${nl(p.registration_address)||'—'}</td><td>${nl(p.invoice_address)||'—'}</td><td>${nl([p.delivery_contact,p.delivery_address].filter(Boolean).join('\n'))}</td><td>Please advise an expected delivery date${p.required_not_before?'<br><br>Required no sooner than<br>'+esc(fmtUK(p.required_not_before)):''}</td></tr></table>
   <div class="grid" style="align-items:stretch;margin-top:8mm"><div style="flex:1"><p>To accept/confirm this order please return a signed/scanned copy of this PO to admin@covase.co.uk</p><p class="small">* Please provide a copy of the AFRL certificate to confirm the above registration address<br><br>**Please send all invoices to Covase, Woodgreen Farm Barns, Mead Lane, Upper Basildon, Berkshire, RG8 8NA</p></div>
   <div class="sig" style="flex:1">Name<br>Projected build date (if applicable)<br>Estimated delivery date<br>Today's date<br>Signature</div></div>${COVASE_FOOTER}`;
-  lsPrint(html,p.po_number);
+  const pv=(allVehicles||[]).find(x=>x.id===p.vehicle_id)||{};
+  lsPrint(html,fnLeaseDoc(pv.account_id,pv.driver_id,lsMake(pv.manufacturer||pv.make),pv.model,'purchase order',p.po_number));
 }
 
 // ── P11D report: every allocation overlapping a tax year (6 Apr – 5 Apr) ──
@@ -335,7 +336,7 @@ async function exportP11d(){
       rows.push([accName(v.account_id),contactDisplayName(c.first_name?c:{first_name:'',last_name:''}),c.employee_number||'',vehicleRegOf(v),[lsMake(v.manufacturer||v.make),v.model,v.derivative].filter(Boolean).join(' '),v.fuel_type||'',v.p11d_value??'',v.co2_emissions??v.co2_gkm??'',v.ev_range??'',v.registration_date||v.date_of_registration||'',fmtUK(s),fmtUK(e),days,v.driver_contribution??'']);});
     if(rows.length===1){toast('No allocations in that tax year yet','info');return;}
     const csv=rows.map(r=>r.map(x=>{const t=String(x??'');return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;}).join(',')).join('\n');
-    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`P11D vehicles ${ys}-${String(ys+1).slice(2)}.csv`;a.click();
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=fnJoin('p11d vehicles',ys+'-'+String(ys+1).slice(2))+'.csv';a.click();
     toast(`${rows.length-1} allocation${rows.length===2?'':'s'} exported`,'success');
   }catch(e){toast('Export failed: '+e.message,'error');}
 }

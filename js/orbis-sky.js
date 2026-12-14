@@ -2,7 +2,7 @@
 // The staff sign-in screen as a full-screen night sky that hides the empty system
 // behind it. ORBIS (always capitals) is the staff name; the client portal never
 // loads this file, so clients keep the plain Covase sign-in.
-//  • The O of the wordmark is Lagrange's three bodies chasing round one ring.
+//  • The O of the wordmark is Lagrange's three bodies chasing clockwise round one ring.
 //  • The sky starts empty but for drifting stardust. Hold the pointer still (touch
 //    and hold on a phone) and it becomes a gravity well; when enough dust has
 //    gathered it bursts ("big bang") into a random real three-body orbit.
@@ -244,8 +244,8 @@ let oSpin=0,oFast=0,oSpeed=1;
 function drawO(dt){if(!ox)return;const OS=oc.clientWidth;if(!OS)return;oSpeed+=((oFast?3.2:1)-oSpeed)*Math.min(1,dt*3);oSpin+=dt*(2*Math.PI/7)*oSpeed;
   ox.setTransform(DPR,0,0,DPR,0,0);ox.clearRect(0,0,OS,OS);const c=OS/2,w=OS*.12,R=c-w*.95,len=Math.PI*2/3*.93,K=26;
   ox.strokeStyle='rgba(255,255,255,.1)';ox.lineWidth=w;ox.beginPath();ox.arc(c,c,R,0,7);ox.stroke();ox.globalCompositeOperation='lighter';
-  COLS.forEach((col,i)=>{const hd=-oSpin+i*2*Math.PI/3;
-    for(let k=0;k<K;k++){const u=(k+1)/K;ox.beginPath();ox.arc(c,c,R,hd+len*(1-k/K),hd+len*(1-(k+1)/K),true);ox.strokeStyle=`rgba(${col},${u**1.6})`;ox.lineWidth=w*(.45+.55*u);ox.stroke();}
+  COLS.forEach((col,i)=>{const hd=oSpin-i*2*Math.PI/3;
+    for(let k=0;k<K;k++){const u=(k+1)/K;ox.beginPath();ox.arc(c,c,R,hd-len*(1-k/K),hd-len*(1-(k+1)/K));ox.strokeStyle=`rgba(${col},${u**1.6})`;ox.lineWidth=w*(.45+.55*u);ox.stroke();}
     const hx=c+R*Math.cos(hd),hy=c+R*Math.sin(hd),g=w*3.6;ox.drawImage(sprite(col),hx-g/2,hy-g/2,g,g);ox.fillStyle='#fff';ox.beginPath();ox.arc(hx,hy,w*.62,0,7);ox.fill();});
   ox.globalCompositeOperation='source-over';}
 

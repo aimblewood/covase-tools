@@ -137,6 +137,40 @@ When nothing is waiting it says **All clear**.
 - It keeps itself up to date. **Refresh** reloads everything; the time of the last update is beside it.
 - Outlook calendar entries are not shown here, only on the calendar.
 
+## patch-notes | Updates
+needs: everyone
+views: patch-notes
+about: Where to see what has changed in the system, what the red number beside Updates means, and how to filter, search and mark the updates as read.
+
+**Updates** in the sidebar is the list of what has changed in the system, newest first, written in plain words. Everyone has it. You only see updates about screens your login can open.
+
+### See what is new to you
+- A red number beside **Updates** in the sidebar is how many updates you have not read yet. It follows your login, so it is the same on your computer and your phone.
+- The dark panel at the top says how many things are new since you last looked and links to the biggest ones. Updates you have not read are marked **New to you**, and a line further down shows where the ones you have already seen begin.
+- Leaving the screen counts as having read them. **Mark all as read** does the same without leaving.
+
+### Read an update
+Each update is tagged **New**, **Improved** or **Fixed**, and labelled with the screen it is about and the time it went live.
+- The dark button on an update opens the screen it is about.
+- **Ask how it works** opens Ask and asks the question for you.
+- Where an update has a picture, click it (**See it**) to see it full size. Click anywhere to close it.
+
+### Find a particular change
+- **Everything**, **New**, **Improved** and **Fixed** above the list show one kind of change.
+- **By screen** on the right lists the screens with changes. Click one to see only its updates; click it again to go back.
+- The search box looks through the wording of every update.
+
+### Change or delete an update (Simon only)
+Only Simon, as global admin, has these buttons; nobody else sees them, other admins included.
+- **Edit** on an update opens a window where you can change the kind of change, the heading, the sentence under it and the points (one on each line). **Save update** keeps it, and everyone sees the new wording straight away.
+- **Delete** on an update takes it off the list for everyone at once. For ten seconds a bar at the bottom offers **Undo**.
+- After that, a deleted update can still be brought back: **Deleted updates** under the list shows what was deleted, when and by whom, with **Restore** beside each one. Only Simon sees that list.
+
+### Good to know
+- New ones appear by themselves when something changes; there is nothing to refresh.
+- A login that has never opened the screen is shown the last two weeks as new.
+- Updates for admins only are marked **Admins**.
+
 ## calendar | Calendar
 needs: calendar
 views: calendar
@@ -207,6 +241,14 @@ The Bookings screen is the board of short hires: one card per booking, in column
 2. Pick the **Type**, type **Cost £** (the supplier's charge) and **Upsell £** (our margin on top), and set **VAT status** to **Full** or **Outside of scope**.
 3. Give it a **Date** unless it is delivery or collection; it is invoiced from that date.
 4. Press **Save hire**. A row with no cost and no upsell is not kept.
+
+### Bill one extra charge straight away
+1. Open the booking. Under each saved extra charge is a **Bill now** button.
+2. Press it. A draft invoice is made for that charge only and opens for you to check and issue. The hire days are not touched and are billed as usual.
+3. If the charge was only just added or changed, press **Save hire** first, open the booking again and then press **Bill now**.
+4. A charge already on an invoice says so there, with **Open it** to see the invoice.
+
+This works whether the booking is still out, off-hired or already invoiced. A booking set to Not billed by us has no button.
 
 ### Send the booking to the supplier
 1. Save the booking first: the email is built from the saved details.
@@ -443,9 +485,9 @@ The system reads replies from suppliers in the rentals@ and logistics@ mailboxes
 - Attachments show as chips; pictures open over the page, other files in a new tab.
 
 ### Apply a reply
-- **Apply to booking**: sets the booking to Booked and copies in what the reply gave: supplier reference, reg, vehicle details, start and end dates.
+- **Apply to booking**: sets the booking to Booked and copies in what the reply gave: supplier reference, reg, vehicle details, start and end dates. If the reply's dates differ from dates already on the booking, a box asks first: OK changes the booking's dates, Cancel keeps them and applies the rest.
 - **Apply — collection confirmed**: records the collection date if given. The booking moves to Off-hired by itself when that time arrives.
-- **Apply to movement**: moves a Quoted movement to Booked. A quoted price is not copied across.
+- **Apply to movement**: moves a Quoted movement to Booked. A quoted price is not copied across. If the reply gives a collection date different from the job's date, a box asks first: OK changes the job's date to the collection date (a different delivery day is written in the job's notes), Cancel keeps the job's date. Either way the reply is applied.
 - **Keep Requested · re-source**: leaves a declined booking as Requested so another supplier can be found.
 
 Each takes the card off the queue.
@@ -474,6 +516,7 @@ Click **View thread** for every email sent and received for that job. Click a li
 It goes to the booking email on the supplier's account; the job number is added to the subject.
 
 ### Good to know
+- The summary and dates on a card are the system's reading of the email. When a supplier names only a weekday and it is not clear which week is meant, the dates are left empty and the summary says the date needs confirming. Check dates against the email before applying.
 - The mailboxes are read automatically during the working day. **Check replies now** reads both at once; the list reloads after a few seconds. **Refresh** only reloads the list.
 - The number beside Review queue in the sidebar is how many cards are waiting; it hides at zero.
 - The system will not send to a no-reply address. If a supplier has no booking email, add one on its account.
@@ -555,7 +598,9 @@ The label beside the client's name says **One invoice for the month** (every tic
 ### When extra charges are due
 - Delivery: with the hire's first invoice.
 - Collection, or combined delivery and collection: once the booking is off-hired and its end date is within the up-to date.
-- Anything else: from the date on the charge, or straight away if it has none.
+- Anything else: as soon as the date on the charge has come, or straight away if it has none. It does not wait for the up-to date, so this month's fuel or damage is offered now.
+
+To bill extra charges on their own, untick the hire rows above them and press **Create draft invoice**. The hire days stay where they are for month end. One charge can also be billed from the booking with **Bill now**.
 
 Charges not due yet sit behind a link at the bottom. Shown, they are marked **Not due yet** and can be ticked to bill now anyway.
 
@@ -569,7 +614,7 @@ Two rows for one client with the same registration and overlapping days both car
 - **Already invoiced to** covers the days.
 - The days are before **Bill short hires from**, or the client's own **Bill from**, in Billing set-up.
 - The booking's **Billing status** is **Not billed by us (billed direct)**. Live ones are named in a note at the bottom.
-- A charge is not due yet, is marked already invoiced, or belongs to a hire that ended long ago (the older link). One with no amount shows unticked.
+- A charge is not due yet, is marked already invoiced, or is an old charge on a hire that ended long ago (the older link). A new charge on an old hire is shown as normal. One with no amount shows unticked.
 - Press **Refresh** to read everything again.
 
 ### Bill movements
@@ -654,6 +699,13 @@ about: How to find, raise, edit, issue, send, mark paid, reopen, void, credit, c
 6. The preview on the right redraws as you type (**Open full size** for a new tab). Phones and tablets have no preview; use **Download draft PDF**.
 7. **Save draft** keeps it, still without a number.
 
+### How invoice files are named
+- Every invoice PDF is named the way Covase always has: the client, then what it is for, then "invoice" and the number, all in lower case apart from registrations. For example "woodland trust hire cars invoice 9169", "andreas stihl andrew acheson hire car invoice 9171", "woodland trust BF23HFH - movement invoice 9172" or "blesma september 2026 management fee invoice 9134".
+- A credit note ends "credit note" and its number. A draft ends "draft" until it is issued.
+- The summary sheet is named like "woodland trust short hire summary 10 12 2026 9169".
+- The middle part comes from the **Charge type** and the jobs on the invoice. For a sundry item or a commission it is the invoice's description, so type that the way you want the file to read.
+- The client's part comes from **Name used in file names** on the account form.
+
 ### Raise a management fee invoice
 1. Start a new invoice, pick the **Account** and choose **Management fees** as the **Charge type**.
 2. Three boxes appear. **Month the fee is for** starts at last month. Type the **Number of vehicles**. **Fee per vehicle a month (£)** comes from the account; type it if the account has none yet.
@@ -665,7 +717,10 @@ about: How to find, raise, edit, issue, send, mark paid, reopen, void, credit, c
 ### Raise a set-up fee invoice
 1. Start a new invoice, pick the **Account** and choose **Set-up fee** as the **Charge type**.
 2. Fill in **Vehicle**, **Driver**, **Registration** and **Delivery date**. **Set-up fee (£)** comes from the account, or starts at 250.00 if the account has none.
-3. The system writes the line and brings in the account's Set-up fee PO.
+3. For more than one vehicle on the same invoice, press **+ Add another vehicle** and fill in the next one. Each new vehicle starts with the fee of the one above it, and each fee can be changed on its own. **Remove** beside a vehicle takes it off again.
+4. The system writes one line per vehicle, each with its own amount, and brings in the account's Set-up fee PO. With several vehicles the description for the list reads "Set-up fees – 3 vehicles".
+5. Anything you type on further rows of a vehicle's line is kept when the boxes change.
+6. The small print under the boxes adds up the fees, and warns if a registration is on the invoice twice or already has a set-up fee on another invoice for the client.
 
 ### POs on an invoice
 - The small print under **PO number** says where the PO came from.
@@ -826,11 +881,12 @@ An invoice added before this was built is read again for the supplier's details 
 ### Do the next step
 The coloured **Next step** note at the top of the window says what this invoice is waiting for, and the main button at the bottom does it. Pressing it also approves the invoice if it was still to check.
 1. Matched to a movement the client has not been billed for: **Create the client's invoice** makes the draft from what is on the job and opens it. A job at an earlier stage is moved to Awaiting invoice first. If the supplier's figures and the job differ, you are asked before it is made.
-2. Matched to a booking with days or charges the client has not been billed: the button opens Ready to bill showing that client only, where the hire invoice is made.
-3. The job is already invoiced but the supplier charged something the client was not billed for: **Bill the extra to the client** opens the rebill box with only those lines ticked and the client chosen.
-4. Not matched to any job: choose **Rebill to a client…**, or **Our own cost — nothing to bill** if nobody is to be billed. **It does need billing** in the note undoes that.
-5. Already on a draft: **Open the draft invoice**. Already billed: the note names the client invoice and there is nothing to do.
-6. **Rebill lines to a client by hand** in the note opens the rebill box whatever the next step is.
+2. Matched to a booking, and the lines are extra charges (damage, fuel, a fine and so on) the client has not been billed: **Create the client's invoice** puts the charges on the booking and makes a draft invoice with those charges only, then opens it. The hire days are not touched. It works for a booking that is still out, off-hired or already invoiced. To add a margin first, change the figure in the Client column under **Jobs on the system**.
+3. Matched to a booking with hire days, delivery or collection the client has not been billed: the button opens Ready to bill showing that client only, where the hire invoice is made.
+4. A movement is already invoiced but the supplier charged something the client was not billed for: **Bill the extra to the client** opens the rebill box with only those lines ticked and the client chosen.
+5. Not matched to any job: choose **Rebill to a client…**, or **Our own cost — nothing to bill** if nobody is to be billed. **It does need billing** in the note undoes that.
+6. Already on a draft: **Open the draft invoice**. Already billed: the note names the client invoice and there is nothing to do.
+7. **Rebill lines to a client by hand** in the note opens the rebill box whatever the next step is.
 
 ### Save, approve or query it
 1. **Save** keeps your changes and leaves the status alone.
@@ -879,10 +935,11 @@ A line on a supplier's invoice can be matched to the booking or movement it is f
 1. Under the lines, **Jobs on the system** shows a card per matched job: the job's figure, the supplier's, and what the client is charged.
 2. Each row says **Agrees**, or shows the difference with one button.
 3. On a movement, **Use the supplier's figure** sets the job price or fuel cost to the supplier's amount. Where the job has no figure at all (fuel, or an extra), the button adds it. An extra goes on at cost with the supplier's wording, so add any margin on the movement itself.
-4. On a booking, the button sets the cost per day or the RFT per day to the supplier's figure, or adds a delivery, collection or other charge at the supplier's cost. The amount added on for the client is never touched.
-5. Each button changes that one thing on the job, and nothing changes without a press.
-6. A different number of days from the booking is shown, with no button.
-7. A movement at an earlier stage has **Move it to Awaiting invoice**. When everything agrees, press **Create the client's invoice** at the bottom of the window.
+4. On a booking, the button sets the cost per day or the RFT per day to the supplier's figure, or adds a delivery or collection charge at the supplier's cost. The amount added on for the client is never touched.
+5. An extra charge on a booking (a line set to **Other charge**) has no button of its own. Its row has a box in the Client column for what the client is to pay, starting at the supplier's cost. **Create the client's invoice** at the bottom of the window bills it. **Put on the booking, bill later** only adds it to the booking at those figures, and it is then offered in Ready to bill.
+6. Each button changes that one thing on the job, and nothing changes without a press.
+7. A different number of days from the booking is shown, with no button.
+8. A movement at an earlier stage has **Move it to Awaiting invoice**. When everything agrees, press **Create the client's invoice** at the bottom of the window.
 
 ### See jobs with no supplier invoice
 1. Press the dashed chip **Jobs without a supplier invoice**.
@@ -893,6 +950,8 @@ A line on a supplier's invoice can be matched to the booking or movement it is f
 ### Good to know
 - A movement already on a client invoice is never changed from here. Anything the supplier charged on top goes out with **Bill the extra to the client**.
 - Changing a booking's rate only affects days not yet invoiced.
+- A charge put on a booking from a supplier invoice remembers that invoice. If the same PDF is added a second time, the charge is recognised and is not added again.
+- Deleting a supplier invoice that put charges on a booking asks whether to take the unbilled ones off the booking too. Charges already on a client invoice always stay.
 - In the list, a matched invoice shows its job numbers, and **Next step** shows the client invoice the job is on once it has been billed.
 - A matched invoice stays under **To bill** until its job is on a client invoice or a draft.
 - On **Ready to bill**, the **Movements** tab has a **Supplier's invoice** column: the invoice number and amount, whether it agrees, or **not in yet**. On **Short hires**, a row says how far the supplier has invoiced.
@@ -1073,6 +1132,11 @@ A new account starts as a Client, Active, BACS, 28 days.
 3. Under **Purchase orders**, press **+ Add a PO**, choose the charge type it is for, type the PO number and, if useful, a note such as the year it covers. One PO per charge type. **Any other charge** is used when a charge type has no PO of its own.
 4. Press **Save fees and POs**. New invoices for that client bring in the fee and the PO for their charge type.
 5. When the client issues a new PO, change the number here.
+
+### Set how a client is written in file names
+1. Open the client's account form (**Edit**). A new account has to be saved first.
+2. In **Name used in file names**, type how the client should appear at the start of every file the system makes, for example "woodland trust". It is kept as soon as you click away, always in lower case.
+3. Leave it empty to use the company name without "The" at the front or "Ltd" / "Limited" at the end.
 
 ### Use the buttons on an open account
 - **Overview** opens the client overview window: everything held for that company in one place.
@@ -1385,7 +1449,7 @@ about: How to import a funder ratebook, work out whole-life costs, apply a clien
 
 A choice list is the set of cars a client's drivers may pick from, with the cost to the company worked out for each. Open **Choice lists** in the sidebar.
 
-WLC (whole life cost) is what a car costs the company each month: rentals, VAT that cannot be reclaimed, lease rental restriction, employer's NI, and fuel or electricity. BIK is the company car tax percentage for a tax year. P11D is the list value that tax is worked out on.
+WLC (whole life cost) is what a car costs the company each month: rentals, VAT that cannot be reclaimed, lease rental restriction, employer's NI, and fuel or electricity, plus insurance when the client's policy asks for it. BIK is the company car tax percentage for a tax year. P11D is the list value that tax is worked out on.
 
 ### Import a ratebook
 1. Press **Import ratebook** and choose the funder's CSV or Excel file.
@@ -1410,7 +1474,13 @@ WLC (whole life cost) is what a car costs the company each month: rentals, VAT t
 ### Set up or change a client policy
 1. Press **New policy**, or pick one and press **Edit**.
 2. Fill in the name, client, delivery date, term and mileage; payment profile and commission; grades and budgets; allowed fuels, minimum ranges, maximum CO₂ and P11D, brands and wording to leave off; and the driver list options.
-3. Press **Save policy**. **Delete policy** removes it.
+3. **VAT the client can reclaim %** starts at 100, which suits a fully VAT-registered client: only the half of the finance rental's VAT that nobody can reclaim on a car is counted as a cost. Type 0 for a client that reclaims no VAT at all (a charity, for example) and all the VAT on the finance and service rentals goes into the whole life cost. A partly exempt client sits in between.
+4. **Insurance £ per year, per car (0 = leave out)** adds a yearly insurance cost to every car, spread across the months. When it is set, the table gains an **Insurance** column.
+5. **Budgets are** says what each grade's budget is measured against: **Whole life cost per month**, **Whole life cost per year**, or **Whole life cost over a set term**. For a set term, type the number of months in **Budget term (months)**, for example 36 for a client that budgets over three years; left blank it uses the lease term. The figure is the monthly whole life cost times that many months, and the table shows it in its own column.
+6. Press **Save policy**. **Delete policy** removes it.
+
+### Rearrange the policy form (admins only)
+An admin can change where the boxes sit on the policy form, as on most forms. Switch **Form layouts: Off** to on in the Customise look panel at the foot of the sidebar, open a policy and press **Edit layout** at the top of the window. Policy name, term, mileage and the grades cannot be hidden. Changing the layout only moves boxes; it never changes what a policy works out. The full steps are under Customise look.
 
 ### Update tax tables and fuel prices
 1. Press **Tax tables**.
@@ -1419,7 +1489,7 @@ WLC (whole life cost) is what a car costs the company each month: rentals, VAT t
 4. Press **Save**.
 
 ### Produce the outputs
-1. **Working sheet** downloads a spreadsheet of every car at that term and mileage, on or off the list, with all the sums.
+1. **Working sheet** downloads a spreadsheet with all the sums for the cars on the list at that term and mileage. Cars the policy leaves off are not in it; to see those and why, set **Show** to **Left off** on screen.
 2. **Driver lists** opens a printable page, one list per grade; **Driver lists XLSX** downloads the same as a spreadsheet.
 
 ### Good to know
@@ -1729,7 +1799,7 @@ Settings holds the wording and lists the system works from. Press **Settings** a
 ## customise-look | Customise look
 needs: customise
 views:
-about: Organising and renaming the sidebar, fonts, edit mode, card designers, ORBIS colours and badge colour, all of which change the look for everyone.
+about: Sidebar organiser, rearranging forms and the invoice screens, fonts, edit mode, card designers, ORBIS and badge colours. All change the look for everyone.
 
 Customise look changes how Covase Tools looks for every login, not just yours. Press **Customise look** at the foot of the sidebar to open its panel. It only shows for admins and for logins given the **Customise look** tick in Users. These tools rely on dragging, so use a computer.
 
@@ -1757,6 +1827,33 @@ Customise look changes how Covase Tools looks for every login, not just yours. P
 3. Click a placed field to make it bold, italic, a different size or coloured.
 4. The movement designer also sets the **Calendar chip**, the short label on calendar days.
 5. Press **Save layout**.
+
+### Rearrange the boxes on a form (admins only)
+An admin can change where the boxes sit on most forms. The layout is shared: once saved, everyone sees it. Only admins can do this, whatever other ticks a login has.
+1. In the Customise look panel press **Form layouts: Off** so that it reads **Form layouts: On**. This switch is for your login on this computer only, and it just decides whether you see the **Edit layout** button. Layouts already saved stay in place whether it is on or off.
+2. Open a form and press **Edit layout** at the top of the window.
+3. Drag a box to where you want it, or use the arrow buttons on it to move it earlier or later.
+4. The width button on each box says **Quarter**, **Third**, **Half**, **Two thirds** or **Full**. Press it to change how wide the box is.
+5. The bent-arrow button on a box makes it start a new row. Press it again and the box follows the one before it.
+6. Press **Hide** on a box nobody uses. It moves to the hidden list at the bottom, where **Show** brings it back. A hidden box keeps whatever the record already holds. Boxes the form cannot work without cannot be hidden.
+7. Type in a section's name to rename it, use its arrows to move the whole section, **Remove section** to merge its boxes into the section next to it, or **+ Add section** for a new one.
+8. Press **Save layout**. **Cancel** leaves the form as it was, and **Put back to standard** followed by **Save layout** returns to the original layout.
+
+The forms that can be rearranged are the booking form, the replace vehicle window, the movement form, the fine form, the account form, the contact form, the vehicle form (each tab has its own layout, so edit the tab you are on), the lease order form, the quote form and the client policy form in Choice lists. The windows for an invoice, a supplier invoice, an onboarding case and a user cannot be rearranged yet.
+
+Changing the layout only moves boxes. It never changes what is saved or worked out. A box that only appears in certain cases, such as one for suppliers only, shows faintly while you edit and still appears only when it applies. If a new box is added to a form later, it appears at the end of its usual section. A form nobody has rearranged looks exactly as it always did.
+
+### Rearrange an invoice screen (admins only)
+With **Form layouts: On**, the three invoice screens (the supplier invoices list, the invoices list and Ready to bill) also have an **Edit layout** button at the top. The layout is shared: once saved, everyone sees it.
+1. Open the screen and press **Edit layout**. A panel opens down the right-hand side and the screen changes as you go.
+2. Each line in the panel has arrow buttons to move it earlier or later, and **Hide**, which turns into **Show**.
+3. **Parts of the screen** moves the big pieces, for example the summary tiles below the list. The chips and the list itself cannot be hidden.
+4. **Summary tiles** sets the order of the tiles and hides ones you never look at.
+5. **Filter chips** (on Ready to bill, **Tabs**) sets their order and hides ones you do not use. Press **Opens here** on the one the screen should start on.
+6. Under the columns heading, set the order of the list's columns, hide columns, and pick a width for each: **Auto width**, **Narrow**, **Medium** or **Wide**. On Ready to bill the short hire days, supplementary charges and movements lists each have their own columns. The tick box column cannot be hidden.
+7. Press **Save layout**. **Cancel** leaves the screen as it was, and **Put back to standard** followed by **Save layout** returns to the original.
+
+Changing the layout never changes a figure, what a chip counts, or what an export contains. A screen nobody has rearranged looks exactly as it always did. The licence checks lists on Ready to bill and the other list screens cannot be rearranged yet.
 
 ### ORBIS colours and the alert badge colour
 1. **ORBIS colours** sets the three colours (**Covase**, **ORBIS**, **Perx**) of the orbiting mark on the sign-in page, the sidebar and the browser tab.

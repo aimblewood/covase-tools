@@ -168,7 +168,7 @@ lsInjectModal('order-modal',`
       <div class="form-field"><label>Supplying dealer</label><select id="of-dealer"></select></div>
     </div>
     <div class="form-field"><label>Notes</label><textarea id="of-notes"></textarea></div>
-    <div id="of-quotes-wrap" style="display:none">
+    <div id="of-quotes-wrap" data-fl-fixed="end" style="display:none">
       <div class="form-section-label" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
         <span>Quotes</span>
         <span style="display:flex;gap:6px;flex-wrap:wrap">
@@ -316,11 +316,11 @@ function quoteFormHtml(q){
     else input=`<input id="qf-${k}" ${t&&t.startsWith('num')||t==='int'?`type="number" step="${t==='int'||t==='num0'?'1':t==='num4'?'0.0001':'0.01'}"`:''} value="${esc(String(v))}" oninput="qfRecalc()">`;
     return `<div class="form-field"><label for="qf-${k}"${qfReadAttr(k)}>${esc(k==='engine_size'?engineSizeLabel(q.fuel_type):l)}</label>${input}</div>`;
   }).join('')+'</div>').join('');
-  const head=qfReader?`<div class="notes-box" style="margin-bottom:10px">Fields in teal came from the worksheet. Click a field's name to leave it out, click again to put it back.</div>`:'';
+  const head=qfReader?`<div class="notes-box" data-fl-fixed style="margin-bottom:10px">Fields in teal came from the worksheet. Click a field's name to leave it out, click again to put it back.</div>`:'';
   return head+sec+`<div class="form-row"><div class="form-field"><label${qfReadAttr('standard_items')}>Standard items</label><textarea id="qf-standard_items">${esc(q.standard_items||'')}</textarea></div><div class="form-field"><label${qfReadAttr('optional_extras')}>Optional extras</label><textarea id="qf-optional_extras">${esc(q.optional_extras||'')}</textarea></div></div>
     <div class="form-field"><label>Notes</label><textarea id="qf-notes">${esc(q.notes||'')}</textarea></div>
-    ${q.reader_notes?`<div class="notes-box" style="white-space:pre-line">⚠ From the worksheet reader — please check: ${esc(q.reader_notes)}</div>`:''}
-    <div class="detail-section-head">Worked out (not typed)</div><div class="financials-row" id="qf-sums"></div>`;
+    ${q.reader_notes?`<div class="notes-box" data-fl-fixed="end" style="white-space:pre-line">⚠ From the worksheet reader — please check: ${esc(q.reader_notes)}</div>`:''}
+    <div class="detail-section-head" data-fl-fixed="end">Worked out (not typed)</div><div class="financials-row" data-fl-fixed="end" id="qf-sums"></div>`;
 }
 function qfRead(){
   const out={};
@@ -337,6 +337,7 @@ function openQuoteForm(q,title){
   document.getElementById('quote-modal-title').textContent=title;
   document.getElementById('quote-form').innerHTML=quoteFormHtml(q);
   document.querySelectorAll('#quote-form .qf-read.qf-off').forEach(l=>{if(qfReader&&qfReader.isNew)qfApplyRead(l);else l.closest('.form-field')?.classList.add('qf-field-off');});qfRecalc();
+  if(typeof flApply==='function')flApply('quote');   // admins can rearrange this form (35-form-layout.js)
   document.getElementById('quote-modal').classList.add('open');
 }
 function openNewQuote(prefill){
@@ -695,7 +696,7 @@ function printQuotation(id){
   <p><strong>To place an order</strong> for this vehicle based on the above figures please return a signed/scanned copy of this quotation to admin@covase.co.uk</p>
   <div class="q-foot"><div class="small">This quotation is in respect of a qualifying car under 7 (2) of the VAT (input tax) order 1992 (as amended). Hirers should independently clarify their VAT position in respect of any restrictions which may be applicable. This quotation is valid for a period of 28 days and is not an offer to enter into a legally binding contract. Acceptance is subject to final credit approval which will be at our sole discretion and to you completing all documents required in connection with this transaction. Where applicable our quotes reflect manufacturer's support. E &amp; O E. * ppm = pence per mile.</div>
   <div class="sig">Name<br>Date<br><br>Signature</div></div></div>${COVASE_FOOTER}`;
-  lsPrint(html,q.quote_no+' quotation');
+  lsPrint(html,fnLeaseDoc(o.account_id,o.driver_contact_id,lsMake(q.manufacturer),q.model,'quote',q.quote_no));
 }
 
 // ── wiring: view loader, realtime, tap-to-move, startup ──

@@ -54,7 +54,7 @@ window.COVASE_PORTAL=true;          // don't bounce client logins mid-way; we re
 window.COVASE_NO_AUTO_LOGIN=true;   // never pop the sign-in box on this page
 </script>
 <script src="js/00-icons.js?v=1c9aeeed59"></script>
-<script src="js/00-auth.js?v=025ba7207b"></script>
+<script src="js/00-auth.js?v=8c99b02fa2"></script>
 <script>
 // The token is moved out of the address bar; keep it for this tab so a reload still works.
 const T=(()=>{const q=new URLSearchParams(location.search).get('t');try{if(q)sessionStorage.setItem('covase_welcome_t',q);return q||sessionStorage.getItem('covase_welcome_t')||'';}catch(e){return q||'';}})();

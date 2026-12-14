@@ -100,6 +100,7 @@ function siNextOf(r){
     case 'own':return {group:'own',cls:'own',label:'Our own cost'};
     case 'wait':return {group:'wait',cls:'none',label:'…'};
     case 'hire':return {group:'bill',cls:'bill',label:'Bill the client',sub:'goes on their next hire invoice',invs:n.invs};
+    case 'hx':return {group:'bill',cls:'bill',label:'Bill the client',sub:'extra charges on a booking',invs:n.invs};
     case 'move':case 'extra':case 'rebill':return {group:'bill',cls:'bill',label:'Bill the client',sub:n.code==='extra'?'an extra the client was not charged':'',invs:n.invs};
     case 'draft':return {group:'done',cls:'draft',label:'On a draft',invs:issued};
     case 'billed':return {group:'done',cls:'done',label:'Billed on',invs:n.invs};
@@ -349,6 +350,7 @@ function siFoot(){
   let main='';
   if(code==='move')main=B(n.moves.length>1?'Create '+n.moves.length+' client invoices':'Create the client\'s invoice','smBillMoves()',P);
   else if(code==='hire')main=B('Open '+esc(smScreen()),'smGoBill(\'hire\')',P);
+  else if(code==='hx')main=B(n.hires.filter(x=>x.xopen).length>1?'Create the clients\' invoices':'Create the client\'s invoice','smBillExtras()',P);
   else if(code==='extra')main=B('Bill the extra to the client','siRebillExtra()',P);
   else if(code==='rebill')main=B('Our own cost — nothing to bill','siNoRebill(true)')+B('Rebill to a client…','siRebillToggle()',P);
   else if(code==='draft')main=B('Open the draft invoice','smGoDraft()',P);
@@ -372,7 +374,8 @@ async function siSave(status,quiet){
 function siNoRebill(flag){siEdit.row.sub_category=flag?'no_rebill':null;siSave(flag&&siEdit.row.status==='pending'?'approved':null);}
 async function siDelete(){
   if(!confirm('Delete this supplier invoice from the log? The PDF stays in the document store.'))return;
-  try{await sbReq('covase_invoices?id=eq.'+siEdit.row.id,{method:'DELETE',prefer:'return=minimal'});allInvoices=allInvoices.filter(x=>x.id!==siEdit.row.id);siClose();renderSupplierInvoices();if(typeof updateBadges==='function')updateBadges();toast('Deleted','success');}
+  try{if(typeof smBeforeDelete==='function')await smBeforeDelete(siEdit.row);
+    await sbReq('covase_invoices?id=eq.'+siEdit.row.id,{method:'DELETE',prefer:'return=minimal'});allInvoices=allInvoices.filter(x=>x.id!==siEdit.row.id);siClose();renderSupplierInvoices();if(typeof updateBadges==='function')updateBadges();toast('Deleted','success');}
   catch(e){toast('Could not delete — '+billErr(e),'error');}
 }
 async function siReread(){

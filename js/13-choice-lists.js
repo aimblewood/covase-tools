@@ -194,6 +194,16 @@ let clOverrides={},clSelected=new Set(),clLastPP=null;
 function clRowKey(v){return [v.cap||v.make+'|'+v.desc,v.term,v.mileage].join('|');}
 try{clOverrides=JSON.parse(localStorage.getItem('covase_cl_overrides')||'{}')||{};}catch(e){clOverrides={};}
 function clSaveOverrides(){try{localStorage.setItem('covase_cl_overrides',JSON.stringify(clOverrides));}catch(e){}}
+// Per-policy choices added Dec 2026 (Blesma). Each falls back to the old behaviour when the
+// policy doesn't set it, so existing policies work out exactly as before.
+// VAT the client can reclaim: 1 = fully VAT-registered (only the 50% block on a car's finance
+// rental is lost), 0 = reclaims nothing (all VAT on finance and service rentals is a cost).
+function clVatReclaim(p){const x=p&&p.vat_reclaim;return x==null||isNaN(x)?1:Math.min(1,Math.max(0,x));}
+// Insurance is typed per year; policies saved before that hold a monthly figure.
+function clInsurancePm(p){return p&&p.insurance_pa!=null?(p.insurance_pa||0)/12:((p&&p.insurance_pm)||0);}
+// What a grade's budget is compared with: the monthly cost × 1, × 12, or × a stated number of months.
+function clBudgetMonths(p,term){const b=p&&p.budget_basis;return b==='year'?12:b==='term'?((p.budget_term>0?p.budget_term:0)||term||0):1;}
+function clBudgetLabel(p,term){const b=p&&p.budget_basis;return b==='year'?'WLC / year':b==='term'?'WLC over '+clBudgetMonths(p,term)+' months':'WLC / month';}
 function clCalc(v0,p,ovr){
   const o=ovr!==undefined?ovr:clOverrides[clRowKey(v0)];
   // A different annual mileage takes the ratebook's own quote for this car at that mileage
@@ -215,11 +225,14 @@ function clCalc(v0,p,ovr){
   const reg=clDate(v.reg_date)||clDate(p.delivery_date)||new Date();
   const pre=reg<new Date(2020,3,6);
   const term=p.term||v.term||0;
-  out.vatLost=out.finance*S.vat_rate*S.vat_unrecoverable_share;
+  const rec=clVatReclaim(p);
+  out.vatFinance=rec===1?out.finance*S.vat_rate*S.vat_unrecoverable_share:out.finance*S.vat_rate*(1-(1-S.vat_unrecoverable_share)*rec);
+  out.vatService=rec===1?0:out.service*S.vat_rate*(1-rec);
+  out.vatLost=out.vatFinance+out.vatService;
   // Lease rental restriction: 15% of the finance rental (incl. the VAT that can't be reclaimed)
   // is disallowed for corporation tax above the CO2 threshold for the car's registration date.
   const lrrLimit=reg>=new Date(2021,3,1)?50:reg>=new Date(2018,3,1)?110:130;
-  out.lrr=v.co2!=null&&v.co2>lrrLimit?(out.finance+out.vatLost)*S.lrr_share*(p.corp_tax??0.25):0;
+  out.lrr=v.co2!=null&&v.co2>lrrLimit?(out.finance+out.vatFinance)*S.lrr_share*(p.corp_tax??0.25):0;
   // Company car tax by tax year, from the delivery date for as many years as the policy shows
   out.years=[];const startY=clTaxYear(reg);const y0=parseInt(startY);
   for(let k=0;k<Math.max(1,p.tax_years_shown||3);k++){const yl=(y0+k)+'/'+String(y0+k+1).slice(2);const r=clYearRate(v,yl,pre);out.years.push({year:yl,rate:r.rate,why:r.why});}
@@ -243,7 +256,7 @@ function clCalc(v0,p,ovr){
     const mpg=v.mpg?v.mpg*(v.fuel==='phev'?(p.phev_mpg_factor||1):1):null;out.mpu=mpg;
     if(mpg){out.fuelPm=miles/mpg*(v.diesel?S.diesel_litre:S.petrol_litre)*4.54609/12;}else{out.fuelPm=null;out.flags.push('no MPG — fuel cost unknown');}
   }
-  out.insurance=p.insurance_pm||0;
+  out.insurance=clInsurancePm(p);
   out.wlcNoFuel=out.ni==null?null:out.finance+out.service+out.vatLost+out.lrr+out.ni+out.insurance;
   out.wlc=out.wlcNoFuel==null||out.fuelPm==null?null:out.wlcNoFuel+out.fuelPm;
   const rentals=out.finance+out.service+out.vatLost+out.lrr;
@@ -264,7 +277,7 @@ function clApplyPolicy(res,p){
   const d=v.desc.toLowerCase();(p.exclude_words||[]).forEach(w=>{if(w&&d.includes(w.toLowerCase()))why.push('description contains "'+w+'"');});
   res.data.forEach(x=>why.push('needs data: '+x));
   const cost=p.budget_includes_fuel?res.wlc:res.wlcNoFuel;
-  res.budgetValue=cost==null?null:(p.budget_basis==='term'?cost*(p.term||v.term||0):cost);
+  res.budgetValue=cost==null?null:cost*clBudgetMonths(p,p.term||v.term||0);
   if(cost==null&&!res.data.length)why.push('needs data: '+res.flags.join('; '));
   const grades=[...(p.grades||[])].filter(g=>g.budget>0).sort((a,b)=>a.budget-b.budget);
   res.grade=null;
@@ -336,6 +349,7 @@ function clRender(){
     +(counts.length?'<br>'+counts.map(([n,c])=>`${esc(n)}: <strong>${c}</strong>`).join(' · ')+(p.grade_mode==='banded'?' (each car in one grade)':' (each grade also sees the cheaper grades\' cars)'):'')
     +(Object.keys(reasons).length?'<br><span style="color:var(--n400)">Left off: '+Object.entries(reasons).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,n])=>esc(k)+' ('+n+')').join(' · ')+'</span>':'')
     +(p&&(p.profile_type!=='ratebook'||p.commission>0)?`<br>Rentals shown on a <strong>${esc(clProfileLabel(p,want[0]))}</strong> profile`+(p.commission>0?` including ${lsMoney(p.commission)} commission (${lsMoney(p.commission/(clProfileCount(p,want[0])||clResults.map(r=>r.payments).find(Boolean)||1))} a month on the finance rental)`:''):'')
+    +(p&&(clBudgetMonths(p,want[0])!==1||clVatReclaim(p)!==1||clInsurancePm(p)>0)?'<br>'+[clBudgetMonths(p,want[0])!==1?'Budgets are compared with <strong>'+esc(clBudgetLabel(p,want[0]))+'</strong>':'',clVatReclaim(p)!==1?'client reclaims <strong>'+Math.round(clVatReclaim(p)*1000)/10+'%</strong> of VAT':'',clInsurancePm(p)>0?'insurance <strong>'+lsMoney(clInsurancePm(p)*12)+'</strong> a year included':''].filter(Boolean).join(' · ').replace(/^c|^i/,m=>m.toUpperCase()):'')
     +(clResults.some(r=>r.niAssumed)?'<br><span style="color:var(--n400)">The term runs past the last tax year in the tables, so employer\'s NI for the later years uses that year\'s rates.</span>':'')
     +(clPriceWarnings().length?'<br><span style="color:#c0392b">⚠ Check prices in ⚙ Tax tables: '+clPriceWarnings().map(esc).join('; ')+'</span>':'')
     +(clImportNotes.length?'<br><span style="color:var(--n400)">'+clImportNotes.map(esc).join('<br>')+'</span>':'');
@@ -362,7 +376,9 @@ function clCols(){
     {key:'lrr',label:'LRR',num:1,get:r=>r.lrr,fmt:x=>x?money(x):''},
     {key:'ni',label:'Er NI',num:1,get:r=>r.ni,fmt:money},
     {key:'fuelpm',label:'Fuel',num:1,get:r=>r.fuelPm,fmt:money},
+    ...(p&&clInsurancePm(p)>0?[{key:'ins',label:'Insurance',num:1,get:r=>r.insurance,fmt:money}]:[]),
     {key:'wlc',label:'WLC / month',num:1,get:r=>noFuel?r.wlcNoFuel:r.wlc,fmt:x=>`<strong>${money(x)}</strong>`},
+    ...(p&&clBudgetMonths(p,1)!==1?[{key:'budget',label:clBudgetLabel(p,clN(clVal('cl-term'))).replace('WLC','Budget:'),num:1,get:r=>r.budgetValue,fmt:x=>`<strong>${money(x)}</strong>`}]:[]),
     {key:'term',label:'Over term',num:1,get:r=>r.wlcTerm,fmt:money},
     ...yrs.map((y,i)=>({key:'bik'+i,label:'BIK '+y,num:1,pct:1,get:r=>r.years[i]&&r.years[i].rate,fmt:clPct})),
     {key:'grade',label:'Grade',get:r=>r.grade?r.grade.name:''},
@@ -453,8 +469,8 @@ function clTinkerResult(i){
   document.getElementById('clt-res-'+i).innerHTML=`<table class="ls-table"><tr><th></th><th>Ratebook</th><th>Adjusted</th></tr>
     ${row('Annual mileage',before.v.mileage,after.v.mileage,x=>x==null?'—':Number(x).toLocaleString('en-GB'))}
     ${row('Finance rental before commission',before.finance-before.commissionPm,after.finance-after.commissionPm)}${row('Finance rental incl. commission',before.finance,after.finance)}${row('Client service rental',before.service,after.service)}${row('Commission per payment',before.commissionPm,after.commissionPm)}
-    ${row('Irrecoverable VAT',before.vatLost,after.vatLost)}${row('Lease rental restriction',before.lrr,after.lrr)}${row("Employer's NI",before.ni,after.ni)}${row('Fuel / energy',before.fuelPm,after.fuelPm)}
-    ${row('<strong>WLC per month</strong>',pp.budget_includes_fuel===false?before.wlcNoFuel:before.wlc,pp.budget_includes_fuel===false?after.wlcNoFuel:after.wlc)}${row('WLC over term',before.wlcTerm,after.wlcTerm)}
+    ${row('Irrecoverable VAT',before.vatLost,after.vatLost)}${row('Lease rental restriction',before.lrr,after.lrr)}${row("Employer's NI",before.ni,after.ni)}${row('Fuel / energy',before.fuelPm,after.fuelPm)}${after.insurance?row('Insurance',before.insurance,after.insurance):''}
+    ${row('<strong>WLC per month</strong>',pp.budget_includes_fuel===false?before.wlcNoFuel:before.wlc,pp.budget_includes_fuel===false?after.wlcNoFuel:after.wlc)}${clBudgetMonths(pp,1)!==1?row('Budget: '+esc(clBudgetLabel(pp,pp.term)),before.budgetValue,after.budgetValue):''}${row('WLC over term',before.wlcTerm,after.wlcTerm)}
     ${after.years.map((y,k)=>row('BIK '+esc(y.year),before.years[k].rate,y.rate,clPct)
       +`<tr><td>&nbsp;&nbsp;driver tax / month at 20% · 40%</td><td>${m(tax(before,k,0.2))} · ${m(tax(before,k,0.4))}</td><td>${m(tax(after,k,0.2))} · ${m(tax(after,k,0.4))}</td></tr>`).join('')}
     <tr><td>Status</td><td>${status(before)}</td><td>${status(after)}</td></tr></table>${after.flags.length?`<div style="font-size:12px;color:#b7791f">${after.flags.map(esc).join('; ')}</div>`:''}`;
@@ -469,10 +485,12 @@ function clNeedRows(){if(!clRows.length){toast('Import a ratebook first','error'
 async function clExportWorking(){
   if(!clNeedRows())return;await loadSheetJS();
   const yrs=clResults[0].years.map(y=>y.year);const r2=x=>x==null?null:Math.round(x*100)/100;
-  const aoa=[['Make','Model','Variant','CAP code','Fuel','CO2','Electric range','Battery kWh','Battery size from','Miles per kWh','MPG used / MPGe (cost-equivalent)','P11D','Term','Mileage','Ratebook payment plan','Ratebook finance','Ratebook service','Payments','Commission / month','Finance rental','Service rental','Irrecoverable VAT','Lease rental restriction','Employer NI','Fuel / energy','Insurance','WLC per month','WLC excl fuel','WLC over term',...yrs.map(y=>'BIK '+y),'BIK value (yr 1)','Tax 20% / month','Tax 40% / month','Grade','On list','Adjusted by hand','Reasons / notes']];
-  clResults.forEach(r=>{const v=r.v;aoa.push([v.make,v.model,v.variant||v.desc,v.cap,v.fuel_raw,v.co2,v.ev_range,r.battery??null,r.batterySrc||'',v.fuel==='electric'&&r.mpu?Math.round(r.mpu*100)/100:null,(v.fuel==='electric'?r.mpge:r.mpu)==null?null:Math.round((v.fuel==='electric'?r.mpge:r.mpu)*10)/10,v.p11d,v.term,v.mileage,v.plan,v.finance,v.service,r.payments,r2(r.commissionPm),r2(r.finance),r2(r.service),r2(r.vatLost),r2(r.lrr),r2(r.ni),r2(r.fuelPm),r.insurance,r2(r.wlc),r2(r.wlcNoFuel),r2(r.wlcTerm),...r.years.map(y=>y.rate),r2(r.bikValue),r2(r.bikValue==null?null:r.bikValue*0.2/12),r2(r.bikValue==null?null:r.bikValue*0.4/12),r.grade?r.grade.name:'',r.ok?'Yes':'No',r.edited?'Yes (ratebook P11D '+r.orig.p11d+', finance '+r.orig.finance+', service '+r.orig.service+')':'',[...r.why,...r.flags].join('; ')]);});
+  const aoa=[['Make','Model','Variant','CAP code','Fuel','CO2','Electric range','Battery kWh','Battery size from','Miles per kWh','MPG used / MPGe (cost-equivalent)','P11D','Term','Mileage','Ratebook payment plan','Ratebook finance','Ratebook service','Payments','Commission / month','Finance rental','Service rental','Irrecoverable VAT','Lease rental restriction','Employer NI','Fuel / energy','Insurance','WLC per month','WLC excl fuel','WLC over term','Figure compared with budget',...yrs.map(y=>'BIK '+y),'BIK value (yr 1)','Tax 20% / month','Tax 40% / month','Grade','Adjusted by hand','Notes']];
+  // Only the cars on the list (Simon, 13 Dec 2026: the point of a policy is not to see the rest).
+  // Cars left off, and why, are on screen under Show → Left off.
+  clResults.filter(r=>r.ok).forEach(r=>{const v=r.v;aoa.push([v.make,v.model,v.variant||v.desc,v.cap,v.fuel_raw,v.co2,v.ev_range,r.battery??null,r.batterySrc||'',v.fuel==='electric'&&r.mpu?Math.round(r.mpu*100)/100:null,(v.fuel==='electric'?r.mpge:r.mpu)==null?null:Math.round((v.fuel==='electric'?r.mpge:r.mpu)*10)/10,v.p11d,v.term,v.mileage,v.plan,v.finance,v.service,r.payments,r2(r.commissionPm),r2(r.finance),r2(r.service),r2(r.vatLost),r2(r.lrr),r2(r.ni),r2(r.fuelPm),r2(r.insurance),r2(r.wlc),r2(r.wlcNoFuel),r2(r.wlcTerm),r2(r.budgetValue),...r.years.map(y=>y.rate),r2(r.bikValue),r2(r.bikValue==null?null:r.bikValue*0.2/12),r2(r.bikValue==null?null:r.bikValue*0.4/12),r.grade?r.grade.name:'',r.edited?'Yes (ratebook P11D '+r.orig.p11d+', finance '+r.orig.finance+', service '+r.orig.service+')':'',[...r.why,...r.flags].join('; ')]);});
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'WLC');
-  const p=clPolicy();XLSX.writeFile(wb,'WLC-'+((p&&p.name)||'ratebook').replace(/[^\w-]+/g,'_')+'-'+new Date().toISOString().slice(0,10)+'.xlsx');
+  const p=clPolicy();XLSX.writeFile(wb,fnReport('wlc working sheet',p&&p.account_id?fnClient(p.account_id):fnClient(null,(p&&p.name)||''))+'.xlsx');
 }
 // Driver-facing: vehicle and personal tax only. Nothing about cost to the company.
 function clGradeLists(p){
@@ -493,7 +511,7 @@ async function clDriverLists(mode){
     lists.forEach(l=>{const aoa=[['Manufacturer','Vehicle','Fuel','CO2 g/km','Electric range (miles)','P11D value',...yrs.flatMap(y=>['BIK % '+y,...bands.map(b=>'Monthly tax at '+b*100+'% '+y)])]];
       l.rows.forEach(r=>aoa.push([r.v.make,r.v.desc+(r.v.mileage!==r.orig.mileage?' ('+Number(r.v.mileage).toLocaleString('en-GB')+' miles a year)':''),r.v.fuel_raw,r.v.co2,r.v.ev_range,r.v.p11d,...yrs.flatMap((y,i)=>[r.years[i].rate,...bands.map(b=>tax(r,i,b))])]));
       XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),l.name.replace(/[\\\/?*\[\]:]/g,' ').slice(0,31)||'List');});
-    XLSX.writeFile(wb,'Choice-list-'+(client||'drivers').replace(/[^\w-]+/g,'_')+'-'+new Date().toISOString().slice(0,10)+'.xlsx');return;
+    XLSX.writeFile(wb,fnReport('choice list',p&&p.account_id?fnClient(p.account_id):fnClient(null,client||''))+'.xlsx');return;
   }
   const m=x=>x==null?'—':lsMoney(x);
   const html=`<style>.cl-page{page-break-after:always;padding-left:0}.cl-page:last-child{page-break-after:auto}table.v{font-size:11px}table.v th{font-size:11px}table.v td{border-bottom:1px solid #eee}h2{font-weight:400;font-size:26px;margin:22px 0 4px}.sub{font-size:13px;color:#666;margin-bottom:12px}</style>`
@@ -502,7 +520,7 @@ async function clDriverLists(mode){
       <table class="v"><tr><th>Vehicle</th><th>Fuel</th><th class="r">CO₂</th><th class="r">Electric<br>range</th><th class="r">P11D</th>${yrs.map(y=>`<th class="r">${esc(y)}<br>BIK %</th>${bands.map(b=>`<th class="r">${esc(y)}<br>tax at ${b*100}%</th>`).join('')}`).join('')}</tr>
       ${l.rows.map(r=>`<tr><td><strong>${esc(r.v.make)}</strong> ${esc(r.v.desc)}${r.v.mileage!==r.orig.mileage?` <span style="color:#888">(${Number(r.v.mileage).toLocaleString('en-GB')} miles a year)</span>`:''}</td><td>${esc(r.v.fuel_raw)}</td><td class="r">${r.v.co2??'—'}</td><td class="r">${r.v.ev_range?r.v.ev_range+' mi':''}</td><td class="r">${m(r.v.p11d)}</td>${yrs.map((y,i)=>`<td class="r">${clPct(r.years[i].rate)}</td>${bands.map(b=>`<td class="r">${m(tax(r,i,b))}</td>`).join('')}`).join('')}</tr>`).join('')}</table>
       <div class="small" style="margin-top:12px">Monthly tax is the company car benefit (P11D value × BIK %) at the income tax rate shown, divided by 12, using HMRC rates for England, Wales and Northern Ireland as published at the date of this list. Scottish rates differ. It ignores any capital contribution, optional extras or other income, and future rates may change. Your own tax position depends on your circumstances.</div>${COVASE_FOOTER}</div>`).join('');
-  lsPrint(html,(client||'Driver')+' choice lists');
+  lsPrint(html,fnReport('choice lists',p&&p.account_id?fnClient(p.account_id):fnClient(null,client||'')));
 }
 
 // ── Policy editor ──
@@ -521,37 +539,41 @@ function clRenderPolicy(){
   const p=clEditing,f=(id,label,val,extra)=>`<div class="form-field"><label>${label}</label><input id="${id}" value="${esc(val==null?'':String(val))}" ${extra||''}></div>`;
   const pc=x=>x==null?'':Math.round(x*1000)/10;
   document.getElementById('clp-body').innerHTML=`
-    ${p.id?'':`<div class="notes-box">Start from: <select onchange="clTemplate(this.value)"><option value="">— blank —</option><option value="stihl">Stihl WLC spreadsheet (Aug 26)</option></select></div>`}
+    ${p.id?'':`<div class="notes-box" data-fl-fixed>Start from: <select onchange="clTemplate(this.value)"><option value="">— blank —</option><option value="stihl">Stihl WLC spreadsheet (Aug 26)</option></select></div>`}
     <div class="form-section-label">Who and what</div>
     <div class="form-row trio">${f('clp-name','Policy name',p.name)}<div class="form-field"><label>Client account</label><select id="clp-acc">${lsAccountOptions(null,p.account_id,'— none —')}</select></div>${f('clp-date','Expected delivery (sets the tax years)',p.delivery_date,'type="date"')}</div>
-    <div class="form-row quad">${f('clp-term','Term (months)',p.term,'type="number"')}${f('clp-miles','Annual mileage',p.mileage,'type="number"')}${f('clp-ct','Client corporation tax %',pc(p.corp_tax),'type="number" step="0.1"')}${f('clp-ins','Insurance £ per month (0 = leave out)',p.insurance_pm,'type="number" step="0.01"')}</div>
+    <div class="form-row quad">${f('clp-term','Term (months)',p.term,'type="number"')}${f('clp-miles','Annual mileage',p.mileage,'type="number"')}${f('clp-ct','Client corporation tax %',pc(p.corp_tax),'type="number" step="0.1"')}${f('clp-vatrec','VAT the client can reclaim %',pc(clVatReclaim(p)),'type="number" min="0" max="100" step="1"')}</div>
+    <div data-fl-hint="clp-vatrec" style="font-size:12px;color:var(--n500);margin:-4px 0 8px">100% = fully VAT-registered: only the half of the finance rental's VAT that nobody can reclaim on a car counts as a cost. 0% = the client reclaims no VAT, so all the VAT on the finance and service rentals is added to the whole life cost. A partly exempt client sits in between.</div>
     <div class="form-section-label">Payment profile and commission</div>
     <div class="form-row trio"><div class="form-field"><label>Client's payment profile</label><select id="clp-prof">${lsOptions([['ratebook','As the ratebook (no change)'],['spread','Spread — payments in advance, then term − 1'],['terminal','Terminal pause — total payments = term']],p.profile_type)}</select></div>
       ${f('clp-up','Payments in advance',p.profile_upfront,'type="number" min="1"')}${f('clp-comm','Commission £ (whole contract, added to finance rental)',p.commission||'','type="number" step="0.01"')}</div>
-    <div style="font-size:12px;color:var(--n500);margin:-4px 0 8px">e.g. 4 years: spread 3 down = 3+47, terminal pause 3 down = 3+45. Rentals are converted from the ratebook's own plan; commission is divided by the client's number of payments.</div>
+    <div data-fl-hint="clp-prof" style="font-size:12px;color:var(--n500);margin:-4px 0 8px">e.g. 4 years: spread 3 down = 3+47, terminal pause 3 down = 3+45. Rentals are converted from the ratebook's own plan; commission is divided by the client's number of payments.</div>
     <div class="form-section-label">Budget and grades</div>
-    <div class="form-row trio"><div class="form-field"><label>Budgets are</label><select id="clp-basis">${lsOptions([['monthly','Whole life cost per month'],['term','Whole life cost over the term']],p.budget_basis)}</select></div>
+    <div class="form-row quad"><div class="form-field"><label>Budgets are</label><select id="clp-basis" onchange="clReadPolicyForm();clRenderPolicy()">${lsOptions([['monthly','Whole life cost per month'],['year','Whole life cost per year'],['term','Whole life cost over a set term']],p.budget_basis)}</select></div>
+      ${p.budget_basis==='term'?f('clp-bterm','Budget term (months)',p.budget_term,'type="number" min="1" placeholder="blank = the lease term"'):`<div class="form-field"><label>Budget term</label><input id="clp-bterm" disabled value="${p.budget_basis==='year'?'12 months':'1 month'}"></div>`}
       <div class="form-field"><label>Whole life cost includes fuel</label><select id="clp-fuelin">${lsOptions([['1','Yes'],['0','No']],p.budget_includes_fuel?'1':'0')}</select></div>
       <div class="form-field"><label>Grades</label><select id="clp-mode">${lsOptions([['cumulative','Each grade also gets the cheaper grades\' cars'],['banded','Each car in one grade only']],p.grade_mode)}</select></div></div>
-    <table class="ls-table" id="clp-grades"><tr><th>Grade</th><th>Budget £</th><th></th></tr>${(p.grades||[]).map((g,i)=>`<tr><td><input data-gn="${i}" value="${esc(g.name)}" style="width:100%"></td><td><input data-gb="${i}" type="number" step="0.01" value="${esc(String(g.budget??''))}"></td><td><button class="btn btn-danger" onclick="clGradeRow(${i})">✗</button></td></tr>`).join('')}</table>
-    <button class="btn" onclick="clGradeRow(-1)">+ Add grade</button>
+    <div data-fl="grades" data-fl-label="Grades and their budgets" data-fl-lock><table class="ls-table" id="clp-grades"><tr><th>Grade</th><th>Budget £ ${p.budget_basis==='year'?'per year':p.budget_basis==='term'?'over '+(p.budget_term>0?p.budget_term+' months':'the term'):'per month'}</th><th></th></tr>${(p.grades||[]).map((g,i)=>`<tr><td><input data-gn="${i}" value="${esc(g.name)}" style="width:100%"></td><td><input data-gb="${i}" type="number" step="0.01" value="${esc(String(g.budget??''))}"></td><td><button class="btn btn-danger" onclick="clGradeRow(${i})">✗</button></td></tr>`).join('')}</table>
+    <button class="btn" style="margin-top:10px" onclick="clGradeRow(-1)">+ Add grade</button></div>
     <div class="form-section-label">What's allowed</div>
-    <div class="ls-check" style="flex-direction:row;flex-wrap:wrap;gap:14px">${CL_FUELS.map(([k,l])=>`<label><input type="checkbox" data-fuel="${k}" ${(p.fuels||[]).includes(k)?'checked':''}> ${l}</label>`).join('')}</div>
+    <div class="ls-check" data-fl="fuels" data-fl-label="Fuels allowed" style="flex-direction:row;flex-wrap:wrap;gap:14px">${CL_FUELS.map(([k,l])=>`<label><input type="checkbox" data-fuel="${k}" ${(p.fuels||[]).includes(k)?'checked':''}> ${l}</label>`).join('')}</div>
     <div class="form-row quad">${f('clp-evr','Min range — electric (miles)',p.min_ev_range,'type="number"')}${f('clp-phr','Min electric range — plug-in (miles)',p.min_phev_range,'type="number"')}${f('clp-co2','Max CO₂ g/km',p.max_co2,'type="number"')}${f('clp-p11d','Max P11D £',p.max_p11d,'type="number"')}</div>
     <div class="form-row"><div class="form-field"><label>Brands allowed (one per line — blank means any)</label><textarea id="clp-makes" rows="5">${esc((p.makes||[]).join('\n'))}</textarea></div>
       <div class="form-field"><label>Leave off if the description contains (one per line)</label><textarea id="clp-excl" rows="5">${esc((p.exclude_words||[]).join('\n'))}</textarea></div></div>
     <div class="form-section-label">How the sums are done</div>
     <div class="form-row quad">${f('clp-phf','Plug-in MPG used, % of official',pc(p.phev_mpg_factor),'type="number"')}${f('clp-evf','Electric range used, % of official',pc(p.ev_range_factor),'type="number"')}
       <div class="form-field"><label>Employer's NI on</label><select id="clp-ni">${lsOptions([['term','Average BIK across the whole term'],['first','First tax year\'s BIK only']],p.ni_basis)}</select></div>${f('clp-yrs','Tax years shown to drivers',p.tax_years_shown,'type="number" min="1" max="6"')}</div>
+    <div class="form-row quad">${f('clp-ins','Insurance £ per year, per car (0 = leave out)',p.insurance_pa!=null?p.insurance_pa:Math.round((p.insurance_pm||0)*1200)/100,'type="number" step="0.01"')}</div>
     <div class="form-section-label">Driver lists</div>
-    <div class="ls-check"><label><input type="checkbox" id="clp-45" ${p.show_45?'checked':''}> Also show tax at 45%</label></div>
+    <div class="ls-check" data-fl="show45" data-fl-label="Also show tax at 45%"><label><input type="checkbox" id="clp-45" ${p.show_45?'checked':''}> Also show tax at 45%</label></div>
     <div class="form-field"><label>Note printed at the top of each list</label><input id="clp-note" value="${esc(p.driver_note||'')}" placeholder="e.g. Please choose by 30 November and send your choice to admin@covase.co.uk"></div>`;
+  if(typeof flApply==='function')flApply('cl_policy');   // admins can rearrange this form (35-form-layout.js)
 }
 function clReadPolicyForm(){
   const g=id=>(document.getElementById(id).value||'').trim(),n=id=>clN(g(id)),lines=id=>g(id).split(/\n|,/).map(s=>s.trim()).filter(Boolean),pc=id=>{const x=n(id);return x==null?null:x/100;};
   const p=clEditing;
   p.grades=[...document.querySelectorAll('#clp-grades [data-gn]')].map(i=>({name:i.value.trim(),budget:clN(document.querySelector(`#clp-grades [data-gb="${i.dataset.gn}"]`).value)}));
-  Object.assign(p,{name:g('clp-name'),account_id:g('clp-acc')||'',delivery_date:g('clp-date'),term:n('clp-term'),mileage:n('clp-miles'),corp_tax:pc('clp-ct')??0.25,insurance_pm:n('clp-ins')||0,profile_type:g('clp-prof'),profile_upfront:Math.max(1,n('clp-up')||1),commission:n('clp-comm')||0,
+  Object.assign(p,{name:g('clp-name'),account_id:g('clp-acc')||'',delivery_date:g('clp-date'),term:n('clp-term'),mileage:n('clp-miles'),corp_tax:pc('clp-ct')??0.25,insurance_pa:n('clp-ins')||0,insurance_pm:0,vat_reclaim:(x=>x==null?1:Math.min(1,Math.max(0,x)))(pc('clp-vatrec')),budget_term:document.getElementById('clp-bterm').disabled?(p.budget_term||null):n('clp-bterm'),profile_type:g('clp-prof'),profile_upfront:Math.max(1,n('clp-up')||1),commission:n('clp-comm')||0,
     budget_basis:g('clp-basis'),budget_includes_fuel:g('clp-fuelin')==='1',grade_mode:g('clp-mode'),fuels:[...document.querySelectorAll('#clp-body [data-fuel]:checked')].map(i=>i.dataset.fuel),
     min_ev_range:n('clp-evr'),min_phev_range:n('clp-phr'),max_co2:n('clp-co2'),max_p11d:n('clp-p11d'),makes:lines('clp-makes'),exclude_words:lines('clp-excl'),
     phev_mpg_factor:pc('clp-phf')||1,ev_range_factor:pc('clp-evf')||1,ni_basis:g('clp-ni'),tax_years_shown:Math.min(6,Math.max(1,n('clp-yrs')||3)),show_45:document.getElementById('clp-45').checked,driver_note:g('clp-note')});

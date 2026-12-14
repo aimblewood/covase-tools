@@ -517,7 +517,7 @@ async function exportWtSheet(){
   const ws=XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols']=[{wch:22},{wch:12},{wch:20},{wch:52},{wch:12},{wch:12},{wch:9},{wch:9},{wch:11},{wch:12}];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Fines');
-  XLSX.writeFile(wb,'WT-fines-export-'+new Date().toISOString().slice(0,10)+'.xlsx');
+  XLSX.writeFile(wb,fnReport('fines export','woodland trust')+'.xlsx');
   const now=new Date().toISOString();
   const ids=rows.map(f=>'"'+f.id+'"').join(',');
   try{await sbReq('covase_fines?id=in.('+encodeURIComponent(ids)+')',{method:'PATCH',body:{exported_at:now},prefer:'return=minimal'});rows.forEach(f=>f.exported_at=now);}catch(e){}
@@ -826,7 +826,7 @@ async function fineReportXlsx(){
   const aoa=[(def.group?['Group']:[]).concat(cols.map(c=>c.l))];
   rows.forEach(f=>aoa.push((def.group?[fineGroupKey(f,def.group)]:[]).concat(cols.map(c=>c.get(f)))));
   const ws=XLSX.utils.aoa_to_sheet(aoa);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Fines report');
-  XLSX.writeFile(wb,'fines-report-'+new Date().toISOString().slice(0,10)+'.xlsx');
+  XLSX.writeFile(wb,fnReport('fines report')+'.xlsx');
 }
 function fineReportPdf(){
   const def=fineReportDef();

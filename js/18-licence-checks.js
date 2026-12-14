@@ -194,7 +194,7 @@ function lcBillingCsv(){
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
   const lines=[['Date checked','Client','Case','Name','Who','Orbis check id','Cost','Recharge'].map(q).join(',')].concat(rows.map(x=>{const c=x.covase_onboarding_cases||{};
     return [fmtUK(String(x.checked_at).slice(0,10)),c.client_name,c.case_ref,(x.first_names||'')+' '+(x.last_name||''),x.person==='nominee'?'Nominee':'Driver',x.check_id,(Number(x.unit_price_pence||0)/100).toFixed(2),(Number(x.recharge_pence||0)/100).toFixed(2)].map(q).join(',');}));
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/csv'}));a.download='licence-checks-'+(document.getElementById('lc-month').value||'')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/csv'}));a.download=fnJoin('licence checks',(typeof billMonthName==='function'&&billMonthName(document.getElementById('lc-month').value))||document.getElementById('lc-month').value||fnDate())+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 async function lcReconcile(){
   try{const j=await lcCall({action:'reconcile'});toast(j.reconciled?('Finished '+j.reconciled+' waiting check'+(j.reconciled===1?'':'s')):'Nothing was waiting','success');await loadLicenceChecks();}
