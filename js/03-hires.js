@@ -543,9 +543,34 @@ function renderSupps(){
       <div class="form-field supp-notes">
         <label>Notes</label>
         <input value="${esc(s.notes||'')}" placeholder="e.g. Replacement tyre" onchange="updateSupp(${i},'notes',this.value)">
-      </div>
+      </div>${hireSuppBillHtml(s)}
     </div>`;
   }).join('')+hint;
+}
+
+// Bill one extra charge on its own, from the booking (Simon, 14 Dec 2026). Where the charge stands with the
+// client is read from the invoice lines, as everywhere else; the draft is made by brBillSupps (27-billing-run.js).
+function hireSuppBillHtml(s){
+  if(!editHireId||!s.id||typeof billLinks==='undefined'||typeof brBillSupps!=='function')return '';
+  const h=(allHires||[]).find(x=>x.id===editHireId);if(!h||h.billing_status==='direct'||!(h.supplementaries||[]).some(x=>x.id===s.id))return '';
+  const l=billLinks.find(x=>x.hire_id===editHireId&&x.supp_id===s.id&&billLive(x.invoice_id));
+  if(l){const i=billInv(l.invoice_id);return `<div class="supp-bill"><span>${i&&i.status==='draft'?'On a draft invoice':'Billed on invoice '+esc(billNo(i))}</span><button type="button" class="btn btn-edit" onclick="closeHireModal();billOpen('${esc(l.invoice_id)}')">Open it</button></div>`;}
+  if(s.billed_elsewhere)return '<div class="supp-bill"><span>Marked as already invoiced</span></div>';
+  return `<div class="supp-bill"><button type="button" class="btn btn-edit" onclick="hireSuppBillNow('${esc(s.id)}')">Bill now</button><span>Makes a draft invoice for this charge only — the hire days are not touched</span></div>`;
+}
+let _hireSuppBusy=false;
+async function hireSuppBillNow(id){
+  if(_hireSuppBusy||!editHireId)return;_hireSuppBusy=true;
+  try{
+    const h=(await sbReq('covase_hires?id=eq.'+encodeURIComponent(editHireId)+'&select=*'))[0],saved=h&&(h.supplementaries||[]).find(x=>x.id===id),now=supps.find(x=>x.id===id);
+    const same=(a,b)=>suppCost(a)===suppCost(b)&&suppUpsell(a)===suppUpsell(b)&&(a.type||'Other')===(b.type||'Other')&&String(a.notes||'').trim()===String(b.notes||'').trim()&&(a.vat_status||'full')===(b.vat_status||'full');
+    if(!saved||!now||!same(saved,now)){toast('Save the booking first, then press Bill now','error');return;}
+    if(!(suppCost(saved)+suppUpsell(saved)>0)){toast('This charge has no amount yet','error');return;}
+    const inv=await brBillSupps(h,[id]);
+    if(!inv){toast('Already on an invoice — nothing new was made','success');renderSupps();return;}
+    closeHireModal();toast('Draft invoice created — check it, then issue','success');billOpen(inv);
+  }catch(e){toast('Could not create the draft — '+(typeof billErr==='function'?billErr(e):e.message),'error');}
+  finally{_hireSuppBusy=false;}
 }
 
 // Live preview for the rate inputs
@@ -576,7 +601,7 @@ async function saveHire(){
   // Clean supplementaries: drop rows with no cost AND no upsell
   const cleanSupps=supps
     .filter(s=>{const c=suppCost(s),u=suppUpsell(s);return (c||u);})
-    .map(s=>{const o={id:s.id||hireSuppId(),type:s.type||'Other',cost_amount:suppCost(s),upsell_amount:suppUpsell(s),vat_status:s.vat_status||'full',notes:(s.notes||'').trim()||null};if(s.date)o.date=s.date;if(s.billed_elsewhere)o.billed_elsewhere=true;return o;});
+    .map(s=>{const o={id:s.id||hireSuppId(),type:s.type||'Other',cost_amount:suppCost(s),upsell_amount:suppUpsell(s),vat_status:s.vat_status||'full',notes:(s.notes||'').trim()||null};if(s.date)o.date=s.date;if(s.billed_elsewhere)o.billed_elsewhere=true;if(s.src)o.src=s.src;return o;});
   // Strip ALL whitespace from reg + uppercase
   const regClean=(document.getElementById('hf-reg').value||'').replace(/\s+/g,'').toUpperCase()||null;
   const payload={customer:account.company_name,client_account_id:accountId,driver:document.getElementById('hf-driver').value.trim()||null,driver_contact_id:document.getElementById('hf-driver-contact-id').value||null,driver_mobile:document.getElementById('hf-mobile').value.trim()||null,reference:document.getElementById('hf-reference').value.trim()||null,hire_status:document.getElementById('hf-hire-status').value,billing_status:document.getElementById('hf-billing').value,delivery_address_line1:document.getElementById('hf-addr1').value.trim()||null,delivery_address_line2:document.getElementById('hf-addr2').value.trim()||null,delivery_town:document.getElementById('hf-town').value.trim()||null,delivery_county:document.getElementById('hf-county').value.trim()||null,delivery_postcode:(document.getElementById('hf-postcode').value||'').trim().toUpperCase()||null,vehicle_reg:regClean,make_model:document.getElementById('hf-makemodel').value.trim()||null,category:document.getElementById('hf-category').value||null,fuel_type:document.getElementById('hf-fuel').value||null,date_of_registration:document.getElementById('hf-reg-date').value||null,p11d_value:parseFloat(document.getElementById('hf-p11d').value)||null,co2_emissions:parseInt(document.getElementById('hf-co2').value,10)||null,engine_cc:parseInt(document.getElementById('hf-engine-cc').value,10)||null,ev_range:parseInt(document.getElementById('hf-ev-range').value,10)||null,supplier:document.getElementById('hf-supplier').value||null,supplier_ref:document.getElementById('hf-supplier-ref').value.trim()||null,start_date:document.getElementById('hf-start').value||null,end_date:document.getElementById('hf-end').value||null,tariff:document.getElementById('hf-tariff').value||null,preferred_start_time:document.getElementById('hf-start-time').value||null,cost_per_day:parseFloat(document.getElementById('hf-cost').value)||null,upsell_per_day:parseFloat(document.getElementById('hf-upsell').value)||null,rft_per_day:document.getElementById('hf-rft').value!==''?(parseFloat(document.getElementById('hf-rft').value)||0):null,vat_status:'full',supplementaries:cleanSupps,notes:document.getElementById('hf-notes').value.trim()||null,updated_at:new Date().toISOString()};

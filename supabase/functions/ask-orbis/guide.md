@@ -242,6 +242,14 @@ The Bookings screen is the board of short hires: one card per booking, in column
 3. Give it a **Date** unless it is delivery or collection; it is invoiced from that date.
 4. Press **Save hire**. A row with no cost and no upsell is not kept.
 
+### Bill one extra charge straight away
+1. Open the booking. Under each saved extra charge is a **Bill now** button.
+2. Press it. A draft invoice is made for that charge only and opens for you to check and issue. The hire days are not touched and are billed as usual.
+3. If the charge was only just added or changed, press **Save hire** first, open the booking again and then press **Bill now**.
+4. A charge already on an invoice says so there, with **Open it** to see the invoice.
+
+This works whether the booking is still out, off-hired or already invoiced. A booking set to Not billed by us has no button.
+
 ### Send the booking to the supplier
 1. Save the booking first: the email is built from the saved details.
 2. Open the booking and press **Send to supplier** at the bottom (on a Pending card, the **Send to supplier** button just opens the booking). It only works when **Hire status** is Pending, Requested or Booked and a **Supplier** is chosen.
@@ -590,7 +598,9 @@ The label beside the client's name says **One invoice for the month** (every tic
 ### When extra charges are due
 - Delivery: with the hire's first invoice.
 - Collection, or combined delivery and collection: once the booking is off-hired and its end date is within the up-to date.
-- Anything else: from the date on the charge, or straight away if it has none.
+- Anything else: as soon as the date on the charge has come, or straight away if it has none. It does not wait for the up-to date, so this month's fuel or damage is offered now.
+
+To bill extra charges on their own, untick the hire rows above them and press **Create draft invoice**. The hire days stay where they are for month end. One charge can also be billed from the booking with **Bill now**.
 
 Charges not due yet sit behind a link at the bottom. Shown, they are marked **Not due yet** and can be ticked to bill now anyway.
 
@@ -604,7 +614,7 @@ Two rows for one client with the same registration and overlapping days both car
 - **Already invoiced to** covers the days.
 - The days are before **Bill short hires from**, or the client's own **Bill from**, in Billing set-up.
 - The booking's **Billing status** is **Not billed by us (billed direct)**. Live ones are named in a note at the bottom.
-- A charge is not due yet, is marked already invoiced, or belongs to a hire that ended long ago (the older link). One with no amount shows unticked.
+- A charge is not due yet, is marked already invoiced, or is an old charge on a hire that ended long ago (the older link). A new charge on an old hire is shown as normal. One with no amount shows unticked.
 - Press **Refresh** to read everything again.
 
 ### Bill movements
@@ -871,11 +881,12 @@ An invoice added before this was built is read again for the supplier's details 
 ### Do the next step
 The coloured **Next step** note at the top of the window says what this invoice is waiting for, and the main button at the bottom does it. Pressing it also approves the invoice if it was still to check.
 1. Matched to a movement the client has not been billed for: **Create the client's invoice** makes the draft from what is on the job and opens it. A job at an earlier stage is moved to Awaiting invoice first. If the supplier's figures and the job differ, you are asked before it is made.
-2. Matched to a booking with days or charges the client has not been billed: the button opens Ready to bill showing that client only, where the hire invoice is made.
-3. The job is already invoiced but the supplier charged something the client was not billed for: **Bill the extra to the client** opens the rebill box with only those lines ticked and the client chosen.
-4. Not matched to any job: choose **Rebill to a client…**, or **Our own cost — nothing to bill** if nobody is to be billed. **It does need billing** in the note undoes that.
-5. Already on a draft: **Open the draft invoice**. Already billed: the note names the client invoice and there is nothing to do.
-6. **Rebill lines to a client by hand** in the note opens the rebill box whatever the next step is.
+2. Matched to a booking, and the lines are extra charges (damage, fuel, a fine and so on) the client has not been billed: **Create the client's invoice** puts the charges on the booking and makes a draft invoice with those charges only, then opens it. The hire days are not touched. It works for a booking that is still out, off-hired or already invoiced. To add a margin first, change the figure in the Client column under **Jobs on the system**.
+3. Matched to a booking with hire days, delivery or collection the client has not been billed: the button opens Ready to bill showing that client only, where the hire invoice is made.
+4. A movement is already invoiced but the supplier charged something the client was not billed for: **Bill the extra to the client** opens the rebill box with only those lines ticked and the client chosen.
+5. Not matched to any job: choose **Rebill to a client…**, or **Our own cost — nothing to bill** if nobody is to be billed. **It does need billing** in the note undoes that.
+6. Already on a draft: **Open the draft invoice**. Already billed: the note names the client invoice and there is nothing to do.
+7. **Rebill lines to a client by hand** in the note opens the rebill box whatever the next step is.
 
 ### Save, approve or query it
 1. **Save** keeps your changes and leaves the status alone.
@@ -924,10 +935,11 @@ A line on a supplier's invoice can be matched to the booking or movement it is f
 1. Under the lines, **Jobs on the system** shows a card per matched job: the job's figure, the supplier's, and what the client is charged.
 2. Each row says **Agrees**, or shows the difference with one button.
 3. On a movement, **Use the supplier's figure** sets the job price or fuel cost to the supplier's amount. Where the job has no figure at all (fuel, or an extra), the button adds it. An extra goes on at cost with the supplier's wording, so add any margin on the movement itself.
-4. On a booking, the button sets the cost per day or the RFT per day to the supplier's figure, or adds a delivery, collection or other charge at the supplier's cost. The amount added on for the client is never touched.
-5. Each button changes that one thing on the job, and nothing changes without a press.
-6. A different number of days from the booking is shown, with no button.
-7. A movement at an earlier stage has **Move it to Awaiting invoice**. When everything agrees, press **Create the client's invoice** at the bottom of the window.
+4. On a booking, the button sets the cost per day or the RFT per day to the supplier's figure, or adds a delivery or collection charge at the supplier's cost. The amount added on for the client is never touched.
+5. An extra charge on a booking (a line set to **Other charge**) has no button of its own. Its row has a box in the Client column for what the client is to pay, starting at the supplier's cost. **Create the client's invoice** at the bottom of the window bills it. **Put on the booking, bill later** only adds it to the booking at those figures, and it is then offered in Ready to bill.
+6. Each button changes that one thing on the job, and nothing changes without a press.
+7. A different number of days from the booking is shown, with no button.
+8. A movement at an earlier stage has **Move it to Awaiting invoice**. When everything agrees, press **Create the client's invoice** at the bottom of the window.
 
 ### See jobs with no supplier invoice
 1. Press the dashed chip **Jobs without a supplier invoice**.
@@ -938,6 +950,8 @@ A line on a supplier's invoice can be matched to the booking or movement it is f
 ### Good to know
 - A movement already on a client invoice is never changed from here. Anything the supplier charged on top goes out with **Bill the extra to the client**.
 - Changing a booking's rate only affects days not yet invoiced.
+- A charge put on a booking from a supplier invoice remembers that invoice. If the same PDF is added a second time, the charge is recognised and is not added again.
+- Deleting a supplier invoice that put charges on a booking asks whether to take the unbilled ones off the booking too. Charges already on a client invoice always stay.
 - In the list, a matched invoice shows its job numbers, and **Next step** shows the client invoice the job is on once it has been billed.
 - A matched invoice stays under **To bill** until its job is on a client invoice or a draft.
 - On **Ready to bill**, the **Movements** tab has a **Supplier's invoice** column: the invoice number and amount, whether it agrees, or **not in yet**. On **Short hires**, a row says how far the supplier has invoiced.

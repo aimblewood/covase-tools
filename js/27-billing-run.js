@@ -97,9 +97,11 @@ function brSuppWait(h,s){
     const d=brMax(s.date||null,h.end_date);
     return d>brUpTo?'car went back '+fmtUK(h.end_date)+', after '+fmtUK(brUpTo):'';
   }
-  const d=s.date||(t==='delivery'?h.start_date:null);
-  if(!d||d<=brUpTo)return '';
-  return (t==='delivery'?'delivery ':'dated ')+fmtUK(d)+', after '+fmtUK(brUpTo);
+  // A charge that has already happened is due, whatever month the hire days are being billed up to
+  // (Simon, 14 Dec 2026: extras are billed straight away, hire days at month end).
+  const d=s.date||(t==='delivery'?h.start_date:null),lim=brMax(brUpTo,billToday());
+  if(!d||d<=lim)return '';
+  return (t==='delivery'?'delivery ':'dated ')+fmtUK(d)+', after '+fmtUK(lim);
 }
 function brSuppRows(h){
   if(h.hire_status==='cancelled'||h.billing_status==='direct'||!Array.isArray(h.supplementaries))return [];
@@ -107,7 +109,7 @@ function brSuppRows(h){
   return h.supplementaries.map((s,n)=>{
     const id=brSuppKey(s,n);
     if(billLinks.some(l=>l.hire_id===h.id&&l.supp_id===id&&billLive(l.invoice_id)))return null;
-    return {key:'s:'+h.id+':'+id,h,acc,s,n,id,amount:brSuppCharge(s),elsewhere:!!s.billed_elsewhere,old:!!(h.end_date&&start&&h.end_date<billAddDays(start,-62)),wait:brSuppWait(h,s)};
+    return {key:'s:'+h.id+':'+id,h,acc,s,n,id,amount:brSuppCharge(s),elsewhere:!!s.billed_elsewhere,old:!!(h.end_date&&start&&h.end_date<billAddDays(start,-62))&&!s.src&&!(s.date&&s.date>=start),wait:brSuppWait(h,s)};
   }).filter(Boolean);
 }
 function brOn(r){return brSel[r.key]!==undefined?brSel[r.key]:(r.amount>0&&!r.elsewhere&&!r.old&&!r.wait&&!r.dupe);}
@@ -150,7 +152,7 @@ function brGroups(){
 function brHiresHtml(){
   const groups=brGroups(),hiddenN=groups.reduce((s,g)=>s+g.hidden.length,0),waitN=groups.reduce((s,g)=>s+g.waiting.length,0),shown=groups.filter(g=>(g.hires.length||g.supps.length)&&(!brOnly||g.key===brOnly));
   const start=billSettings.start_date;
-  let html=`<div class="notes-box">Hire days not yet on an invoice, up to <strong>${fmtUK(brUpTo)}</strong>${start?`. Days before <strong>${fmtUK(start)}</strong> were invoiced the old way and are left out, unless the client has its own start date (Invoices → Billing set-up); "already invoiced to" sets it per hire`:''}. Extra charges: delivery goes on a hire's first invoice, collection once the car has gone back, anything else from its date. Nothing is sent from here — each button makes a draft invoice for you to check.</div>`;
+  let html=`<div class="notes-box">Hire days not yet on an invoice, up to <strong>${fmtUK(brUpTo)}</strong>${start?`. Days before <strong>${fmtUK(start)}</strong> were invoiced the old way and are left out, unless the client has its own start date (Invoices → Billing set-up); "already invoiced to" sets it per hire`:''}. Extra charges: delivery goes on a hire's first invoice, collection once the car has gone back, anything else as soon as its date has come — untick the hire rows to bill extras on their own. Nothing is sent from here — each button makes a draft invoice for you to check.</div>`;
   if(!shown.length)html+=`<div class="empty-state">Nothing to bill${brOnly?' for '+esc(brOnlyName()):''} up to ${fmtUK(brUpTo)}.${brOnly?' Move the “Bill hire days up to” date later to bill this month\'s days.':''}</div>`;
   shown.forEach(g=>{
     const monthly=brMode(g.acc)==='monthly',rows=g.hires.concat(g.supps),on=rows.filter(brOn),tot=on.reduce((s,r)=>s+r.amount,0),nHire=new Set(on.map(r=>r.h.id)).size;
@@ -202,6 +204,21 @@ function brHireLine(r){
 function brSuppLine(r){
   const h=r.h,s=r.s,type=String(s.type||'Other'),what=/^other$/i.test(type)?(s.notes||'other charge'):type.charAt(0).toLowerCase()+type.slice(1);
   return {line_type:'hire_supp',hire_id:h.id,supp_id:r.id,description:`${h.driver||h.vehicle_reg||'Hire'} – ${what}`,amount:r.amount,vat_code:brVat(s.vat_status),cost_amount:billR2(parseFloat(s.cost_amount)||0),meta:{reg:h.vehicle_reg||'',driver:h.driver||'',supp_type:type,job_ref:h.job_ref||''}};
+}
+// The client's invoice for chosen extra charges of one booking, on their own — never any hire days
+// (Simon, 14 Dec 2026: damage, fuel and the like are billed when they come in, whether the hire is live,
+// closed or already invoiced). h = the booking as just read; ids = the charges' ids. Returns the draft's id,
+// or null when none of them can be billed (no amount, already on an invoice, marked already invoiced).
+async function brBillSupps(h,ids){
+  await loadBillingData();
+  const rows=(Array.isArray(h.supplementaries)?h.supplementaries:[]).map((s,n)=>({h,s,n,id:s.id,amount:brSuppCharge(s)}))
+    .filter(r=>r.id&&ids.includes(r.id)&&r.amount>0&&!r.s.billed_elsewhere&&!billLinks.some(l=>l.hire_id===h.id&&l.supp_id===r.id&&billLive(l.invoice_id)));
+  if(!rows.length)return null;
+  const acc=brAcc(h.client_account_id),base=Object.assign(billAccountDefaults(acc,'Short hire'),{source:'hire_run',source_ref:{extras_only:true}});
+  if(!acc){base.bill_to_name=h.customer||'';base.customer=base.bill_to_name;}
+  const id=await billCreateDraft(Object.assign(base,{title:`Hire car charges – ${h.driver||''} ${h.vehicle_reg||''}`.replace(/\s+/g,' ').trim()}),rows.map(brSuppLine));
+  await loadBillingData();if(typeof updateBadges==='function')updateBadges();
+  return id;
 }
 async function brCreateHires(ix){
   const gkey=brKeys[ix];if(brBusy||gkey==null)return;const g=brGroups().find(x=>x.key===gkey);if(!g)return;
