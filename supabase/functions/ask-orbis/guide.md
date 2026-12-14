@@ -1212,7 +1212,7 @@ Vehicles is the list of lease vehicles Covase looks after, with their contract a
 ### Add a vehicle
 1. Click **+ New Vehicle**. The form has five tabs; nothing is compulsory, so fill in what you have.
 2. **Overview**: **Registration**, a **Name / label**, the **Client account**, **Driver**, **Funder** and **Supplying dealer**, the reference numbers, **Source** and **Status** (Active, Ordered, De-hired or Cancelled).
-3. **Spec**: **Manufacturer**, **Model**, **Derivative**, **Engine size**, **Fuel type**, **Transmission**, colour, **Chassis number**, **P11D value (£)**, emissions and options.
+3. **Spec**: **Manufacturer**, **Model**, **Derivative**, **Engine size**, **Fuel type**, **Transmission**, colour, **VIN (chassis number)** (17 letters and numbers, saved in capitals with no spaces; a note appears if it does not look like a VIN, and it is still saved), **P11D value (£)**, emissions and options.
 4. **Contract**: **Term (months)**, **Annual mileage**, **Payment profile**, **Funding method**, **Contract type**, **Finance rental (£/mo)**, **Service rental (£/mo)** and **Excess mileage (ppm)**.
 5. **Financials**: **Commissions (£)**, **Set up fee (£)**, **Management fee (£/mo)**, **Other revenue (£)** and **Costs (£)**. **Calculated total profit** updates as you type.
 6. **Dates**: order, delivery and contract dates, **Renewal date**, **De-hire date** and MOT dates.
@@ -1241,7 +1241,7 @@ Open the row and click the cross at the end. It asks first, and it cannot be und
 ## vehicle-record | Vehicle record
 needs: fleet, vehicles
 views: fleet, vehicles
-about: How to open a lease vehicle's record and use it: stage, checklist, financials, dealer purchase orders, driver allocation, mileage and history.
+about: How to open a lease vehicle's record and use it: stage, checklist, financials, dealer purchase orders, driver allocation, mileage, connected car figures and history.
 
 The vehicle record is one window with everything about a lease vehicle. Open it by clicking a card on the **Lease fleet** board, or on the **Vehicles** screen by expanding a vehicle and pressing **Open record**. It also opens from a vehicle row in a client's **Overview**, and on its own after a quote is accepted.
 
@@ -1270,6 +1270,17 @@ The funder's two addresses come from the funder's account, under **Other address
 ### Log mileage and read the projection
 1. On the **Mileage** tab enter the **Date**, **Odometer (miles)** and **Source**, then press **+ Add reading**.
 2. The projection shows **Latest**, **Average** (miles a year), **Projected at end** of the term, **Allowance**, **Position** (percentage over or under) and **Excess cost**. A warning appears when it is heading more than 10% over or under.
+
+### Connected cars and the Connection tab
+Some cars report their own figures. On a connected car those figures simply appear where the ordinary ones do, with a small ring mark beside them.
+1. On the **Summary** tab a connected car shows its Mileage, and when the car sends them its Battery or Fuel, Range, Service due in and Warning lights. On the **Mileage** tab the car's own readings sit in the log as From the car, and count towards the projection like any other reading.
+2. The small ring mark beside a figure means it came from the car itself. Rest the pointer on it (or tap it) to see when the car said it. The mark turns grey when the reading is more than a week old. The same mark beside the registration means the car is connected.
+3. Opening a connected car's record brings its figures up to date on its own, at most every half hour. A parked car can go hours or days without sending anything, so the time on the mark is when the car last said it, not when you looked.
+4. The **Connection** tab holds the rest: whether the car is connected, when it was last heard from, its **VIN**, and under **Everything the car reports** the newest value of each thing the car sends with the time the car said it. **Show every reading** lists the earlier ones too.
+5. Press **Refresh** on the **Connection** tab to look for newer figures straight away. If it cannot, the reason is shown under the buttons, for example that connected-car data has not been switched on for that client yet.
+6. **Mark as connected** and **Mark as not connected** set the mark by hand. A connected car is known by its VIN, so a car with no VIN shows a note asking for one; add it with **Edit all fields**.
+
+What a car can report depends on its maker, so the list differs from car to car. Figures arrive in miles and percent. Readings from the car cannot be typed in or changed; a mileage you have read yourself goes on the **Mileage** tab as before. Where the car is and how it is being driven are not shared.
 
 ### Milestones and history
 **Milestones** lists every key date, plus renewal (delivery + term) and first MOT due. **Fines, claims & moves** lists the fines, accident claims and movements recorded against the registration.
@@ -1371,6 +1382,19 @@ about: How to use the lease fleet board: find a vehicle, move it to the next sta
 1. Type in the search box — it looks at registration, client, driver and make / model.
 2. The board normally shows only vehicles still on order (the columns up to **Order complete**). Press **Show on fleet & off hire** to add those two columns; press it again to hide them.
 3. A vehicle with no registration yet shows as **Reg TBC**. Cancelled vehicles are not shown.
+4. A small ring mark beside the registration means the car is connected and reports its own figures; rest the pointer on it to see when it was last heard from. Press **Connected cars only** to see just those; press it again for all of them.
+
+### Bring cars in from Dynamics
+Fleet cars that are still only in Dynamics can be brought in a few at a time.
+1. Press **Bring in from Dynamics** (it is also on the **Vehicles** screen).
+2. Type or paste the registrations, one per line, and press **Look up**.
+3. Each car is listed with its client, driver and VIN. New means it will be added; Already here means the vehicle exists and only its empty boxes will be filled in, nothing typed is overwritten. A registration Dynamics does not have, or has more than once, is skipped.
+4. Cars that Dynamics does not have as On Fleet start unticked; tick one to bring it in anyway. The Notes column says when a client is not linked to an account here or the VIN is missing.
+5. Press the **Bring in** button. Tick **Mark them as connected** first only for connected cars that were not recognised on their own.
+
+For connected cars, choose the **Client** at the top first. Then you can paste VINs instead of registrations, or press **Add this client’s connected cars** to put every connected car not yet here into the box (60 at a time). A connected car is shown with the ring mark, is marked as connected when it comes in, and has its first figures fetched straight away. A connected car that Dynamics does not have still comes in, with only its make, model and VIN.
+
+A car that is On Fleet in Dynamics arrives in the **On fleet** column, so press **Show on fleet & off hire** to see it. The driver is added to Contacts if they are not there already. Nothing is changed in Dynamics.
 
 ### Move a vehicle on
 1. Drag the card to another column, or press the arrow button on the card, which names the next stage. On a phone, press **Move** on the card and pick the stage.

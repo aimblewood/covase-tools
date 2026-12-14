@@ -17,7 +17,7 @@ const STAGE_CHECKLIST={
   contracts_sent:[['contract_downloaded','Contract downloaded from the funder'],['contract_to_client','Contract sent to client for signing']],
   contracts_signed:[['contract_signed','Signed contract back from client'],['contract_to_funder','Signed contract sent to the funder']],
   delivery_booked:[['delivery_driver','Delivery date agreed with driver'],['delivery_dealer','Delivery date agreed with dealer']],
-  delivered:[['reg_recorded','Registration and chassis number recorded'],['handover_mileage','Handover mileage recorded'],['driver_allocated','Driver allocated']],
+  delivered:[['reg_recorded','Registration and VIN recorded'],['handover_mileage','Handover mileage recorded'],['driver_allocated','Driver allocated']],
   sent_for_payout:[['payout_docs','Delivery paperwork sent to the funder']],
   order_complete:[['funder_paid','Funder has paid the dealer'],['setup_invoiced','Set-up fee invoiced']],
   on_fleet:[],
@@ -36,12 +36,14 @@ function stageChecklist(v,stage){const c=STAGE_CHECKLIST[stage];if(!c)return [];
 function daysSince(iso){if(!iso)return null;return Math.floor((Date.now()-new Date(iso).getTime())/864e5);}
 
 // ── Fleet board ──
-let fleetShowSettled=false,fleetLoaded=false;
+let fleetShowSettled=false,fleetLoaded=false,fleetConnectedOnly=false;
 lsInjectView('view-fleet',`
   <div class="topbar">
     <h1>Lease fleet</h1>
     <input class="search-box" type="text" id="fleet-search" placeholder="Search reg, client, driver, vehicle…" oninput="renderFleet()">
     <button class="filter-pill" id="fleet-settled-btn" onclick="fleetShowSettled=!fleetShowSettled;this.classList.toggle('active',fleetShowSettled);renderFleet()">Show on fleet &amp; off hire</button>
+    <button class="filter-pill" id="fleet-connected-btn" onclick="fleetConnectedOnly=!fleetConnectedOnly;this.classList.toggle('active',fleetConnectedOnly);renderFleet()">Connected cars only</button>
+    <button class="topbar-btn" onclick="cxImportOpen()">Bring in from Dynamics</button>
     <button class="topbar-btn" onclick="loadFleet()">↻ Refresh</button>
   </div>
   <div class="stats-row">
@@ -59,7 +61,7 @@ async function loadFleet(){
 function renderFleet(){
   const wrap=document.getElementById('fleet-kanban');if(!wrap)return;
   const q=(document.getElementById('fleet-search')?.value||'').toLowerCase();
-  const rows=(allVehicles||[]).filter(v=>v.status!=='cancelled').filter(v=>searchHit(q,[vehicleLabel(v),accName(v.account_id),conName(v.driver_id)]));
+  const rows=(allVehicles||[]).filter(v=>v.status!=='cancelled').filter(v=>!fleetConnectedOnly||v.connected_car).filter(v=>searchHit(q,[vehicleLabel(v),accName(v.account_id),conName(v.driver_id)]));
   const stages=LEASE_STAGES.filter(s=>fleetShowSettled||!['on_fleet','off_hire'].includes(s[0]));
   wrap.style.gridTemplateColumns=`repeat(${stages.length},minmax(200px,1fr))`;
   wrap.innerHTML=stages.map(([key,label])=>{
@@ -85,7 +87,7 @@ function fleetCard(v){
   const move=IS_TOUCH?`<button type="button" class="kan-move" onclick="openTapMove(event,'lease','${esc(v.id)}')">⇄ Move</button>`:'';
   return `<div class="mv-kan-wrap" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${esc(v.id)}')">
     <div class="kan-card${days>=14?' ls-stuck':''}" onclick="openVehicleRecord('${esc(v.id)}')"><div class="kan-card-grid">
-      <div class="kan-card-l1">${esc(vehicleRegOf(v)||'Reg TBC')}</div><div class="kan-card-r">${list.length?done+'/'+list.length:''}</div>
+      <div class="kan-card-l1">${esc(vehicleRegOf(v)||'Reg TBC')}${typeof cxBadge==='function'?cxBadge(v):''}</div><div class="kan-card-r">${list.length?done+'/'+list.length:''}</div>
       <div class="kan-card-l2">${esc([lsMake(v.manufacturer||v.make),v.model].filter(Boolean).join(' ')||v.name||'')}</div><div class="kan-card-r"></div>
       <div class="kan-card-l3">${esc(accName(v.account_id)||'—')} · ${esc(conName(v.driver_id)||'no driver')}</div>
       ${v.expected_delivery_date&&!['on_fleet','off_hire'].includes(st)?`<div class="kan-card-l4">Delivery ${esc(fmtUK(v.expected_delivery_date))}${days!=null?' · '+days+'d in stage':''}</div>`:(days!=null?`<div class="kan-card-l4">${days}d in stage</div>`:'')}
@@ -113,7 +115,7 @@ async function toggleChecklist(id,stage,key,on){
 }
 
 // ── Vehicle record ──
-let vrId=null,vrTab='summary',vrData={pos:[],allocs:[],miles:[],fines:[],claims:[],movements:[]};
+let vrId=null,vrTab='summary',vrData={pos:[],allocs:[],miles:[],fines:[],claims:[],movements:[],readings:[]};
 lsInjectModal('vehicle-record-modal',`
   <div class="modal-header"><div><div class="modal-title" id="vr-title">Vehicle</div><div id="vr-sub" style="font-size:12px;color:var(--n500);margin-top:2px"></div></div><button class="modal-close" onclick="closeVehicleRecord()">✕</button></div>
   <div class="modal-body" style="padding-top:8px"><div id="vr-stagebar" class="ls-stagebar"></div><div class="seg" id="vr-tabs" style="margin:10px 0 14px;flex-wrap:wrap"></div><div id="vr-body"></div></div>
@@ -124,7 +126,7 @@ async function openVehicleRecord(id){
   await lsEnsureCrm();
   if(!(allVehicles||[]).find(x=>x.id===id)){try{const r=await sbReq(`covase_vehicles?id=eq.${encodeURIComponent(id)}`);if(r[0])allVehicles.unshift(r[0]);}catch(e){}}
   const v=(allVehicles||[]).find(x=>x.id===id);if(!v){toast('Vehicle not found','error');return;}
-  vrId=id;vrIdLast=id;vrTab='summary';vrData={pos:[],allocs:[],miles:[],fines:[],claims:[],movements:[]};
+  vrId=id;vrIdLast=id;vrTab='summary';vrData={pos:[],allocs:[],miles:[],fines:[],claims:[],movements:[],readings:[]};
   document.getElementById('vehicle-record-modal').classList.add('open');renderVehicleRecord();loadVehicleRecordData();
 }
 function closeVehicleRecord(){document.getElementById('vehicle-record-modal').classList.remove('open');vrId=null;}
@@ -132,20 +134,22 @@ async function loadVehicleRecordData(){
   const id=vrId,v=(allVehicles||[]).find(x=>x.id===id);if(!v)return;const reg=vehicleRegOf(v).replace(/\s+/g,'');
   const safe=p=>p.catch(()=>[]);
   const enc=encodeURIComponent;
-  const [pos,allocs,miles,fines,claims,movements]=await Promise.all([
+  const [pos,allocs,miles,fines,claims,movements,readings]=await Promise.all([
     safe(sbReq(`covase_purchase_orders?vehicle_id=eq.${enc(id)}&order=created_at.desc`)),
     safe(sbReq(`covase_assignments?vehicle_id=eq.${enc(id)}&order=start_date.desc`)),
     safe(sbReq(`covase_mileage_readings?vehicle_id=eq.${enc(id)}&order=reading_date.desc`)),
     reg?safe(sbReq(`covase_fines?vehicle_reg=eq.${enc(reg)}&order=created_at.desc&limit=100`)):[],
     reg?safe(sbReq(`covase_claims?vehicle_reg=eq.${enc(reg)}&order=incident_date.desc&limit=100`)):[],
-    reg?safe(sbReq(`covase_movements?vehicle_reg=eq.${enc(reg)}&order=movement_date.desc&limit=100`)):[]]);
-  if(vrId!==id)return;vrData={pos,allocs,miles,fines,claims,movements};renderVehicleRecord();
+    reg?safe(sbReq(`covase_movements?vehicle_reg=eq.${enc(reg)}&order=movement_date.desc&limit=100`)):[],
+    safe(sbReq(`covase_vehicle_readings?vehicle_id=eq.${enc(id)}&order=taken_at.desc&limit=300`))]);
+  if(vrId!==id)return;vrData={pos,allocs,miles,fines,claims,movements,readings};renderVehicleRecord();
 }
 const VR_TABS=[['summary','Summary'],['financials','Financials'],['orders','Purchase orders'],['allocations','Driver & allocations'],['mileage','Mileage'],['milestones','Milestones'],['history','Fines, claims & moves']];
 function renderVehicleRecord(){
   const v=(allVehicles||[]).find(x=>x.id===vrId);if(!v)return;
   const st=vehicleStage(v);
   document.getElementById('vr-title').textContent=vehicleLabel(v);
+  if(typeof cxBadge==='function'&&v.connected_car)document.getElementById('vr-title').insertAdjacentHTML('beforeend',cxBadge(v));
   document.getElementById('vr-sub').textContent=[accName(v.account_id),conName(v.driver_id),accName(v.funder_id)&&('Funder: '+accName(v.funder_id))].filter(Boolean).join(' · ');
   const idx=LEASE_STAGES.findIndex(s=>s[0]===st);
   document.getElementById('vr-stagebar').innerHTML=LEASE_STAGES.map(([k,l],i)=>`<button class="ls-step${i<idx?' done':i===idx?' cur':''}" onclick="if(confirm('Move to ${esc(l)}?'))vehicleSetStage('${esc(v.id)}','${k}')">${esc(l)}</button>`).join('')+(v.lease_stage?'':'<div style="font-size:11px;color:var(--n400);margin-top:4px">Stage worked out from the dates — click a stage to set it.</div>');
@@ -160,7 +164,8 @@ const VR_RENDER={
       ${nextStage(st)&&st!=='on_fleet'?`<div class="action-row"><button class="btn btn-recharge" onclick="vehicleSetStage('${esc(v.id)}','${nextStage(st)}')">→ Move to ${esc(stageLabel(nextStage(st)))}</button></div>`:''}
       <div class="detail-section-head">Vehicle</div><div class="detail-grid">
       ${dv('Registration',vehicleRegOf(v))}${dv('Vehicle',[lsMake(v.manufacturer||v.make),v.model,v.derivative].filter(Boolean).join(' '))}${dv('Fuel',v.fuel_type)}${dv('Colour',[v.exterior_colour,v.interior_trim].filter(Boolean).join(' / '))}
-      ${dv('P11D',v.p11d_value!=null?lsMoney(v.p11d_value):'')}${dv('CO2',v.co2_emissions??v.co2_gkm)}${dv('EV range',v.ev_range)}${dv('Chassis',v.chassis_number)}
+      ${dv('P11D',v.p11d_value!=null?lsMoney(v.p11d_value):'')}${dv('CO2',v.co2_emissions??v.co2_gkm)}${dv('EV range',v.ev_range)}${dv('VIN',v.chassis_number)}
+      ${typeof cxSummaryFields==='function'?cxSummaryFields(v):''}
       ${dv('Client',accName(v.account_id))}${dv('Driver',conName(v.driver_id))}${dv('Funder',accName(v.funder_id))}${dv('Dealer',accName(v.dealer_id))}
       ${dv('Funder quote no',v.funders_quote_no)}${dv('Lex 900 number',v.lex_900_number)}${dv('Expected delivery',fmtUK(v.expected_delivery_date))}${dv('Renewal',fmtUK(vehicleRenewal(v)))}</div>
       ${v.order_id?`<div class="action-row"><button class="btn btn-edit" onclick="closeVehicleRecord();showView('orders',document.querySelector('[data-view=orders]'));setTimeout(()=>openEditOrder('${esc(v.order_id)}'),400)">Open the order →</button></div>`:''}`;
@@ -184,11 +189,11 @@ const VR_RENDER={
     ${vrData.allocs.map(a=>`<tr><td>${esc(conName(a.contact_id)||a.contact_id)}</td><td>${esc(fmtUK(a.start_date))}</td><td>${a.end_date?esc(fmtUK(a.end_date)):'<strong>current</strong>'}</td><td>${esc(a.allocation_type||'')}</td><td>${a.start_mileage??'—'} / ${a.end_mileage??'—'}</td><td>${esc(a.end_reason||'')}</td></tr>`).join('')||'<tr><td colspan="6" style="color:var(--n400)">No allocations recorded.</td></tr>'}</table>`;},
   mileage(v){const p=mileageProjection(v,vrData.miles);
     return `<div class="form-row trio"><div class="form-field"><label>Date</label><input type="date" id="ml-date" value="${new Date().toISOString().slice(0,10)}"></div><div class="form-field"><label>Odometer (miles)</label><input type="number" id="ml-odo" min="0"></div>
-      <div class="form-field"><label>Source</label><select id="ml-src">${lsOptions([['manual','Entered here'],['driver','From the driver'],['mot','MOT record'],['service','Service / repair'],['invoice','Invoice'],['handover','Handover'],['orbis','Orbis (connected car)']],'manual')}</select></div></div>
+      <div class="form-field"><label>Source</label><select id="ml-src">${lsOptions([['manual','Entered here'],['driver','From the driver'],['mot','MOT record'],['service','Service / repair'],['invoice','Invoice'],['handover','Handover'],['orbis','From the car']],'manual')}</select></div></div>
       <div class="action-row" style="margin-top:0"><button class="btn btn-recharge" onclick="addMileage()">+ Add reading</button></div>
-      ${p?`<div class="financials-row"><div><span>Latest</span><strong>${p.latest.toLocaleString('en-GB')} mi</strong></div><div><span>Average</span><strong>${p.perYear.toLocaleString('en-GB')} mi/yr</strong></div><div><span>Projected at end</span><strong>${p.projected.toLocaleString('en-GB')} mi</strong></div><div><span>Allowance</span><strong>${p.allowance?p.allowance.toLocaleString('en-GB'):'—'}</strong></div><div><span>Position</span><strong class="${p.variance>0.1?'profit-neg':p.variance<-0.1?'':'profit-pos'}">${p.allowance?(p.variance>0?'+':'')+Math.round(p.variance*100)+'%':'—'}</strong></div><div><span>Excess cost</span><strong>${p.excessCost?lsMoney(p.excessCost):'—'}</strong></div></div>
+      ${p?`<div class="financials-row"><div><span>Latest</span><strong>${p.latest.toLocaleString('en-GB')} mi${typeof cxMileCue==='function'?cxMileCue():''}</strong></div><div><span>Average</span><strong>${p.perYear.toLocaleString('en-GB')} mi/yr</strong></div><div><span>Projected at end</span><strong>${p.projected.toLocaleString('en-GB')} mi</strong></div><div><span>Allowance</span><strong>${p.allowance?p.allowance.toLocaleString('en-GB'):'—'}</strong></div><div><span>Position</span><strong class="${p.variance>0.1?'profit-neg':p.variance<-0.1?'':'profit-pos'}">${p.allowance?(p.variance>0?'+':'')+Math.round(p.variance*100)+'%':'—'}</strong></div><div><span>Excess cost</span><strong>${p.excessCost?lsMoney(p.excessCost):'—'}</strong></div></div>
         ${Math.abs(p.variance)>0.1&&p.allowance?`<div class="notes-box">⚠ Heading ${p.variance>0?'over':'under'} the contract allowance by more than 10% — worth asking the funder about re-writing the contract.</div>`:''}`:'<div class="empty-sub">Add a reading to see the projection. Readings need a delivery date to project from.</div>'}
-      <table class="ls-table"><tr><th>Date</th><th>Odometer</th><th>Source</th></tr>${vrData.miles.map(m=>`<tr><td>${esc(fmtUK(m.reading_date))}</td><td>${Number(m.odometer).toLocaleString('en-GB')}</td><td>${esc(m.source)}</td></tr>`).join('')||'<tr><td colspan="3" style="color:var(--n400)">No readings yet.</td></tr>'}</table>`;},
+      <table class="ls-table"><tr><th>Date</th><th>Odometer</th><th>Source</th></tr>${vrData.miles.map(m=>`<tr><td>${esc(fmtUK(m.reading_date))}</td><td>${Number(m.odometer).toLocaleString('en-GB')}</td><td>${typeof cxMileSource==='function'?cxMileSource(m):esc(m.source)}</td></tr>`).join('')||'<tr><td colspan="3" style="color:var(--n400)">No readings yet.</td></tr>'}</table>`;},
   milestones(v){const rows=[['Order received','order_received_date'],['Proposal sent','proposal_sent_date'],['Order to dealer','order_to_dealer_date'],['Order confirmed','order_confirmed_date'],['Build date confirmed','build_date_confirmed'],['Expected delivery','expected_delivery_date'],['Contracts sent','contracts_sent_date'],['Signed contracts received','contracts_signed_date'],['Delivery','delivery_date'],['Registration','registration_date'],['Sent for payment','sent_for_payment_date'],['Paid out','paid_out_date'],['De-hire','de_hire_date'],['MOT expiry','mot_expiry']];
     const reg=v.registration_date||v.date_of_registration;
     return `<div class="detail-grid">${rows.map(([l,k])=>dv(l,fmtUK(v[k]))).join('')}${dv('Renewal (delivery + term)',fmtUK(vehicleRenewal(v)))}${dv('1st MOT due (3 yrs from reg)',reg?fmtUK(addMonthsIso(reg,36)):'')}</div>
