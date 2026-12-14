@@ -17,7 +17,7 @@ const STAGE_CHECKLIST={
   contracts_sent:[['contract_downloaded','Contract downloaded from the funder'],['contract_to_client','Contract sent to client for signing']],
   contracts_signed:[['contract_signed','Signed contract back from client'],['contract_to_funder','Signed contract sent to the funder']],
   delivery_booked:[['delivery_driver','Delivery date agreed with driver'],['delivery_dealer','Delivery date agreed with dealer']],
-  delivered:[['reg_recorded','Registration and chassis number recorded'],['handover_mileage','Handover mileage recorded'],['driver_allocated','Driver allocated']],
+  delivered:[['reg_recorded','Registration and VIN recorded'],['handover_mileage','Handover mileage recorded'],['driver_allocated','Driver allocated']],
   sent_for_payout:[['payout_docs','Delivery paperwork sent to the funder']],
   order_complete:[['funder_paid','Funder has paid the dealer'],['setup_invoiced','Set-up fee invoiced']],
   on_fleet:[],
@@ -160,7 +160,7 @@ const VR_RENDER={
       ${nextStage(st)&&st!=='on_fleet'?`<div class="action-row"><button class="btn btn-recharge" onclick="vehicleSetStage('${esc(v.id)}','${nextStage(st)}')">→ Move to ${esc(stageLabel(nextStage(st)))}</button></div>`:''}
       <div class="detail-section-head">Vehicle</div><div class="detail-grid">
       ${dv('Registration',vehicleRegOf(v))}${dv('Vehicle',[lsMake(v.manufacturer||v.make),v.model,v.derivative].filter(Boolean).join(' '))}${dv('Fuel',v.fuel_type)}${dv('Colour',[v.exterior_colour,v.interior_trim].filter(Boolean).join(' / '))}
-      ${dv('P11D',v.p11d_value!=null?lsMoney(v.p11d_value):'')}${dv('CO2',v.co2_emissions??v.co2_gkm)}${dv('EV range',v.ev_range)}${dv('Chassis',v.chassis_number)}
+      ${dv('P11D',v.p11d_value!=null?lsMoney(v.p11d_value):'')}${dv('CO2',v.co2_emissions??v.co2_gkm)}${dv('EV range',v.ev_range)}${dv('VIN',v.chassis_number)}
       ${dv('Client',accName(v.account_id))}${dv('Driver',conName(v.driver_id))}${dv('Funder',accName(v.funder_id))}${dv('Dealer',accName(v.dealer_id))}
       ${dv('Funder quote no',v.funders_quote_no)}${dv('Lex 900 number',v.lex_900_number)}${dv('Expected delivery',fmtUK(v.expected_delivery_date))}${dv('Renewal',fmtUK(vehicleRenewal(v)))}</div>
       ${v.order_id?`<div class="action-row"><button class="btn btn-edit" onclick="closeVehicleRecord();showView('orders',document.querySelector('[data-view=orders]'));setTimeout(()=>openEditOrder('${esc(v.order_id)}'),400)">Open the order →</button></div>`:''}`;

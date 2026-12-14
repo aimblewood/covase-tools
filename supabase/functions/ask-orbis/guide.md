@@ -1212,7 +1212,7 @@ Vehicles is the list of lease vehicles Covase looks after, with their contract a
 ### Add a vehicle
 1. Click **+ New Vehicle**. The form has five tabs; nothing is compulsory, so fill in what you have.
 2. **Overview**: **Registration**, a **Name / label**, the **Client account**, **Driver**, **Funder** and **Supplying dealer**, the reference numbers, **Source** and **Status** (Active, Ordered, De-hired or Cancelled).
-3. **Spec**: **Manufacturer**, **Model**, **Derivative**, **Engine size**, **Fuel type**, **Transmission**, colour, **Chassis number**, **P11D value (£)**, emissions and options.
+3. **Spec**: **Manufacturer**, **Model**, **Derivative**, **Engine size**, **Fuel type**, **Transmission**, colour, **VIN (chassis number)** (17 letters and numbers, saved in capitals with no spaces; a note appears if it does not look like a VIN, and it is still saved), **P11D value (£)**, emissions and options.
 4. **Contract**: **Term (months)**, **Annual mileage**, **Payment profile**, **Funding method**, **Contract type**, **Finance rental (£/mo)**, **Service rental (£/mo)** and **Excess mileage (ppm)**.
 5. **Financials**: **Commissions (£)**, **Set up fee (£)**, **Management fee (£/mo)**, **Other revenue (£)** and **Costs (£)**. **Calculated total profit** updates as you type.
 6. **Dates**: order, delivery and contract dates, **Renewal date**, **De-hire date** and MOT dates.
