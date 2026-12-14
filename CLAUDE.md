@@ -6,7 +6,7 @@
 
 ## 1. What this is
 
-**Naming (Simon, 23 Nov 2026):** in chat, call this system **Covase Tools**. **ORBIS** on its own means a *separate* system and company Simon is developing with Alan, built on connected-car data — not this codebase. Simon sometimes calls Covase Tools "ORBIS" too, so keep the two clearly apart.
+**Naming (Simon, 14 Dec 2026 — supersedes the 23 Nov note that follows):** internal names only: **Orbis-Son** = this system (no longer called Covase Tools); **Orbis-Dad** = Alan's Orbis (repo covase-v2, connected-car data). Use those two in chat with Simon and in internal notes. Never in anything a client, driver or supplier sees: externally the product is **Orbis by Covase**. Older text in this brief still says Covase Tools / Alan's Orbis and means the same things. **Earlier naming (Simon, 23 Nov 2026):** in chat, call this system **Covase Tools**. **ORBIS** on its own means a *separate* system and company Simon is developing with Alan, built on connected-car data — not this codebase. Simon sometimes calls Covase Tools "ORBIS" too, so keep the two clearly apart.
 
 **ORBIS by Covase** (= Covase Tools; formerly ORBIS-SON — Simon dropped that name and the Roy Orbison sidebar picture on 3 Dec 2026. The Orbis partner ID `orbis-son` in the DVLA Edge Functions and the consent version label `orbis-son-2026-12-v1` are identifiers agreed with Alan / stored on records, so they stay) is Covase Ltd's internal fleet-management platform: short-hire bookings, CRM, vehicle movements (logistics), accident claims (FMG), fines & penalties, invoicing. Goal: fully detach from Dynamics 365 within months. Built and maintained conversationally with Claude; Simon Homer is the owner/operator and the only person who pushes deploys.
 
