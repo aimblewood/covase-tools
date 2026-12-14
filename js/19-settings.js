@@ -16,6 +16,7 @@ lsInjectView('view-settings',`
 const SET_KEY_FIELDS=[
   ['idealpc_key','Ideal Postcodes key','Finds addresses from a postcode (📮 Find addresses). Starts ak_…','password'],
   ['ors_api_key','OpenRouteService key','Works out mileage and draws the journey map route.','password'],
+  ['mapbox_key','Mapbox key','Draws a connected car\'s last known location on a map. The public kind, starting pk.…','password'],
   ['tile_url','Map style address','Leave blank for the standard OpenStreetMap map. Only change this if you\'ve signed up to another map provider.','text'],
   ['tile_attribution','Map credit line','Shown in the corner of the map. Most providers require it.','text']
 ];

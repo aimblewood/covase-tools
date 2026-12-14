@@ -2034,6 +2034,33 @@ body.sl-open #ask-fab{display:none}
 @media(max-width:700px){.cx-pick-row{grid-template-columns:repeat(2,1fr)}}
 .cx-map{font-size:11px;font-weight:600;color:var(--tl-green-t,#3d7a00);color:#0a8f86;margin-left:6px;text-decoration:none;border-bottom:1px solid rgba(3,211,198,.5)}
 .cx-map:hover{border-bottom-color:#0a8f86}
+/* Last known location on a map (38-vehicle-map.js) */
+.cxm-slot{position:relative;height:300px;border-radius:16px;overflow:hidden;border:1px solid var(--n200);background:#f1f2f8;box-shadow:var(--shadow)}
+.cxm-box{position:absolute;inset:0}.cxm-box.night{background:#1d1b47}
+.cxm-box .cxm-map{position:absolute;inset:0;width:100%;height:100%}
+.cxm-card{position:absolute;left:14px;top:14px;z-index:2;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--n100);border-radius:12px;padding:10px 14px 11px;box-shadow:0 6px 20px rgba(12,11,42,.16);pointer-events:auto}
+.cxm-l{font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--n400);margin-bottom:3px}
+.cxm-t{font-family:var(--font-head);font-weight:600;font-size:15px;color:var(--n800)}.cxm-a{font-size:12px;color:var(--n600);margin-top:2px}
+.cxm-box.night .cxm-card{background:rgba(23,22,60,.86);border-color:rgba(3,211,198,.28)}.cxm-box.night .cxm-l{color:rgba(255,255,255,.5)}.cxm-box.night .cxm-t{color:#fff}.cxm-box.night .cxm-a{color:rgba(255,255,255,.7)}
+.cxm-ctl{position:absolute;right:14px;top:14px;z-index:2;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.cxm-sw,.cxm-zoom{display:flex;background:#fff;border:1px solid var(--n200);border-radius:9px;overflow:hidden;box-shadow:0 2px 8px rgba(12,11,42,.1)}
+.cxm-zoom{flex-direction:column}
+.cxm-ctl button{border:0;background:none;font:600 11.5px var(--font-body);color:var(--n500);padding:6px 10px;cursor:pointer;min-height:0}
+.cxm-zoom button{width:32px;height:31px;padding:0;font-size:17px;line-height:1;color:var(--n700)}.cxm-zoom button+button{border-top:1px solid var(--n100)}
+.cxm-sw button.on{background:var(--indigo);color:#fff}
+.cxm-box.night .cxm-sw,.cxm-box.night .cxm-zoom{background:rgba(23,22,60,.86);border-color:rgba(255,255,255,.12)}.cxm-box.night .cxm-ctl button{color:rgba(255,255,255,.6)}.cxm-box.night .cxm-zoom button{color:#fff}.cxm-box.night .cxm-zoom button+button{border-top-color:rgba(255,255,255,.12)}
+.cxm-box.night .cxm-sw button.on{background:var(--covase);color:#17163c}
+.cxm-msg{display:none;position:absolute;inset:0;z-index:1;align-items:center;justify-content:center;text-align:center;padding:20px;font-size:13px;color:var(--n500)}
+.cxm-box.err .cxm-msg{display:flex}.cxm-box.err .cxm-map,.cxm-box.err .cxm-ctl{display:none}.cxm-box.night.err .cxm-msg{color:rgba(255,255,255,.7)}
+.cxm-pin{position:relative;width:30px;height:30px}
+.cxm-glow{position:absolute;left:50%;top:50%;width:108px;height:108px;margin:-54px 0 0 -54px;border-radius:50%;background:radial-gradient(circle,rgba(3,211,198,.34),rgba(3,211,198,.04) 70%,transparent 71%);pointer-events:none}
+.cxm-wedge{position:absolute;left:50%;top:50%;width:0;height:0;margin:-30px 0 0 -9px;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:15px solid var(--covase);transform-origin:9px 30px;opacity:.9}
+.cxm-disc{position:absolute;inset:0;border-radius:50%;background:var(--indigo);border:2px solid #fff;box-shadow:0 3px 8px rgba(12,11,42,.3)}
+.cxm-disc svg{position:absolute;inset:-2px;width:30px;height:30px}.cxm-disc .b{fill:var(--covase)}
+.cxm-box.night .cxm-disc{background:#17163c;border-color:var(--covase);box-shadow:0 3px 10px rgba(0,0,0,.6)}
+.cxm-pin.stale .cxm-glow{background:radial-gradient(circle,rgba(146,148,168,.3),rgba(146,148,168,.04) 70%,transparent 71%)}.cxm-pin.stale .cxm-wedge{border-bottom-color:var(--n400)}.cxm-pin.stale .cxm-disc .b{fill:var(--n300)}.cxm-box.night .cxm-pin.stale .cxm-disc{border-color:var(--n400)}
+.cxm-under{display:flex;justify-content:space-between;gap:12px;margin:9px 0 4px;font-size:12.5px;color:var(--n500)}
+@media(max-width:700px){.cxm-slot{height:230px}.cxm-under{flex-direction:column;gap:4px}}
 .cx-note{font-size:11px;font-weight:400;color:var(--n400);margin-left:6px}
 .cx-foot{font-size:11px;color:var(--n400);margin-bottom:10px}
 .cx-state.on{border-color:var(--covase)}
