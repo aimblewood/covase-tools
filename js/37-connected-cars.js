@@ -54,18 +54,46 @@ function cxLatest(rows){
 // ── The mark: "this came from the car" ──
 // One teal body on a faint ring.  Grey once the reading is more than a week old.
 const CX_STALE_DAYS=7;
-const CX_GLYPH='<svg viewBox="0 0 16 16" aria-hidden="true"><circle class="cx-ring" cx="8" cy="8" r="5.4"/><g class="cx-orb"><circle class="cx-body" cx="8" cy="2.6" r="2.1"/></g></svg>';
-function cxMark(tip,stale){return `<span class="cx-live${stale?' stale':''}" tabindex="0" role="img" aria-label="${esc(tip)}" data-cx-tip="${esc(tip)}">${CX_GLYPH}</span>`;}
-function cxCue(r){
-  if(!r||r.source!=='car')return '';
+// Five marks to choose from (Settings → Your account), kept per computer in localStorage covase_cx_mark:
+// ring (the standard one), signal, thread, edge, spark.  Thread and edge are drawn on the figure itself, so the
+// figure's html is passed in as `inner`; the other three follow it.  A mark beside a figure plays its movement
+// once when it is drawn (`anim`), one after another; marks on fleet cards only move on hover.
+const CX_MARKS=[['ring','Ring','A slow orbit, like the ORBIS O'],['signal','Signal','Two arcs ripple out'],['thread','Thread','A glint runs along the line'],['edge','Edge','Light fills a slim edge'],['spark','Spark','One slow breath']];
+const CX_GLYPHS={
+  ring:'<svg viewBox="0 0 16 16" aria-hidden="true"><circle class="cx-ring" cx="8" cy="8" r="5.4"/><g class="cx-orb"><circle class="cx-body" cx="8" cy="2.6" r="2.1"/></g></svg>',
+  signal:'<svg viewBox="0 0 16 16" aria-hidden="true"><circle class="cx-body" cx="4" cy="12" r="2.2"/><path class="cx-arc cx-a1" d="M4 6.6a5.4 5.4 0 0 1 5.4 5.4"/><path class="cx-arc cx-a2" d="M4 2.4a9.6 9.6 0 0 1 9.6 9.6"/></svg>'
+};
+function cxStyle(){let k='';try{k=localStorage.getItem('covase_cx_mark')||'';}catch(e){}return CX_MARKS.some(m=>m[0]===k)?k:'ring';}
+let cxSeq=0,cxSeqT=null;
+function cxMark(tip,stale,inner,anim,style){
+  const k=style||cxStyle(),has=inner!=null&&inner!=='';
+  let d='';
+  if(anim&&!stale){d=` style="--cx-d:${(Math.min(cxSeq++,10)*0.16).toFixed(2)}s"`;if(!cxSeqT)cxSeqT=setTimeout(()=>{cxSeq=0;cxSeqT=null;},0);}
+  const at=`class="cx-live cx-${k}${stale?' stale':''}${anim&&!stale?' in':''}${has?'':' bare'}" tabindex="0" role="img" aria-label="${esc(tip)}" data-cx-tip="${esc(tip)}"${d}`;
+  if(k==='thread'||k==='edge')return `<span ${at}>${has?`<span class="cx-in" role="presentation">${inner}</span>`:''}</span>`;
+  return (has?inner:'')+`<span ${at}>${CX_GLYPHS[k]||''}</span>`;
+}
+function cxCue(r,inner){
+  if(!r||r.source!=='car')return inner||'';
   const old=(Date.now()-new Date(r.taken_at).getTime())/864e5>CX_STALE_DAYS;
-  return cxMark('From the car · '+cxWhen(r.taken_at)+(old?' · '+cxAgo(r.taken_at):''),old);
+  return cxMark('From the car · '+cxWhen(r.taken_at)+(old?' · '+cxAgo(r.taken_at):''),old,inner,true);
 }
 // On a fleet card and beside the record's title.
-function cxBadge(v){
-  if(!v||!v.connected_car)return '';
+function cxBadge(v,inner){
+  if(!v||!v.connected_car)return inner||'';
   const heard=(v.connected_info||{}).last_heard_at;
-  return cxMark(heard?'Connected · last heard '+cxWhen(heard):'Connected car',heard?(Date.now()-new Date(heard).getTime())/864e5>CX_STALE_DAYS:false);
+  return cxMark(heard?'Connected · last heard '+cxWhen(heard):'Connected car',heard?(Date.now()-new Date(heard).getTime())/864e5>CX_STALE_DAYS:false,inner);
+}
+// The picker in Settings.
+function cxPickerHtml(){
+  const cur=cxStyle();
+  return `<div class="cx-pick" id="cx-pick"><div class="cx-pick-h"><strong>Connected car mark</strong><span>How figures that came from the car are marked for you on this computer. Hover one to see it move.</span></div><div class="cx-pick-row">${CX_MARKS.map(m=>`<button type="button" class="cx-opt${m[0]===cur?' on':''}" onclick="cxSetStyle('${m[0]}')"><span class="cx-opt-fig">${cxMark('From the car',false,'18,462',true,m[0])}</span><strong>${m[1]}</strong><span>${m[2]}</span></button>`).join('')}</div></div>`;
+}
+function cxSetStyle(k){
+  try{localStorage.setItem('covase_cx_mark',k);}catch(e){}
+  const el=document.getElementById('cx-pick');if(el)el.outerHTML=cxPickerHtml();
+  try{if(typeof vrId!=='undefined'&&vrId&&typeof renderVehicleRecord==='function')renderVehicleRecord();if(typeof renderFleet==='function'&&document.getElementById('view-fleet'))renderFleet();}catch(e){}
+  toast('Mark changed to '+(CX_MARKS.find(m=>m[0]===k)||[])[1],'success');
 }
 const cxField=(l,html)=>`<div class="detail-field"><div class="detail-label">${esc(l)}</div><div class="detail-val">${html}</div></div>`;
 // The newest mileage we hold, whichever way it arrived: the car's own reading or the mileage log.
@@ -73,25 +101,25 @@ function cxMileage(){
   const car=cxLatest(vrData.readings||[]).find(r=>r.data_point==='odometer'&&r.value_num!=null);
   const log=(vrData.miles||[])[0];
   const carDay=car?String(car.taken_at).slice(0,10):'';
-  if(car&&(!log||log.source==='orbis'||String(log.reading_date)<=carDay))return {miles:Math.round(Number(car.value_num)),cue:cxCue(car)};
-  if(log)return {miles:Number(log.odometer),cue:'',note:fmtUK(log.reading_date)};
+  if(car&&(!log||log.source==='orbis'||String(log.reading_date)<=carDay))return {miles:Math.round(Number(car.value_num)),car:car};
+  if(log)return {miles:Number(log.odometer),note:fmtUK(log.reading_date)};
   return null;
 }
 // Fields for the record's Summary: the regular figures, marked when the car supplied them.
 function cxSummaryFields(v){
   const L={};cxLatest(vrData.readings||[]).forEach(r=>{L[r.data_point]=r;});
   const out=[],m=cxMileage();
-  out.push(cxField('Mileage',m?`${m.miles.toLocaleString('en-GB')} miles${m.cue}${m.note?` <span class="cx-note">${esc(m.note)}</span>`:''}`:'—'));
-  ['battery_level','fuel_level','estimated_range'].forEach(k=>{if(L[k])out.push(cxField(cxLabel(k),esc(cxValue(L[k]))+cxCue(L[k])));});
+  out.push(cxField('Mileage',m?`${cxCue(m.car,m.miles.toLocaleString('en-GB')+' miles')}${m.note?` <span class="cx-note">${esc(m.note)}</span>`:''}`:'—'));
+  ['battery_level','fuel_level','estimated_range'].forEach(k=>{if(L[k])out.push(cxField(cxLabel(k),cxCue(L[k],esc(cxValue(L[k])))));});
   const sd=L.service_due_distance,st=L.service_due_days;
-  if(sd||st)out.push(cxField('Service due in',[sd&&esc(cxValue(sd)),st&&esc(cxValue(st))].filter(Boolean).join(' or ')+cxCue(sd||st)));
-  if(L.warning_lights)out.push(cxField('Warning lights',esc(cxValue(L.warning_lights))+cxCue(L.warning_lights)));
+  if(sd||st)out.push(cxField('Service due in',cxCue(sd||st,[sd&&esc(cxValue(sd)),st&&esc(cxValue(st))].filter(Boolean).join(' or '))));
+  if(L.warning_lights)out.push(cxField('Warning lights',cxCue(L.warning_lights,esc(cxValue(L.warning_lights)))));
   return out.join('');
 }
 // Mileage log: a row the car supplied carries the mark instead of a source word.
 const CX_MILE_SRC={manual:'Entered here',driver:'From the driver',mot:'MOT record',service:'Service / repair',invoice:'Invoice',handover:'Handover',movement:'Movement',hire:'Hire'};
-function cxMileSource(m){return m.source==='orbis'?'From the car'+cxMark('From the car'+(m.notes?'':'')+' · '+fmtUK(m.reading_date),false):esc(CX_MILE_SRC[m.source]||m.source||'');}
-function cxMileCue(){const m=(vrData.miles||[])[0];return m&&m.source==='orbis'?cxMark('From the car · '+fmtUK(m.reading_date),false):'';}
+function cxMileSource(m){return m.source==='orbis'?cxMark('From the car · '+fmtUK(m.reading_date),false,'From the car'):esc(CX_MILE_SRC[m.source]||m.source||'');}
+function cxMileCue(inner){const m=(vrData.miles||[])[0];return m&&m.source==='orbis'?cxMark('From the car · '+fmtUK(m.reading_date),false,inner,true):(inner||'');}
 
 // ── Talking to the server function ──
 async function cxFn(body){
@@ -145,7 +173,7 @@ if(typeof VR_TABS!=='undefined'&&!VR_TABS.some(t=>t[0]==='connected')){
     const state=v.connected_car
       ?`<strong>Connected.</strong> ${info.last_heard_at?`Last heard from the car ${esc(cxWhen(info.last_heard_at))} (${esc(cxAgo(info.last_heard_at))}).`:(info.how==='hand'?`Marked by hand${info.marked_by?' by '+esc(info.marked_by):''}; nothing has been read from the car yet.`:'Nothing has been read from the car yet.')}${info.checked_at?` <span class="cx-note">Checked ${esc(cxAgo(info.checked_at))}</span>`:''}`
       :'<strong>Not connected.</strong> Figures on this vehicle are the ones typed in.';
-    const tbl=(list)=>`<table class="ls-table"><tr><th>What</th><th>Value</th><th>When the car said it</th></tr>${list.map(r=>`<tr><td>${esc(cxLabel(r.data_point))}</td><td><strong>${esc(cxValue(r))}</strong>${r.source==='car'?cxCue(r):` <span class="cx-warn">${esc(cxSource(r.source))}</span>`}</td><td>${esc(cxWhen(r.taken_at))}</td></tr>`).join('')}</table>`;
+    const tbl=(list)=>`<table class="ls-table"><tr><th>What</th><th>Value</th><th>When the car said it</th></tr>${list.map(r=>`<tr><td>${esc(cxLabel(r.data_point))}</td><td>${r.source==='car'?cxCue(r,`<strong>${esc(cxValue(r))}</strong>`):`<strong>${esc(cxValue(r))}</strong> <span class="cx-warn">${esc(cxSource(r.source))}</span>`}</td><td>${esc(cxWhen(r.taken_at))}</td></tr>`).join('')}</table>`;
     return `<div class="notes-box cx-state${v.connected_car?' on':''}">${v.connected_car?cxBadge(v)+' ':''}${state}
         <div class="action-row" style="margin-top:8px"><button class="btn btn-recharge" ${canAsk&&!busy?'':'disabled'} onclick="cxRefresh('${esc(v.id)}')">${busy?'Checking…':'Refresh'}</button>
           <button class="btn btn-edit" onclick="cxSetConnected('${esc(v.id)}',${v.connected_car?'false':'true'})">${v.connected_car?'Mark as not connected':'Mark as connected'}</button></div>
@@ -300,7 +328,7 @@ function cxDraw(){
   const badge={new:'<span class="badge badge-active">New</span>',here:'<span class="badge badge-pending">Already here</span>',none:'<span class="badge badge-closed">Not found</span>',many:'<span class="badge badge-closed">Skipped</span>',done:'<span class="badge badge-active">Done</span>',fail:'<span class="badge badge-closed">Failed</span>'};
   el.innerHTML=`<table class="ls-table cx-table"><tr><th></th><th>Registration</th><th>Car</th><th>Client</th><th>Driver</th><th>VIN</th><th></th><th>Notes</th></tr>${cxRows.map((r,i)=>{
     const h=r.hit||{},can=r.state==='new'||r.state==='here';
-    return `<tr><td>${can?`<input type="checkbox" ${r.tick?'checked':''} onchange="cxRows[${i}].tick=this.checked;cxFoot()">`:''}</td><td><strong>${esc(h.reg||r.reg)}</strong>${r.cx?cxMark('Connected'+(r.cx.last_heard_at?' · last heard '+cxWhen(r.cx.last_heard_at):''),false):''}</td><td>${esc(h.makeModel||'')}</td><td>${esc(r.acc?r.acc.company_name:(h.accountName||''))}</td><td>${esc(h.driverName||'')}</td><td>${esc(typeof vinClean==='function'?(vinClean(h.chassis)||''):(h.chassis||''))}</td><td>${badge[r.state]||''}</td><td>${r.note?`<span class="cx-warn">${esc(r.note)}</span>`:''}</td></tr>`;}).join('')}</table>
+    return `<tr><td>${can?`<input type="checkbox" ${r.tick?'checked':''} onchange="cxRows[${i}].tick=this.checked;cxFoot()">`:''}</td><td>${r.cx?cxMark('Connected'+(r.cx.last_heard_at?' · last heard '+cxWhen(r.cx.last_heard_at):''),false,`<strong>${esc(h.reg||r.reg)}</strong>`):`<strong>${esc(h.reg||r.reg)}</strong>`}</td><td>${esc(h.makeModel||'')}</td><td>${esc(r.acc?r.acc.company_name:(h.accountName||''))}</td><td>${esc(h.driverName||'')}</td><td>${esc(typeof vinClean==='function'?(vinClean(h.chassis)||''):(h.chassis||''))}</td><td>${badge[r.state]||''}</td><td>${r.note?`<span class="cx-warn">${esc(r.note)}</span>`:''}</td></tr>`;}).join('')}</table>
     <div style="font-size:11px;color:var(--n400)">Cars Dynamics does not have as On Fleet start unticked. Tick one to bring it in anyway.</div>`;
   cxFoot();
 }
