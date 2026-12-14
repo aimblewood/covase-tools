@@ -123,7 +123,12 @@ async function orgFor(sb: any, accountId: string): Promise<number> {
   const ps: any[] = Array.isArray(data?.value) ? data.value : [];
   const hits = ps.filter((p) => p.account_id === accountId && Number(p.orbis_organisation_id) > 0);
   const ids = [...new Set(hits.map((p) => Number(p.orbis_organisation_id)))];
-  return ids.length === 1 ? ids[0] : 0;
+  if (ids.length === 1) return ids[0];
+  if (ids.length > 1) return 0;
+  // clients with no onboarding policy: covase_config orbis_organisations {account id: organisation number}
+  const { data: m } = await sb.from("covase_config").select("value").eq("key", "orbis_organisations").maybeSingle();
+  const n = Number(m?.value?.[accountId]);
+  return Number.isInteger(n) && n > 0 ? n : 0;
 }
 
 Deno.serve(async (req) => {
