@@ -1272,9 +1272,9 @@ The funder's two addresses come from the funder's account, under **Other address
 2. The projection shows **Latest**, **Average** (miles a year), **Projected at end** of the term, **Allowance**, **Position** (percentage over or under) and **Excess cost**. A warning appears when it is heading more than 10% over or under.
 
 ### Connected cars and the Connection tab
-Some cars report their own figures. On a connected car those figures simply appear where the ordinary ones do, with a small ring mark beside them.
+Some cars report their own figures. On a connected car those figures simply appear where the ordinary ones do, with a small mark beside them (a ring, unless you have chosen another in Settings).
 1. On the **Summary** tab a connected car shows its Mileage, and when the car sends them its Battery or Fuel, Range, Service due in and Warning lights. On the **Mileage** tab the car's own readings sit in the log as From the car, and count towards the projection like any other reading.
-2. The small ring mark beside a figure means it came from the car itself. Rest the pointer on it (or tap it) to see when the car said it. The mark turns grey when the reading is more than a week old. The same mark beside the registration means the car is connected.
+2. The small mark beside a figure means it came from the car itself. It is a ring that turns slowly unless you have picked a different one: open **Settings** and look for **Connected car mark** under **Your account**. Rest the pointer on it (or tap it) to see when the car said it. The mark turns grey when the reading is more than a week old. The same mark beside the registration means the car is connected.
 3. Opening a connected car's record brings its figures up to date on its own, at most every half hour. A parked car can go hours or days without sending anything, so the time on the mark is when the car last said it, not when you looked.
 4. The **Connection** tab holds the rest: whether the car is connected, when it was last heard from, its **VIN**, and under **Everything the car reports** the newest value of each thing the car sends with the time the car said it. **Show every reading** lists the earlier ones too.
 5. Press **Refresh** on the **Connection** tab to look for newer figures straight away. If it cannot, the reason is shown under the buttons, for example that connected-car data has not been switched on for that client yet.
@@ -1382,7 +1382,7 @@ about: How to use the lease fleet board: find a vehicle, move it to the next sta
 1. Type in the search box — it looks at registration, client, driver and make / model.
 2. The board normally shows only vehicles still on order (the columns up to **Order complete**). Press **Show on fleet & off hire** to add those two columns; press it again to hide them.
 3. A vehicle with no registration yet shows as **Reg TBC**. Cancelled vehicles are not shown.
-4. A small ring mark beside the registration means the car is connected and reports its own figures; rest the pointer on it to see when it was last heard from. Press **Connected cars only** to see just those; press it again for all of them.
+4. A small mark beside the registration (a ring, unless you chose another in Settings) means the car is connected and reports its own figures; rest the pointer on it to see when it was last heard from. Press **Connected cars only** to see just those; press it again for all of them.
 
 ### Bring cars in from Dynamics
 Fleet cars that are still only in Dynamics can be brought in a few at a time.
@@ -1392,7 +1392,7 @@ Fleet cars that are still only in Dynamics can be brought in a few at a time.
 4. Cars that Dynamics does not have as On Fleet start unticked; tick one to bring it in anyway. The Notes column says when a client is not linked to an account here or the VIN is missing.
 5. Press the **Bring in** button. Tick **Mark them as connected** first only for connected cars that were not recognised on their own.
 
-For connected cars, choose the **Client** at the top first. Then you can paste VINs instead of registrations, or press **Add this client’s connected cars** to put every connected car not yet here into the box (60 at a time). A connected car is shown with the ring mark, is marked as connected when it comes in, and has its first figures fetched straight away. A connected car that Dynamics does not have still comes in, with only its make, model and VIN.
+For connected cars, choose the **Client** at the top first. Then you can paste VINs instead of registrations, or press **Add this client’s connected cars** to put every connected car not yet here into the box (60 at a time). A connected car is shown with the mark, is marked as connected when it comes in, and has its first figures fetched straight away. A connected car that Dynamics does not have still comes in, with only its make, model and VIN.
 
 A car that is On Fleet in Dynamics arrives in the **On fleet** column, so press **Show on fleet & off hire** to see it. The driver is added to Contacts if they are not there already. Nothing is changed in Dynamics.
 
@@ -1792,7 +1792,7 @@ Settings holds the wording and lists the system works from. Press **Settings** a
 - **Reply agents**: **Hire reply agent** and **Movement reply agent**, the instructions the email assistants follow when reading supplier replies.
 - **Set-up lists**: **Client onboarding policies** (if you can see Driver onboarding), **Funder rules** (if you can see CRM dashboard or Orders), **Tax tables, fuel and energy prices** (if you can see Choice lists) and **Dropdown lists** (admins only).
 - **Shared service keys** (admins only): details for the outside services the system uses, saved once and shared with every login.
-- **Your account**: **Change your password**, **Users** (admins only), **Sign out**.
+- **Your account**: **Change your password**, **Users** (admins only), **Sign out**, and **Connected car mark** for people who can open Lease fleet: five ways to mark figures that came from the car (**Ring**, **Signal**, **Thread**, **Edge**, **Spark**). Click one to choose it. The choice is kept on that computer only, and each mark moves briefly when a figure appears; the ring keeps turning slowly.
 
 ### Edit an email template
 1. Press the template's row.

@@ -52,7 +52,8 @@ async function loadSettings(){
    +setCard('Your account',`Signed in as <strong>${esc(me.full_name||me.email)}</strong> (${esc(me.email)})${admin?' · admin':''}.`,
       setBtn('🔒','Change your password','Choose a new password for your login.','openChangePassword()')
      +(admin?setBtn('👥','Users','Invite people and choose what they can use.',"showView('users')"):'')
-     +setBtn('↩','Sign out','Sign out on this computer.','covaseSignOut()'));
+     +setBtn('↩','Sign out','Sign out on this computer.','covaseSignOut()')
+     +(typeof cxPickerHtml==='function'&&covaseCanSee('fleet')?cxPickerHtml():''));
   if(admin)loadSettingsKeys();
 }
 
