@@ -155,6 +155,7 @@ function renderVehicleRecord(){
   document.getElementById('vr-stagebar').innerHTML=LEASE_STAGES.map(([k,l],i)=>`<button class="ls-step${i<idx?' done':i===idx?' cur':''}" onclick="if(confirm('Move to ${esc(l)}?'))vehicleSetStage('${esc(v.id)}','${k}')">${esc(l)}</button>`).join('')+(v.lease_stage?'':'<div style="font-size:11px;color:var(--n400);margin-top:4px">Stage worked out from the dates — click a stage to set it.</div>');
   document.getElementById('vr-tabs').innerHTML=VR_TABS.map(([k,l])=>`<button class="seg-btn${vrTab===k?' active':''}" onclick="vrTab='${k}';renderVehicleRecord()">${esc(l)}</button>`).join('');
   document.getElementById('vr-body').innerHTML=(VR_RENDER[vrTab]||VR_RENDER.summary)(v,st);
+  if(typeof cxMapMount==='function')cxMapMount();
 }
 const dv=(l,v)=>`<div class="detail-field"><div class="detail-label">${esc(l)}</div><div class="detail-val">${v==null||v===''?'—':esc(String(v))}</div></div>`;
 const VR_RENDER={
@@ -168,6 +169,7 @@ const VR_RENDER={
       ${typeof cxSummaryFields==='function'?cxSummaryFields(v):''}
       ${dv('Client',accName(v.account_id))}${dv('Driver',conName(v.driver_id))}${dv('Funder',accName(v.funder_id))}${dv('Dealer',accName(v.dealer_id))}
       ${dv('Funder quote no',v.funders_quote_no)}${dv('Lex 900 number',v.lex_900_number)}${dv('Expected delivery',fmtUK(v.expected_delivery_date))}${dv('Renewal',fmtUK(vehicleRenewal(v)))}</div>
+      ${typeof cxMapHtml==='function'?cxMapHtml(v):''}
       ${v.order_id?`<div class="action-row"><button class="btn btn-edit" onclick="closeVehicleRecord();showView('orders',document.querySelector('[data-view=orders]'));setTimeout(()=>openEditOrder('${esc(v.order_id)}'),400)">Open the order →</button></div>`:''}`;
   },
   financials(v){const s=leaseSums(v);return `<div class="financials-row">

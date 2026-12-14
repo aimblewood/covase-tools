@@ -121,7 +121,7 @@ function cxSummaryFields(v){
   const sd=L.service_due_distance,st=L.service_due_days;
   if(sd||st)out.push(cxField('Service due in',cxCue(sd||st,[sd&&esc(cxValue(sd)),st&&esc(cxValue(st))].filter(Boolean).join(' or '))));
   if(L.warning_lights)out.push(cxField('Warning lights',cxCue(L.warning_lights,esc(cxValue(L.warning_lights)))));
-  if(L.location)out.push(cxField('Last known location',cxCue(L.location,esc(cxValue(L.location)))+cxMapLink(L.location)));
+  if(L.location&&!(typeof cxMapOn==='function'&&cxMapOn()))out.push(cxField('Last known location',cxCue(L.location,esc(cxValue(L.location)))+cxMapLink(L.location)));
   return out.join('');
 }
 // Mileage log: a row the car supplied carries the mark instead of a source word.
