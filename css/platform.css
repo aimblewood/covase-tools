@@ -1728,6 +1728,10 @@ body.ask-open #ask-panel{display:flex}
 .supp-row .supp-x{height:36px;padding:0;margin-bottom:1px}
 .supp-row .supp-notes{grid-column:2 / 5}
 .supp-hint{font-size:11px;color:#8a90a2;padding:8px 0 2px}
+.supp-bill{grid-column:1 / -1;display:flex;align-items:center;gap:9px;flex-wrap:wrap;font-size:11.5px;color:#8a90a2}
+.sm-xin{width:92px;text-align:right}
+.sm-bill{background:var(--card);align-items:center}
+.sm-bill .btn-primary-modal,.sm-bill .btn{white-space:nowrap}
 @media(max-width:700px){.supp-row{grid-template-columns:1fr 1fr}.supp-row .supp-notes{grid-column:auto}.supp-row .supp-x{order:99;grid-column:1 / -1;justify-self:end;width:48px;height:40px}}
 
 /* Dropdown lists (Settings) */

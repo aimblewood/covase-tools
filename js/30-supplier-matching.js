@@ -244,8 +244,21 @@ function smHireSuppFor(h,x,claimed){
   const S=smSupps(h),m=x.l.match;let s=(m.supp&&S.find(q=>q.id===m.supp))||null;
   if(!s&&(m.part==='delivery'||m.part==='collection')){const re=m.part==='delivery'?/deliver/i:/collect/i,c=S.filter(q=>re.test(q.type||'')&&!claimed.has(q));
     s=c.find(q=>(q.type||'').toLowerCase()===m.part)||c[0]||null;}
+  // A charge this invoice put on the booking before — also when the invoice was deleted and the same PDF added
+  // again (14 Dec 2026: DAM0049340-1 was uploaded three times and its charges were added again each time).
+  if(!s){const no=smSrcNo(x.r),c=S.filter(q=>q.src&&!claimed.has(q)&&(q.src.inv===x.r.id||(no&&q.src.no===no)));
+    s=c.find(q=>q.src.line===x.l.id)||c.find(q=>smSame(parseFloat(q.cost_amount)||0,smNet(x.l)))||null;}
   return s;
 }
+// What a charge on a booking remembers about the supplier invoice it came from: supplier + invoice number.
+function smSrcNo(r){const n=String(r&&r.invoice_number||'').trim().toLowerCase();return n?siNorm(r.vendor)+'|'+n:'';}
+function smSrc(x){return {inv:x.r.id,line:x.l.id,no:smSrcNo(x.r)};}
+// Extra charges (damage, fuel, fines…) are billed on their own, from the supplier invoice window.
+// A row is "open" while the client has not been billed for it. smX = what he typed as the client's charge.
+let smX={};
+function smXOpen(r){return r.kind==='supp'&&r.extra&&!r.link&&!(r.supp&&r.supp.billed_elsewhere);}
+function smXCharge(r){return smX[r.key]!=null?smX[r.key]:(r.client!=null?r.client:r.theirs);}
+function smXSet(key,v){const n=billNum(v);if(String(v).trim()===''||!isFinite(n))delete smX[key];else smX[key]=billR2(n);smRender();if(typeof siNextRender==='function')siNextRender();}
 function smHireCheck(h){
   const all=smFor('hire',h.id),here=all.filter(x=>x.here),src=here.length?here:all,part=p=>src.filter(x=>x.l.match.part===p),rows=[],cost=billR2(Number(h.cost_per_day)||0);
   let dayCount=0,dayKnown=true;
@@ -263,7 +276,7 @@ function smHireCheck(h){
   src.filter(x=>['delivery','collection','extra'].includes(x.l.match.part)).forEach(x=>{
     const s=smHireSuppFor(h,x,claimed);if(s)claimed.add(s);const ours=s?billR2(parseFloat(s.cost_amount)||0):null,net=smNet(x.l);
     const link=s&&s.id?billLinks.find(l=>l.hire_id===h.id&&l.supp_id===s.id&&billLive(l.invoice_id)):null;
-    rows.push({key:'x:'+x.r.id+':'+x.l.id,kind:'supp',label:x.l.match.part==='delivery'?'Delivery':x.l.match.part==='collection'?'Collection':(smTidy(x.l.description)||'Other charge'),x,supp:s,ours,theirs:net,state:!s?'missing':smSame(ours,net)?'ok':'diff',link,
+    rows.push({key:'x:'+x.r.id+':'+x.l.id,kind:'supp',label:x.l.match.part==='delivery'?'Delivery':x.l.match.part==='collection'?'Collection':(smTidy(x.l.description)||'Other charge'),x,supp:s,ours,theirs:net,state:!s?'missing':smSame(ours,net)?'ok':'diff',link,extra:x.l.match.part==='extra',
       client:s?billR2((parseFloat(s.cost_amount)||0)+(parseFloat(s.upsell_amount)||0)):null});
   });
   const others=[...new Set(all.map(x=>x.r))].filter(r=>!all.some(x=>x.r===r&&x.here));
@@ -290,8 +303,14 @@ function smHireCard(id){
         <td>${smStateCell('hire',h.id,r,false)}${r.dayDiff?`<div class="warn">Supplier charged ${r.q} day${r.q===1?'':'s'}; by the booking this stretch is ${r.w.days}${r.end&&r.end.note?' ('+esc(r.end.note)+')':''}.</div>`:''}</td><td>${cl}</td></tr>`;
     }
     if(r.kind==='rft')return `<tr><td>RFT</td><td>${r.ours>0?smRate(r.ours)+' a day':'<span class="warn">none</span>'}</td><td>${r.per!=null?smRate(r.per)+' a day':'—'}<div class="sub">${fmtMoney(r.net)}</div></td><td>${smStateCell('hire',h.id,r,false)}</td><td><span class="sub">inside the day rate</span></td></tr>`;
+    if(smXOpen(r)&&h.billing_status!=='direct')return `<tr><td>${esc(r.label)}</td><td>${r.ours==null?'—':fmtMoney(r.ours)}</td><td>${fmtMoney(r.theirs)}</td><td>${r.state==='missing'?'<span class="sub">not on the booking yet</span>':r.state==='ok'?'<span class="sm-ok">On the booking</span>':'<span class="warn">'+fmtMoney(r.ours)+' on the booking — the supplier\'s figure will be used</span>'}</td>
+      <td><input class="br-in sm-xin" inputmode="decimal" title="What the client is charged for this, before VAT" value="${smXCharge(r).toFixed(2)}" onchange="smXSet('${esc(r.key)}',this.value)"><div class="sub">to charge the client · not billed yet</div></td></tr>`;
     return `<tr><td>${esc(r.label)}</td><td>${r.ours==null?'—':fmtMoney(r.ours)}</td><td>${fmtMoney(r.theirs)}</td><td>${smStateCell('hire',h.id,r,false)}</td><td>${r.link?'billed '+fmtMoney(r.link.amount)+' on '+smOnInvText([billInv(r.link.invoice_id)].filter(Boolean)):r.supp&&r.supp.billed_elsewhere?'<span class="sub">invoiced before</span>':r.client!=null?fmtMoney(r.client)+'<div class="sub">not billed yet</div>':'—'}${r.link&&r.state!=='ok'&&r.supp?'<div class="warn">already billed at the old figure</div>':''}</td></tr>`;
   }).join('')}</tbody></table>`;
+  const xo=h.billing_status==='direct'?[]:c.rows.filter(smXOpen);
+  if(xo.length){const tot=xo.reduce((s,r)=>s+smXCharge(r),0),cost=xo.reduce((s,r)=>s+r.theirs,0),dirty=xo.some(r=>!r.supp||!smSame(r.ours,r.theirs)||!smSame(r.client,smXCharge(r)));
+    html+=`<div class="sm-foot sm-bill"><span><strong>${xo.length===1?'This extra charge':'These '+xo.length+' extra charges'}</strong> can be billed to ${esc(h.customer||'the client')} now, on ${xo.length===1?'its':'their'} own: <strong>${fmtMoney(tot)}</strong> before VAT${smSame(tot,cost)?' (at cost — change the figure above to add a margin)':', '+fmtMoney(tot-cost)+(tot>cost?' over':' under')+' cost'}. The hire days are not touched. Press <strong>Create the client's invoice</strong> at the bottom.</span>
+      ${dirty?`<button type="button" class="btn btn-edit" ${smBusy?'disabled':''} title="Puts the charge on the booking at these figures without making an invoice. It is then offered in ${esc(smScreen())}." onclick="smBillExtras('${esc(h.id)}',true)">Put on the booking, bill later</button>`:''}</div>`;}
   html+=`<div class="sm-foot"><span>${t.sDays!=null?`Supplier has charged <strong>${t.sDays} day${t.sDays===1?'':'s'}</strong>${t.sTo?' up to '+fmtUK(t.sTo):''} over ${t.invoices.length} invoice${t.invoices.length===1?'':'s'}`:'Supplier\'s days are not all printed'}; the client has been billed <strong>${t.cDays} day${t.cDays===1?'':'s'}</strong>${t.cTo?' up to '+fmtUK(t.cTo):''}. Changing a rate here changes what is billed from now on — days already invoiced stay as they were.</span><button type="button" class="btn btn-edit" onclick="smGoBill('hire','${esc(h.id)}')">Open ${esc(smScreen())}</button></div></div>`;
   return html;
 }
@@ -351,7 +370,7 @@ async function smApply(kind,id,key){
       else{
         const S=smSupps(j).map(s=>Object.assign({},s)),x=r.x,at=r.supp?smSupps(j).indexOf(r.supp):-1,p=x.l.match.part;
         if(at>=0){S[at].cost_amount=r.theirs;if(!S[at].id)S[at].id=smNewSuppId();link={l:x.l,supp:S[at].id};}
-        else{const s={id:smNewSuppId(),type:p==='delivery'?'Delivery':p==='collection'?'Collection':'Other',notes:p==='extra'?(smTidy(x.l.description)||null):null,vat_status:x.l.vat_exempt?'outside_of_scope':'full',cost_amount:r.theirs,upsell_amount:0};
+        else{const s={id:smNewSuppId(),type:p==='delivery'?'Delivery':p==='collection'?'Collection':'Other',notes:p==='extra'?(smTidy(x.l.description)||null):null,vat_status:x.l.vat_exempt?'outside_of_scope':'full',cost_amount:r.theirs,upsell_amount:0,src:smSrc(x)};
           if(p==='extra'&&(x.l.period_from||x.r.invoice_date))s.date=x.l.period_from||x.r.invoice_date;S.push(s);link={l:x.l,supp:s.id};}
         body.supplementaries=S;said=r.label+' is on the booking at '+fmtMoney(r.theirs);
       }
@@ -419,6 +438,55 @@ async function smBillMoves(){
   }catch(e){toast('Could not create the draft — '+billErr(e),'error');}
   finally{smBusy=false;if(siEdit)siRenderLines();}
 }
+// Extra charges on a booking, billed to the client from here in one press (Simon, 14 Dec 2026). For each booking:
+// the charges go on the booking (cost = the supplier's figure, upsell = what he set above it), each remembering
+// this invoice so a second upload of the same PDF finds them, then one draft is made with those charges only.
+// id = one booking, or none for every booking this invoice has open extras on. later = booking only, no draft.
+async function smBillExtras(id,later){
+  if(smBusy||!siEdit)return;smBusy=true;siFoot();
+  try{
+    if(!(await siSave(!later&&siEdit.row.status!=='approved'?'approved':null,true)))return;
+    const targets=id?[id]:smNext(siEdit.row,siEdit.lines).hires.filter(x=>x.xopen).map(x=>x.h.id),made=[];let put=0;
+    for(const hid of targets){
+      const j=await smFresh('hire',hid);if(j.billing_status==='direct')continue;
+      const rows=smHireCheck(j).rows.filter(smXOpen);if(!rows.length)continue;
+      const was=smSupps(j),S=was.map(s=>Object.assign({},s)),want=[];
+      rows.forEach(r=>{
+        const x=r.x,charge=smXCharge(r);let s=r.supp?S[was.indexOf(r.supp)]:null;
+        if(!s){s={id:smNewSuppId(),type:'Other',notes:smTidy(x.l.description)||null,vat_status:x.l.vat_exempt?'outside_of_scope':'full'};const d=x.l.period_from||x.r.invoice_date;if(d)s.date=d;S.push(s);}
+        if(!s.id)s.id=smNewSuppId();
+        s.cost_amount=r.theirs;s.upsell_amount=billR2(charge-r.theirs);s.src=smSrc(x);
+        x.l.match.supp=s.id;want.push(s.id);delete smX[r.key];
+      });
+      await sbReq('covase_hires?id=eq.'+encodeURIComponent(hid),{method:'PATCH',body:{supplementaries:S,updated_at:new Date().toISOString()},prefer:'return=minimal'});
+      j.supplementaries=S;smSpread('hire',j);put+=want.length;
+      if(!later){const d=await brBillSupps(j,want);if(d)made.push(d);}
+    }
+    await siSave(null,true);                              // the lines now point at their charges on the booking
+    if(typeof updateBadges==='function')updateBadges();
+    if(later){toast(put?put+' charge'+(put===1?' is':'s are')+' on the booking — bill '+(put===1?'it':'them')+' from '+smScreen()+' when you are ready':'Nothing to add','success');return;}
+    if(!made.length){toast('Already on an invoice — nothing new was made','success');return;}
+    siClose();
+    if(made.length===1){toast('Draft invoice created — check it, then issue','success');billOpen(made[0]);}
+    else toast(made.length+' draft invoices created — find them under '+(typeof sbLabel==='function'?sbLabel('outgoing'):'Invoices')+' → Drafts','success');
+  }catch(e){toast('Could not bill the extra charges — '+billErr(e),'error');}
+  finally{smBusy=false;if(siEdit)siRenderLines();}
+}
+// Deleting a supplier invoice: the charges it put on bookings that no client has been billed for would be left
+// behind (and were added again when the PDF was uploaded again). Offer to take them off. Returns false to stop.
+async function smBeforeDelete(row){
+  try{await smLoad();}catch(e){return true;}
+  const hit=[];smHires.forEach(h=>{const n=smSupps(h).filter(s=>s.src&&s.src.inv===row.id&&!s.billed_elsewhere&&!(s.id&&billLinks.some(l=>l.hire_id===h.id&&l.supp_id===s.id&&billLive(l.invoice_id)))).length;if(n)hit.push({h,n});});
+  if(!hit.length)return true;
+  const n=hit.reduce((s,x)=>s+x.n,0);
+  if(!confirm('This invoice put '+n+' charge'+(n===1?'':'s')+' on '+hit.map(x=>x.h.job_ref||'a booking').join(', ')+' that the client has not been billed for.\n\nOK = take '+(n===1?'it':'them')+' off the booking too.\nCancel = leave '+(n===1?'it':'them')+' on the booking.'))return true;
+  for(const x of hit){
+    const j=await smFresh('hire',x.h.id),S=smSupps(j).filter(s=>!(s.src&&s.src.inv===row.id&&!s.billed_elsewhere&&!(s.id&&billLinks.some(l=>l.hire_id===j.id&&l.supp_id===s.id&&billLive(l.invoice_id)))));
+    await sbReq('covase_hires?id=eq.'+encodeURIComponent(j.id),{method:'PATCH',body:{supplementaries:S,updated_at:new Date().toISOString()},prefer:'return=minimal'});
+    j.supplementaries=S;smSpread('hire',j);
+  }
+  return true;
+}
 async function smOpenJob(kind,id){
   if(siEdit&&!(await siSave(null,true)))return;
   siClose();
@@ -456,16 +524,18 @@ function smNext(r,lines){
       if(!rebills.length&&!own)c.rows.forEach(q=>{if(q.state==='missing')q.lines.forEach(x=>{if(mine(x)&&!o.extra.includes(x.l))o.extra.push(x.l);});});
     }else{
       const h=smJob('hire',j.id);if(!h){o.gone++;return;}
-      const c=smHireCheck(h),t=c.tot,whole=!!(t.last&&t.cTo&&t.cTo>=t.last),direct=h.billing_status==='direct';let open=0,diffs=0;
+      const c=smHireCheck(h),t=c.tot,whole=!!(t.last&&t.cTo&&t.cTo>=t.last),direct=h.billing_status==='direct';let open=0,diffs=0,xopen=0;
       c.rows.forEach(q=>{
         if(q.kind==='rft'){if(q.state==='diff'||q.state==='missing')diffs++;return;}
         if(!mine(q.x))return;
-        if(q.state==='diff'||q.state==='missing'||q.dayDiff)diffs++;
+        const xo=smXOpen(q);                             // an extra still to bill: handled here, never a "difference"
+        if(!xo&&(q.state==='diff'||q.state==='missing'||q.dayDiff))diffs++;
+        if(xo){open++;xopen++;return;}
         if(q.kind==='days'){if(q.cd)q.cd.invs.forEach(addInv);if(!(q.w?(q.cd&&q.cd.days>=q.w.days):whole))open++;}
         else if(q.link)addInv(billInv(q.link.invoice_id));
         else if(!(q.supp&&q.supp.billed_elsewhere))open++;
       });
-      o.hires.push({h,c,open:direct?0:open,diffs,direct});
+      o.hires.push({h,c,open:direct?0:open,xopen:direct?0:xopen,diffs,direct});
     }
   });
   if(!rebills.length&&!own){
@@ -474,7 +544,7 @@ function smNext(r,lines){
     o.looseAll=!valued.length&&!jobs.length&&Number(r.subtotal)>0;
   }
   const drafts=o.invs.filter(i=>i.status==='draft');
-  o.code=o.moves.length?'move':o.hires.some(x=>x.open)?'hire':o.extra.length?'extra':(o.loose.length||o.looseAll)?'rebill':drafts.length?'draft':o.invs.length?'billed':own?'own':'none';
+  o.code=o.moves.length?'move':o.hires.some(x=>x.open>x.xopen)?'hire':o.hires.some(x=>x.xopen)?'hx':o.extra.length?'extra':(o.loose.length||o.looseAll)?'rebill':drafts.length?'draft':o.invs.length?'billed':own?'own':'none';
   return o;
 }
 // The same thing in words, at the top of the supplier invoice window.
@@ -483,12 +553,13 @@ function smNextHtml(n){
   const r=siEdit.row,P=n=>n===1?'':'s',sum=ls=>fmtMoney(ls.reduce((s,l)=>s+smNet(l),0)),job=(kind,j)=>`<strong>${esc(j.job_ref||(kind==='hire'?'The booking':'The movement'))}</strong>${j.customer?' for '+esc(j.customer):''}`;
   const inv=list=>list.map(i=>`<a href="#" onclick="event.preventDefault();siGoInvoice('${i.id}')">${i.status==='draft'?'a draft invoice':'invoice '+esc(billNo(i))}</a>${i.bill_to_name?' to '+esc(i.bill_to_name):''}`).join(', ');
   const also=!siEdit.rebill&&n.code!=='rebill'&&n.code!=='extra'&&n.code!=='wait'&&!(n.code==='own'&&!n.jobs.length)?` <a href="#" class="si-next-alt" onclick="event.preventDefault();siRebillToggle()">Rebill lines to a client by hand</a>`:'';
-  const appr=r.status!=='approved'&&['move','hire','extra','rebill'].includes(n.code)?' The button also approves this invoice.':'';
+  const appr=r.status!=='approved'&&['move','hire','hx','extra','rebill'].includes(n.code)?' The button also approves this invoice.':'';
   let cls='todo',t='';
   switch(n.code){
     case 'wait':cls='';t='Looking up the jobs this invoice is matched to…';break;
     case 'own':cls='';t=`Our own cost — nothing to bill to a client. <a href="#" onclick="event.preventDefault();siNoRebill(false)">It does need billing</a>`;break;
     case 'move':t=n.moves.map(x=>`${job('movement',x.m)} has not been billed to the client yet. ${x.diffs?`<span class="warn">The supplier's figures and the job differ in ${x.diffs} place${P(x.diffs)} — check “Jobs on the system” below first.</span>`:'Everything the supplier charged is on the job.'}${x.before?' It is still at '+esc(smStatus('movement',x.m))+' and will be moved on to Awaiting invoice.':''}`).join('<br>')+` <strong>Create the client's invoice</strong> makes the draft and opens it.`;break;
+    case 'hx':t=n.hires.filter(x=>x.xopen).map(x=>{const xs=x.c.rows.filter(smXOpen);return `${job('hire',x.h)}${x.h.driver?' ('+esc(x.h.driver)+')':''}: ${xs.length===1?'an extra charge':xs.length+' extra charges'} the client has not been billed for — ${esc(xs.map(q=>q.label).join(', '))} (${fmtMoney(xs.reduce((s,q)=>s+q.theirs,0))} from the supplier).`;}).join('<br>')+` <strong>Create the client's invoice</strong> puts ${n.hires.reduce((s,x)=>s+x.xopen,0)===1?'it':'them'} on the booking and on a draft of ${n.hires.reduce((s,x)=>s+x.xopen,0)===1?'its':'their'} own. The hire days are not touched. To add a margin first, change the client's figure under “Jobs on the system” below.`;break;
     case 'hire':t=n.hires.filter(x=>x.open).map(x=>{const q=x.c.tot;return `${job('hire',x.h)}${x.h.driver?' ('+esc(x.h.driver)+')':''}: the client has ${q.cTo?'been billed to '+fmtUK(q.cTo):'not been billed yet'}${q.sTo?'; the supplier has invoiced to '+fmtUK(q.sTo):''}. ${x.diffs?`<span class="warn">The supplier's figures and the booking differ in ${x.diffs} place${P(x.diffs)} — check “Jobs on the system” below first.</span> `:''}`;}).join('<br>')+`What is left goes on the client's next hire invoice, made from <strong>${esc(smScreen())}</strong>.`;break;
     case 'extra':t=`The job is already on ${inv(n.invs.filter(i=>!n.rebills.includes(i)))||'a client invoice'}, but the supplier has charged ${sum(n.extra)} the client was not billed for: ${esc(n.extra.map(l=>smTidy(l.description)||'a charge').join(', '))}. <strong>Bill the extra to the client</strong> puts ${n.extra.length===1?'it':'them'} on a new draft.`;break;
     case 'rebill':t=n.jobs.length?`${n.loose.length} line${P(n.loose.length)} (${sum(n.loose)}) ${n.loose.length===1?'is':'are'} not for a booking or movement. Rebill ${n.loose.length===1?'it':'them'} to a client, or mark the invoice as our own cost.`:'This is not matched to a booking or movement. Either rebill it to a client, or mark it as our own cost if nobody is to be billed.';break;
