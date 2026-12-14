@@ -899,12 +899,24 @@ async function lookupPafAddresses(prefix){
       res.innerHTML='<div class="lookup-status">Postcode not found'+(sug.length?' — did you mean '+sug.map(esc).join(', ')+'?':'')+'</div>';
       return;
     }
-    if(!r.ok)throw new Error(j.message||('HTTP '+r.status));
+    if(!r.ok){res.innerHTML='<div class="lookup-status">⚠ '+esc(pafProblem(j.code,r.status))+'</div>';return;}
     const list=j.result||[];
     if(!list.length){res.innerHTML='<div class="lookup-status">No addresses for that postcode</div>';return;}
     window['_pafAddr_'+prefix]=list;
     res.innerHTML=list.map((a,i)=>'<div class="lookup-item" onclick="pickPafAddress(\''+prefix+'\','+i+')"><strong>'+esc([a.line_1,a.line_2].filter(Boolean).join(', '))+'</strong><div class="meta">'+esc([a.post_town,a.county,a.postcode].filter(Boolean).join(' · '))+'</div></div>').join('');
-  }catch(e){res.innerHTML='<div class="lookup-status">⚠ Lookup failed: '+esc(e.message)+'</div>';}
+  }catch(e){res.innerHTML='<div class="lookup-status">⚠ '+esc(pafProblem(0,0))+'</div>';}
+}
+// Plain words for an Ideal Postcodes refusal (their own message is a code and a
+// docs link). 4020 = the paid lookup credit has run out, 4021 / 4022 = a daily
+// limit set on the key, 4010-4013 = the key itself is wrong or switched off.
+function pafProblem(code,status){
+  const tail=' Please type the address in for now.';
+  code=Number(code)||0;
+  if(code===4020)return 'Address lookup is unavailable: the Ideal Postcodes lookup credit has run out and needs topping up.'+tail;
+  if(code===4021||code===4022)return 'Address lookup has reached its limit for today.'+tail;
+  if((code>=4010&&code<=4013)||status===401)return 'Address lookup is unavailable: the Ideal Postcodes key is not being accepted. An admin can check it in Settings under Shared service keys.'+tail;
+  if(status===400||code===4000)return 'That does not look like a full postcode. Check it and try again, or type the address in.';
+  return 'Address lookup is unavailable at the moment.'+tail;
 }
 function pickPafAddress(prefix,i){
   const a=(window['_pafAddr_'+prefix]||[])[i];if(!a)return;
