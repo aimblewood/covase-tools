@@ -2032,6 +2032,8 @@ body.sl-open #ask-fab{display:none}
 .cx-opt:hover .cx-edge::before{animation:cx-fillh 1.3s cubic-bezier(.3,.7,.3,1) 1}
 .cx-opt:hover .cx-spark::before{animation:cx-breathh 2.2s ease-in-out 1}
 @media(max-width:700px){.cx-pick-row{grid-template-columns:repeat(2,1fr)}}
+.cx-map{font-size:11px;font-weight:600;color:var(--tl-green-t,#3d7a00);color:#0a8f86;margin-left:6px;text-decoration:none;border-bottom:1px solid rgba(3,211,198,.5)}
+.cx-map:hover{border-bottom-color:#0a8f86}
 .cx-note{font-size:11px;font-weight:400;color:var(--n400);margin-left:6px}
 .cx-foot{font-size:11px;color:var(--n400);margin-bottom:10px}
 .cx-state.on{border-color:var(--covase)}

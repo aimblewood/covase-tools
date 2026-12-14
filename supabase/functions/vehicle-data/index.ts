@@ -1,5 +1,5 @@
 // vehicle-data — read connected-car data from Orbis-Dad (Alan's Orbis) for signed-in staff.
-// Orbis Vehicle Data Partner API v0.1 (Alan, 14 Dec 2026). Read-only, one direction.
+// Orbis Vehicle Data Partner API v0.2 (Alan, 14 Dec 2026: every signal is sent, location included). Read-only, one direction.
 //   POST {action:"list", account_id}                 → that client's connected cars (reg, VIN, make, model, what each reports)
 //   POST {action:"read", vehicle_ids:[…]} (up to 20)  → fetch each car's latest readings, store them, return a summary
 // Same partner ID and signing key as the DVLA checks; the secret lives ONLY in the Edge Function
@@ -77,7 +77,33 @@ const NAMES: Record<string, string> = {
   "diagnostics.tire_pressures": "tyre_pressures",
   "maintenance.distance_to_next_service": "service_due_distance",
   "maintenance.time_to_next_service": "service_due_days",
+  // spec v0.2: location and live driving are sent like any other signal
+  "vehicle_location.coordinates": "location",
+  "vehicle_location.heading": "location_heading",
+  "vehicle_location.altitude": "location_altitude",
+  "trips.start_coordinates": "trip_start",
+  "trips.end_coordinates": "trip_end",
+  "diagnostics.speed": "speed",
 };
+// Readings that say where a person is or how they drive. Only the newest of each is kept here:
+// the spec gives the latest position, not a track, and we do not build one by collecting them.
+const PRIVATE = /^(vehicle_location|trips|race|cruise_control)\.|(^|[._])(speed|average_speed|coordinates)$/;
+const isPrivate = (signal: string, point: string) => PRIVATE.test(signal) || /^(location|trip_|speed)/.test(point);
+// A position as "lat, lng" (5 decimal places, about a metre), whatever shape it arrives in.
+function coords(v: any): string | null {
+  const num = (x: any) => (typeof x === "number" && isFinite(x) ? x : typeof x === "string" && x.trim() !== "" && isFinite(Number(x)) ? Number(x) : null);
+  const pick = (o: any): [number, number] | null => {
+    if (!o || typeof o !== "object") return null;
+    if (Array.isArray(o)) { const a = num(o[0]), b = num(o[1]); return o.length === 2 && a !== null && b !== null ? [a, b] : null; }
+    const la = num(o.latitude ?? o.lat), lo = num(o.longitude ?? o.lng ?? o.lon ?? o.long);
+    if (la !== null && lo !== null) return [la, lo];
+    for (const k of Object.keys(o)) { const got = pick(o[k]); if (got) return got; }
+    return null;
+  };
+  const c = pick(v);
+  if (!c || Math.abs(c[0]) > 90 || Math.abs(c[1]) > 180) return null;
+  return c[0].toFixed(5) + ", " + c[1].toFixed(5);
+}
 type Row = { data_point: string; value_num: number | null; value_text: string | null; unit: string | null; taken_at: string; source: string; raw: any };
 function toRows(readings: any[], fuel: string): Row[] {
   const have = new Set(readings.map((r) => String(r?.signal || "")));
@@ -99,13 +125,14 @@ function toRows(readings: any[], fuel: string): Row[] {
     let num: number | null = null, text: string | null = null;
     if (typeof r.value === "number" && isFinite(r.value)) {
       num = r.value;
-      if (unit && /^kilomet/i.test(unit)) { num = Math.round(num * KM * 10) / 10; unit = "miles"; }
+      if (unit && /(kilomet.*per.*hour|^km\/?h$|^kph$)/i.test(unit)) { num = Math.round(num * KM); unit = "mph"; }
+      else if (unit && /^kilomet(er|re)s?$/i.test(unit)) { num = Math.round(num * KM * 10) / 10; unit = "miles"; }
       else if (/(^|[._])(battery_level|fuel_level|primary_energy_level)$/.test(signal) && num >= 0 && num <= 1) { num = Math.round(num * 100); unit = "%"; }
       if (point === "odometer" || point === "estimated_range" || point === "service_due_distance") num = Math.round(num);
       if (point === "service_due_days" && !unit) unit = "days";
     } else if (typeof r.value === "boolean") text = r.value ? "Yes" : "No";
     else if (typeof r.value === "string") text = r.value.replace(/_/g, " ").slice(0, 600);
-    else text = flat(r.value);
+    else text = (/coordinates$/.test(signal) ? coords(r.value) : null) || flat(r.value);
     if (num === null && !text) continue;
     out.push({ data_point: point, value_num: num, value_text: text, unit, taken_at: taken, source: r.source === "vehicle" ? "car" : "unknown", raw: { signal, value: r.value, unit: r.unit ?? null, received_at: r.received_at ?? null } });
   }
@@ -190,6 +217,11 @@ Deno.serve(async (req) => {
           const up = await sb.from("covase_vehicle_readings").upsert(rows.map((r) => ({ ...r, vehicle_id: id, provider: "orbis", fetched_at: now, fetched_by: me })), { onConflict: "vehicle_id,data_point,taken_at,source", ignoreDuplicates: true }).select("id");
           if (up.error) { results.push({ id, ok: false, code: "store", message: "The readings arrived but could not be saved." }); continue; }
           stored = (up.data || []).length;
+          // location and driving: keep the newest of each only
+          for (const r of rows) {
+            if (!isPrivate(r.raw.signal, r.data_point)) continue;
+            await sb.from("covase_vehicle_readings").delete().eq("vehicle_id", id).eq("data_point", r.data_point).lt("taken_at", r.taken_at);
+          }
         }
         // the car's own odometer also goes in the mileage log, one row a day
         const odo = rows.find((r) => r.data_point === "odometer" && r.source === "car" && r.value_num != null && r.unit === "miles");
