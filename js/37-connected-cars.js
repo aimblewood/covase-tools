@@ -19,9 +19,10 @@
 const CX_POINTS={
   odometer:'Mileage',estimated_range:'Range',battery_level:'Battery',fuel_level:'Fuel',
   charging_state:'Charging',tyre_pressures:'Tyre pressures',service_due_distance:'Service due (distance)',service_due_days:'Service due (time)',warning_lights:'Warning lights',
-  engine_oil_level:'Engine oil',adblue_level:'AdBlue level',battery_voltage:'12V battery'};
+  engine_oil_level:'Engine oil',adblue_level:'AdBlue level',battery_voltage:'12V battery',
+  location:'Last known location',location_heading:'Heading',location_altitude:'Altitude',trip_start:'Last trip started at',trip_end:'Last trip ended at',speed:'Speed'};
 const CX_SOURCES={car:'From the car',manual:'Typed in',projected:'Projected',assumed:'Assumed',unknown:'Not stated'};
-const CX_GROUPS=['diagnostics','maintenance','dashboard_lights','usage','charging'];
+const CX_GROUPS=['diagnostics','maintenance','dashboard_lights','usage','charging','vehicle_location','trips'];
 function cxLabel(k){
   if(CX_POINTS[k])return CX_POINTS[k];
   const parts=String(k||'').split('.'),name=parts.length>1?((CX_GROUPS.includes(parts[0])&&!/^(status|state)$/.test(parts[1])?'':parts[0]+' ')+parts.slice(1).join(' ')):parts[0];
@@ -31,6 +32,12 @@ function cxSource(s){return CX_SOURCES[s]||CX_SOURCES.unknown;}
 function cxValue(r){
   if(r.value_num!=null){const n=Number(r.value_num);const txt=Math.abs(n)>=1000?Math.round(n).toLocaleString('en-GB'):String(Math.round(n*10)/10);return txt+(r.unit?(r.unit==='%'?'%':' '+r.unit):'');}
   return r.value_text||'—';
+}
+// A position reading gets a small Map link (OpenStreetMap, new tab). Only for readings that are a plain "lat, lng".
+function cxMapLink(r){
+  if(!r||!/^(location|trip_start|trip_end)$/.test(r.data_point))return '';
+  const m=/^\s*(-?\d{1,2}(?:\.\d+)?),\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(r.value_text||'');if(!m)return '';
+  return ` <a class="cx-map" target="_blank" rel="noopener noreferrer" href="https://www.openstreetmap.org/?mlat=${m[1]}&mlon=${m[2]}#map=16/${m[1]}/${m[2]}">Map</a>`;
 }
 // London wall-clock DD/MM/YYYY HH:MM
 function cxWhen(iso){
@@ -114,6 +121,7 @@ function cxSummaryFields(v){
   const sd=L.service_due_distance,st=L.service_due_days;
   if(sd||st)out.push(cxField('Service due in',cxCue(sd||st,[sd&&esc(cxValue(sd)),st&&esc(cxValue(st))].filter(Boolean).join(' or '))));
   if(L.warning_lights)out.push(cxField('Warning lights',cxCue(L.warning_lights,esc(cxValue(L.warning_lights)))));
+  if(L.location)out.push(cxField('Last known location',cxCue(L.location,esc(cxValue(L.location)))+cxMapLink(L.location)));
   return out.join('');
 }
 // Mileage log: a row the car supplied carries the mark instead of a source word.
@@ -173,7 +181,7 @@ if(typeof VR_TABS!=='undefined'&&!VR_TABS.some(t=>t[0]==='connected')){
     const state=v.connected_car
       ?`<strong>Connected.</strong> ${info.last_heard_at?`Last heard from the car ${esc(cxWhen(info.last_heard_at))} (${esc(cxAgo(info.last_heard_at))}).`:(info.how==='hand'?`Marked by hand${info.marked_by?' by '+esc(info.marked_by):''}; nothing has been read from the car yet.`:'Nothing has been read from the car yet.')}${info.checked_at?` <span class="cx-note">Checked ${esc(cxAgo(info.checked_at))}</span>`:''}`
       :'<strong>Not connected.</strong> Figures on this vehicle are the ones typed in.';
-    const tbl=(list)=>`<table class="ls-table"><tr><th>What</th><th>Value</th><th>When the car said it</th></tr>${list.map(r=>`<tr><td>${esc(cxLabel(r.data_point))}</td><td>${r.source==='car'?cxCue(r,`<strong>${esc(cxValue(r))}</strong>`):`<strong>${esc(cxValue(r))}</strong> <span class="cx-warn">${esc(cxSource(r.source))}</span>`}</td><td>${esc(cxWhen(r.taken_at))}</td></tr>`).join('')}</table>`;
+    const tbl=(list)=>`<table class="ls-table"><tr><th>What</th><th>Value</th><th>When the car said it</th></tr>${list.map(r=>`<tr><td>${esc(cxLabel(r.data_point))}</td><td>${r.source==='car'?cxCue(r,`<strong>${esc(cxValue(r))}</strong>`):`<strong>${esc(cxValue(r))}</strong> <span class="cx-warn">${esc(cxSource(r.source))}</span>`}${cxMapLink(r)}</td><td>${esc(cxWhen(r.taken_at))}</td></tr>`).join('')}</table>`;
     return `<div class="notes-box cx-state${v.connected_car?' on':''}">${v.connected_car?cxBadge(v)+' ':''}${state}
         <div class="action-row" style="margin-top:8px"><button class="btn btn-recharge" ${canAsk&&!busy?'':'disabled'} onclick="cxRefresh('${esc(v.id)}')">${busy?'Checking…':'Refresh'}</button>
           <button class="btn btn-edit" onclick="cxSetConnected('${esc(v.id)}',${v.connected_car?'false':'true'})">${v.connected_car?'Mark as not connected':'Mark as connected'}</button></div>
@@ -181,7 +189,7 @@ if(typeof VR_TABS!=='undefined'&&!VR_TABS.some(t=>t[0]==='connected')){
       <div class="detail-grid">${dv('VIN',vin)}${dv('Registration',vehicleRegOf(v))}${dv('Client',accName(v.account_id))}${dv('Driver',conName(v.driver_id))}</div>
       ${!vin?'<div class="notes-box">No VIN on this vehicle yet. A connected car is known by its VIN, so add it with “Edit all fields” before readings can be fetched.</div>':vp?`<div class="notes-box">${esc(vp)} Check it with “Edit all fields”.</div>`:''}
       <div class="detail-section-head">Everything the car reports</div>
-      ${latest.length?tbl(latest)+`<div class="cx-foot">These are the latest figures the car has sent. A parked car can go hours or days without sending anything, so each one shows when the car said it. Nothing here is typed in or estimated.${held?' Location and live driving data are not shared.':''}</div>
+      ${latest.length?tbl(latest)+`<div class="cx-foot">These are the latest figures the car has sent. A parked car can go hours or days without sending anything, so each one shows when the car said it. Nothing here is typed in or estimated.${latest.some(r=>r.data_point==='location')?' The location is the last place the car reported, not a live track, and only the latest one is kept.':''}${held?' Some of what this car sends is not shared.':''}</div>
         <div class="action-row" style="margin-top:0"><button class="btn btn-edit" onclick="cxShowAll=!cxShowAll;renderVehicleRecord()">${cxShowAll?'Hide earlier readings':'Show every reading ('+rows.length+')'}</button></div>${cxShowAll?tbl(rows):''}`
         :`<div class="empty-sub" style="padding:4px 0 10px">${v.connected_car?'No readings from the car yet. Press Refresh to look for them.':'Nothing from the car. What a connected car reports depends on its maker.'}</div>`}`;
   };
