@@ -1672,6 +1672,8 @@ body.ask-open #ask-panel{display:flex}
 .gc-clients{margin-bottom:14px}
 .gc-link-table tr.void td{opacity:.55}
 .bill-banner.si-next{display:flex;gap:12px;align-items:flex-start;line-height:1.55}
+.bill-banner.si-from{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#e6faf8;color:#0a5f59}
+.si-from-btns{display:flex;gap:6px;flex-wrap:wrap}
 .bill-banner.si-next.todo{background:#fff7e0;color:#6b4a00}
 .bill-banner.si-next.done{background:#dcfce7;color:#14532d}
 .si-next-h{flex:0 0 auto;font-family:var(--font-head);font-weight:700;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;padding-top:2px;opacity:.75}

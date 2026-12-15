@@ -39,7 +39,7 @@ lsInjectView('view-received',`
     <div class="stat-card stat-green"><div class="stat-label">Received this month</div><div class="stat-val" id="ssi-month">—</div><div class="stat-sub" id="ssi-month-sub"></div></div>
   </div>
   <div class="content">
-    <div class="bill-drop" id="si-drop">Drop supplier invoice PDFs here, or use the button above. Each one is read and opened for you to check.</div>
+    <div class="bill-drop" id="si-drop">Drop supplier invoice PDFs here, or use the button above. Each one is read and opened for you to check. A file with several invoices in it is split into its invoices.</div>
     <div class="bill-filters" id="si-filters"></div>
     <div id="si-list"><div class="empty-state">Loading…</div></div>
   </div>`);
@@ -110,40 +110,103 @@ function siNextOf(r){
 
 // ── Adding ──
 function siNewId(){return 'inv-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+// A file is stored, then becomes one row in the log — or several: Fourways sends one PDF with a separate
+// invoice on every page (Simon, 15 Dec 2026). A PDF of more than one page is first shown to the reader
+// (read-invoice, mode 'map'), which says which pages belong to which invoice; when there is more than one,
+// the file is cut up here (pdf-lib) and every invoice is stored, logged and read on its own. The file as it
+// arrived is kept too and linked to each of them. One invoice that lists several hires (Ogilvie) is NOT
+// cut up: it stays one invoice and its lines are matched to their bookings (30-supplier-matching.js).
+function siSafe(n){return String(n||'').replace(/[^\w.\-]+/g,'_').slice(-100);}
+async function siStore(id,name,blob){
+  const path=`invoice/${id}/${Date.now()}-${siSafe(name)}`;
+  const r=await fetch(docStorageUrl('documents/'+path),{method:'POST',headers:docHeaders({'Content-Type':'application/pdf','x-upsert':'false'}),body:blob});
+  if(!r.ok)throw new Error(await r.text());
+  const doc=(await sbReq('covase_documents',{method:'POST',body:{storage_path:path,file_name:name,mime_type:'application/pdf',size_bytes:blob.size,doc_type:'invoice',source:'upload'}}))[0];
+  return {path,doc};
+}
+async function siNewRow(id,doc,name,from){
+  await sbReq('covase_document_links',{method:'POST',body:{document_id:doc.id,record_type:'invoice',record_id:id},prefer:'return=minimal'});
+  const body={id,status:'pending',source:'upload',document_id:doc.id,received_at:new Date().toISOString(),description:name,is_short_hire:false};
+  if(from)body.read_data={from_file:from};
+  const row=(await sbReq('covase_invoices',{method:'POST',body}))[0];
+  row._reading=true;allInvoices.unshift(row);renderSupplierInvoices();return row;
+}
+async function siPdfLoad(f){
+  try{await billLoadScript('js/vendor/pdf-lib.min.js');return await PDFLib.PDFDocument.load(await f.arrayBuffer(),{ignoreEncryption:true});}catch(e){return null;} // unreadable here: treated as one invoice, as before
+}
+// The reader's answer made safe: invoices in page order, inside the file, not overlapping. null = do not cut.
+function siMapCheck(d,pages){
+  const inv=(d&&Array.isArray(d.invoices)?d.invoices:[]).map(x=>({no:String(x.invoice_number||'').trim(),from:parseInt(x.first_page,10),to:parseInt(x.last_page,10)})).sort((a,b)=>a.from-b.from);
+  if(inv.length<2)return null;
+  let last=0;for(const x of inv){if(!(x.from>last&&x.to>=x.from&&x.to<=pages))return null;last=x.to;}
+  return inv;
+}
+async function siMap(path,pages){
+  try{
+    const r=await fetch(getConfig().url+'/functions/v1/read-invoice',{method:'POST',headers:{apikey:getConfig().key,Authorization:'Bearer '+((typeof covaseAuthToken==='function'&&covaseAuthToken())||getConfig().key),'Content-Type':'application/json'},body:JSON.stringify({path,mode:'map'})});
+    const j=await r.json().catch(()=>({}));
+    return r.ok&&j.ok?siMapCheck(j.data,pages):null;
+  }catch(e){return null;}
+}
+function siPartName(fileName,x){return fileName.replace(/\.pdf$/i,'')+' - '+(x.no?x.no.replace(/[\\/:*?"<>|]+/g,' ').trim():'page '+x.from)+'.pdf';}
+async function siSplit(f,src,orig,parts){
+  const batch=siNewId(),made=[];
+  // Last first, so the list (newest on top) shows them in the file's order.
+  for(let i=parts.length-1;i>=0;i--){
+    const x=parts[i],out=await PDFLib.PDFDocument.create(),idx=[];for(let p=x.from;p<=x.to;p++)idx.push(p-1);
+    (await out.copyPages(src,idx)).forEach(pg=>out.addPage(pg));
+    const blob=new Blob([await out.save()],{type:'application/pdf'}),name=siPartName(f.name,x),id=siNewId();
+    try{
+      const st=await siStore(id,name,blob);
+      const row=await siNewRow(id,st.doc,name,{batch,name:f.name,doc:orig.doc.id,part:i+1,of:parts.length,pages:x.from===x.to?String(x.from):x.from+'–'+x.to});
+      await sbReq('covase_document_links',{method:'POST',body:{document_id:orig.doc.id,record_type:'invoice',record_id:id},prefer:'return=minimal'}).catch(()=>{});
+      made.unshift({row,path:st.path});
+    }catch(e){toast(name+': could not be added — '+billErr(e),'error');}
+  }
+  // Read three at a time.
+  let n=0;const next=async()=>{while(n<made.length){const m=made[n++];await siRead(m.row,m.path);}};
+  await Promise.all([next(),next(),next()]);
+  return made.map(m=>m.row.id);
+}
 async function siUpload(files){
   const list=[...files].filter(f=>/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name));
   if(!list.length){toast('Choose PDF files','error');return;}
-  let last=null;
+  let last=null,count=0,msg='';
   for(const f of list){
     if(f.size>20*1024*1024){toast(f.name+' is over 20MB — not added','error');continue;}
-    const id=siNewId(),path=`invoice/${id}/${Date.now()}-${f.name.replace(/[^\w.\-]+/g,'_').slice(-100)}`;
+    const id=siNewId();
     try{
       siBusy++;toast('Uploading '+f.name+'…');
-      const r=await fetch(docStorageUrl('documents/'+path),{method:'POST',headers:docHeaders({'Content-Type':'application/pdf','x-upsert':'false'}),body:f});
-      if(!r.ok)throw new Error(await r.text());
-      const doc=(await sbReq('covase_documents',{method:'POST',body:{storage_path:path,file_name:f.name,mime_type:'application/pdf',size_bytes:f.size,doc_type:'invoice',source:'upload'}}))[0];
-      await sbReq('covase_document_links',{method:'POST',body:{document_id:doc.id,record_type:'invoice',record_id:id},prefer:'return=minimal'});
-      const row=(await sbReq('covase_invoices',{method:'POST',body:{id,status:'pending',source:'upload',document_id:doc.id,received_at:new Date().toISOString(),description:f.name,is_short_hire:false}}))[0];
-      row._reading=true;allInvoices.unshift(row);renderSupplierInvoices();
-      await siRead(row,path);last=row.id;
+      const st=await siStore(id,f.name,f),src=await siPdfLoad(f),pages=src?src.getPageCount():1;
+      let parts=null;
+      if(pages>1){toast(f.name+' has '+pages+' pages — checking whether it holds more than one invoice…');parts=await siMap(st.path,pages);}
+      if(parts){
+        toast(parts.length+' invoices found in '+f.name+' — reading each one…');
+        const ids=await siSplit(f,src,st,parts),left=pages-parts.reduce((t,x)=>t+x.to-x.from+1,0);
+        if(ids.length){last=ids[0];count+=ids.length;msg=ids.length+' separate invoices were found in '+f.name+' and each has been added on its own'+(left>0?' ('+left+' page'+(left===1?'':'s')+' that '+(left===1?'is':'are')+' not part of an invoice '+(left===1?'was':'were')+' left out — the whole file is kept with each one)':'')+'. This is the first; the rest are in the list to check.';}
+      }else{
+        const row=await siNewRow(id,st.doc,f.name);
+        await siRead(row,st.path);last=row.id;count++;
+      }
     }catch(e){toast(f.name+': could not be added — '+billErr(e),'error');}
     finally{siBusy--;}
   }
   await loadSupplierInvoices();
-  if(last&&list.length===1)siOpen(last);else if(last)toast(list.length+' invoices added — open each to check it','success');
+  if(last&&list.length===1){siOpen(last);if(msg)toast(msg,'success');}else if(last)toast(count+' invoices added — open each to check it','success');
 }
 async function siRead(row,path){
+  const from=row.read_data&&row.read_data.from_file||null; // one of several invoices cut from one file: kept through a re-read
   try{
     await lsEnsureCrm(); // the supplier is matched to an account below, so the accounts must be in
     const r=await fetch(getConfig().url+'/functions/v1/read-invoice',{method:'POST',headers:{apikey:getConfig().key,Authorization:'Bearer '+((typeof covaseAuthToken==='function'&&covaseAuthToken())||getConfig().key),'Content-Type':'application/json'},body:JSON.stringify({path})});
     const j=await r.json().catch(()=>({}));
     if(!r.ok||!j.ok)throw new Error(j.error||('reader error '+r.status));
     const d=j.data||{},acc=siMatchSupplier(d.vendor,d.vendor_vat_number);
-    const body={vendor:d.vendor||null,vat_number:d.vendor_vat_number||null,invoice_number:d.invoice_number||null,invoice_date:siIso(d.invoice_date),due_date:siIso(d.due_date),payment_terms:d.payment_terms||null,customer_po:d.customer_po||null,subtotal:d.subtotal,vat_amount:d.vat_amount,total:d.total,currency:d.currency||'GBP',description:d.summary||row.description,line_items:Array.isArray(d.lines)?d.lines:[],read_data:d,parse_error:false,supplier_account_id:acc?acc.id:null,category:d.document_type||null};
+    const body={vendor:d.vendor||null,vat_number:d.vendor_vat_number||null,invoice_number:d.invoice_number||null,invoice_date:siIso(d.invoice_date),due_date:siIso(d.due_date),payment_terms:d.payment_terms||null,customer_po:d.customer_po||null,subtotal:d.subtotal,vat_amount:d.vat_amount,total:d.total,currency:d.currency||'GBP',description:d.summary||row.description,line_items:Array.isArray(d.lines)?d.lines:[],read_data:from?Object.assign({},d,{from_file:from}):d,parse_error:false,supplier_account_id:acc?acc.id:null,category:d.document_type||null};
     await sbReq('covase_invoices?id=eq.'+row.id,{method:'PATCH',body,prefer:'return=minimal'});
     return true;
   }catch(e){
-    await sbReq('covase_invoices?id=eq.'+row.id,{method:'PATCH',body:{parse_error:true,read_data:{notes:['Could not be read automatically: '+billErr(e)]}},prefer:'return=minimal'}).catch(()=>{});
+    await sbReq('covase_invoices?id=eq.'+row.id,{method:'PATCH',body:{parse_error:true,read_data:Object.assign({notes:['Could not be read automatically: '+billErr(e)]},from?{from_file:from}:{})},prefer:'return=minimal'}).catch(()=>{});
     toast('Added, but it could not be read — '+billErr(e)+'. Type the details in.','error');return false;
   }
 }
@@ -276,6 +339,18 @@ function siClose(){
   // Opened over Ready to bill (dropped there, or from a job's row): the jobs behind may have changed.
   if(typeof currentViewId!=='undefined'&&currentViewId==='hires-recharge'&&typeof loadBillRun==='function')loadBillRun();
 }
+// One of several invoices that arrived in one file: say so, and step to the others.
+function siFromHtml(r){
+  const ff=r.read_data&&r.read_data.from_file;if(!ff)return '';
+  const sibs=allInvoices.filter(x=>x.read_data&&x.read_data.from_file&&x.read_data.from_file.batch===ff.batch).sort((a,b)=>a.read_data.from_file.part-b.read_data.from_file.part),n=sibs.findIndex(x=>x.id===r.id),prev=n>0?sibs[n-1]:null,next=n>=0&&n<sibs.length-1?sibs[n+1]:null;
+  const todo=sibs.filter(x=>x.id!==r.id&&x.status==='pending').length,go=(x,l)=>`<button type="button" class="btn btn-edit" ${x?`onclick="siOpen('${esc(x.id)}')"`:'disabled'}>${l}</button>`;
+  return `<div class="bill-banner si-from"><span>Invoice <strong>${ff.part} of ${ff.of}</strong> that arrived in one file, <strong>${esc(ff.name||'')}</strong> (page ${esc(ff.pages||'')}).${todo?' '+todo+' other'+(todo===1?' is':'s are')+' still to check.':''}</span>
+    <span class="si-from-btns">${go(prev,'‹ Previous')}${go(next,'Next ›')}${ff.doc?`<button type="button" class="btn btn-edit" onclick="siOpenDoc('${esc(ff.doc)}')">Open the whole file</button>`:''}</span></div>`;
+}
+async function siOpenDoc(docId){
+  const p=await siPdfUrl({document_id:docId}).catch(()=>null);
+  if(p)window.open(p.url,'_blank');else toast('That file could not be opened','error');
+}
 function siOpenPdf(){if(siEdit&&siEdit.pdf)window.open(siEdit.pdf.url,'_blank');}
 function siShow(){
   const r=siEdit.row,v=k=>esc(r[k]==null?'':r[k]),on=siRebills(r.id),notes=(r.read_data&&Array.isArray(r.read_data.notes)?r.read_data.notes:[]).filter(Boolean);
@@ -283,6 +358,7 @@ function siShow(){
   const dup=r.invoice_number?allInvoices.find(x=>x.id!==r.id&&x.invoice_number&&String(x.invoice_number).trim().toLowerCase()===String(r.invoice_number).trim().toLowerCase()&&siNorm(x.vendor)===siNorm(r.vendor)):null;
   document.getElementById('si-form').innerHTML=`
     ${dup?`<div class="bill-banner void">This looks like a second copy of ${esc(r.vendor||'the same supplier')} invoice ${esc(r.invoice_number)} already logged ${fmtUK(String(dup.created_at).slice(0,10))}.</div>`:''}
+    ${siFromHtml(r)}
     <div id="si-next"></div>
     ${notes.length?`<div class="bill-banner"><strong>From the reader — please check:</strong><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`:''}
     ${on.length?`<div class="bill-banner">Rebilled on ${on.map(i=>`<a href="#" onclick="event.preventDefault();siGoInvoice('${i.id}')">${esc(billNo(i))}${i.status==='draft'?' (draft)':''}</a> to ${esc(i.bill_to_name||'')}`).join(', ')}.</div>`:''}
@@ -349,7 +425,7 @@ function siFoot(){
   // One main button: the next step for this invoice. Everything else is secondary.
   let main='';
   if(code==='move')main=B(n.moves.length>1?'Create '+n.moves.length+' client invoices':'Create the client\'s invoice','smBillMoves()',P);
-  else if(code==='hire')main=B('Open '+esc(smScreen()),'smGoBill(\'hire\')',P);
+  else if(code==='hire')main=(n.hires.some(x=>x.xopen)?B('Bill the extra charges now','smBillExtras()'):'')+B('Open '+esc(smScreen()),'smGoBill(\'hire\')',P);
   else if(code==='hx')main=B(n.hires.filter(x=>x.xopen).length>1?'Create the clients\' invoices':'Create the client\'s invoice','smBillExtras()',P);
   else if(code==='extra')main=B('Bill the extra to the client','siRebillExtra()',P);
   else if(code==='rebill')main=B('Our own cost — nothing to bill','siNoRebill(true)')+B('Rebill to a client…','siRebillToggle()',P);
