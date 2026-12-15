@@ -16,8 +16,8 @@ const CXM_VER='3.37.0';
 const CXM_CDN='https://api.mapbox.com/mapbox-gl-js/v'+CXM_VER+'/mapbox-gl';
 const CXM_STYLE={day:'mapbox://styles/mapbox/light-v11',night:'mapbox://styles/mapbox/dark-v11'};
 const CXM_PAL={
-  day:{land:'#f1f2f8',land2:'#eceef6',park:'#e2f3d4',bld:'#e5e6f0',water:'#c4f1ed',case:'#dcddea',road:'#ffffff',major:'#ffffff',aRoad:'#d9d8f1',label:'#7a7c92',halo:'#f1f2f8',waterLabel:'#3aa8a0',place:'#4e4c86',line:'#c5c6d4'},
-  night:{land:'#1d1b47',land2:'#201e4d',park:'#1f2c55',bld:'#232159',water:'#131235',case:'#17163c',road:'#302e6b',major:'#3f3d86',aRoad:'#0b8e8a',label:'#8f8ec4',halo:'#1d1b47',waterLabel:'#19b3aa',place:'#c9c8f0',line:'#3f3d86'}
+  day:{land:'#eef0f6',land2:'#e9ebf3',park:'#e4f0da',bld:'#dcdeeb',water:'#b3ebe6',case:'#cfd0e2',road:'#bcbdd8',major:'#9a99c8',aRoad:'#4e4c86',label:'#666880',halo:'#eef0f6',waterLabel:'#2f9c94',place:'#2f2d6b',line:'#c5c6d4',aero:'#dfe0ea'},
+  night:{land:'#1d1b47',land2:'#201e4d',park:'#1f2c55',bld:'#232159',water:'#1a4f5e',case:'#17163c',road:'#3d3b7c',major:'#5856a6',aRoad:'#0b8e8a',label:'#8f8ec4',halo:'#1d1b47',waterLabel:'#19b3aa',place:'#c9c8f0',line:'#3f3d86',aero:'#29275e'}
 };
 const CXM_GREEN=['park','pitch','grass','wood','scrub','cemetery','agriculture','golf_course','garden','national_park'];
 const CXM_AROAD=['motorway','motorway_link','trunk','trunk_link','primary','primary_link'];
@@ -72,12 +72,14 @@ function cxmBrand(map,mode){
       else if(sl==='building'){paint('fill-color',P.bld);paint('fill-outline-color',P.bld);}
       else if(sl==='landuse'||sl==='landuse_overlay')paint('fill-color',['match',['get','class'],CXM_GREEN,P.park,P.land2]);
       else if(sl==='landcover'||/park/.test(id))paint('fill-color',P.park);
-      else if(sl==='road'||sl==='aeroway')paint('fill-color',P.road);
+      else if(sl==='aeroway')paint('fill-color',P.aero);
+      else if(sl==='road')paint('fill-color',P.road);
       else paint('fill-color',P.land);
     }else if(t==='line'){
       if(sl==='waterway')paint('line-color',P.water);
       else if(sl==='road')paint('line-color',/case/.test(id)?P.case:['match',['get','class'],CXM_AROAD,P.aRoad,['secondary','tertiary'],P.major,P.road]);
       else if(sl==='building')paint('line-color',P.bld);
+      else if(sl==='aeroway')paint('line-color',P.aero);
       else paint('line-color',P.line);
     }else if(t==='symbol'){
       if(sl==='poi_label'||sl==='airport_label'||sl==='transit_stop_label')return hide();
