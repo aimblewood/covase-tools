@@ -102,7 +102,7 @@ function cxmSetMode(mode){
 // Why there is no map, in words, so a screenshot says what to put right.
 function cxmFail(el,why){
   const t={key:'Mapbox did not accept the map key. An admin can check it in Settings, under Shared service keys.',
-    site:'Mapbox refused the map key for this web address. In Mapbox, the key’s list of allowed addresses needs to include this site.',
+    site:'Mapbox refused the map key. The key may be limited to other web addresses, or the Mapbox account may need attention.',
     gl:'This browser could not draw the map. It needs graphics acceleration, which is switched off or busy here. Closing other tabs or restarting the browser usually brings it back.'}[why]||'The map could not be shown just now.';
   const m=el.querySelector('.cxm-msg span');if(m)m.textContent=t+' The position is below.';
   el.classList.add('err');
@@ -125,7 +125,7 @@ function cxMapMount(){
   el.innerHTML=`<div class="cxm-map"></div><div class="cxm-card">${cxmCard(p)}</div>
     <div class="cxm-ctl"><div class="cxm-sw"><button type="button" data-m="day" class="${mode==='day'?'on':''}">Day</button><button type="button" data-m="night" class="${mode==='night'?'on':''}">Night</button></div>
     <div class="cxm-zoom"><button type="button" data-z="1" aria-label="Zoom in">+</button><button type="button" data-z="-1" aria-label="Zoom out">−</button></div></div>
-    <div class="cxm-msg"><span></span></div>`;
+    <div class="cxm-note"></div><div class="cxm-msg"><span></span></div>`;
   el.addEventListener('click',ev=>{
     const b=ev.target.closest('button');if(!b)return;
     if(b.dataset.m)cxmSetMode(b.dataset.m);
@@ -147,7 +147,11 @@ function cxMapMount(){
       map.on('style.load',()=>{mine.drawn=true;cxmBrand(map,mine.mode);});
       // Only a refusal before the map has ever drawn blanks it: one refused picture
       // on a map that is already showing is left alone.
-      map.on('error',e=>{const st=e&&e.error&&e.error.status;if((st===401||st===403)&&!mine.drawn)cxmFail(el,st===401?'key':'site');});
+      map.on('error',e=>{const st=e&&e.error&&e.error.status;if(st!==401&&st!==403)return;
+        if(!mine.drawn)cxmFail(el,st===401?'key':'site');
+        // The frame drew (often from the browser's own saved copy) but the pictures are refused: say so over the blank map.
+        else{const n=el.querySelector('.cxm-note');if(n){n.textContent=st===401?'Mapbox is not accepting the map key, so the streets cannot be drawn. An admin can check the key in the Mapbox account.':'Mapbox is refusing the map key, so the streets cannot be drawn. The key may be limited to other web addresses, or the Mapbox account may need attention.';el.classList.add('warn');}}});
+      map.on('data',e=>{if(e&&e.dataType==='source'&&e.tile&&el.classList.contains('warn'))el.classList.remove('warn');});
       const pin=document.createElement('div');pin.innerHTML=cxmPinHtml(p,stale);
       new gl.Marker({element:pin.firstElementChild,anchor:'center'}).setLngLat([p.lng,p.lat]).addTo(map);
     }catch(e){cxmFail(el,/webgl/i.test(String(e&&e.message||e))?'gl':'');}
