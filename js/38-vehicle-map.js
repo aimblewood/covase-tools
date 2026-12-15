@@ -99,6 +99,14 @@ function cxmSetMode(mode){
   cxm.el.querySelectorAll('.cxm-sw button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
   if(cxm.map&&cxm.mode!==mode){cxm.mode=mode;const map=cxm.map;try{map.setStyle(CXM_STYLE[mode],{diff:false});map.once('idle',()=>{if(cxm&&cxm.map===map&&cxm.mode===mode)cxmBrand(map,mode);});}catch(e){}}
 }
+// Why there is no map, in words, so a screenshot says what to put right.
+function cxmFail(el,why){
+  const t={key:'Mapbox did not accept the map key. An admin can check it in Settings, under Shared service keys.',
+    site:'Mapbox refused the map key for this web address. In Mapbox, the key’s list of allowed addresses needs to include this site.',
+    gl:'This browser could not draw the map. It needs graphics acceleration, which is switched off or busy here. Closing other tabs or restarting the browser usually brings it back.'}[why]||'The map could not be shown just now.';
+  const m=el.querySelector('.cxm-msg span');if(m)m.textContent=t+' The position is below.';
+  el.classList.add('err');
+}
 function cxmDrop(){if(cxm){try{cxm.map&&cxm.map.remove();}catch(e){}cxm=null;}}
 // Called each time the record is drawn.  Puts the one map we hold into the new page, or makes it.
 function cxMapMount(){
@@ -117,7 +125,7 @@ function cxMapMount(){
   el.innerHTML=`<div class="cxm-map"></div><div class="cxm-card">${cxmCard(p)}</div>
     <div class="cxm-ctl"><div class="cxm-sw"><button type="button" data-m="day" class="${mode==='day'?'on':''}">Day</button><button type="button" data-m="night" class="${mode==='night'?'on':''}">Night</button></div>
     <div class="cxm-zoom"><button type="button" data-z="1" aria-label="Zoom in">+</button><button type="button" data-z="-1" aria-label="Zoom out">−</button></div></div>
-    <div class="cxm-msg">The map could not be shown just now. The position is below.</div>`;
+    <div class="cxm-msg"><span></span></div>`;
   el.addEventListener('click',ev=>{
     const b=ev.target.closest('button');if(!b)return;
     if(b.dataset.m)cxmSetMode(b.dataset.m);
@@ -136,11 +144,13 @@ function cxMapMount(){
       try{map.touchZoomRotate.disableRotation();}catch(e){}
       // On a narrow screen the card sits over the middle: show the pin lower down.
       if(el.clientWidth<480){try{map.jumpTo({center:[p.lng,p.lat],padding:{top:90,bottom:0,left:0,right:0}});}catch(e){}}
-      map.on('style.load',()=>cxmBrand(map,mine.mode));
-      map.on('error',e=>{const st=e&&e.error&&e.error.status;if(st===401||st===403)el.classList.add('err');});
+      map.on('style.load',()=>{mine.drawn=true;cxmBrand(map,mine.mode);});
+      // Only a refusal before the map has ever drawn blanks it: one refused picture
+      // on a map that is already showing is left alone.
+      map.on('error',e=>{const st=e&&e.error&&e.error.status;if((st===401||st===403)&&!mine.drawn)cxmFail(el,st===401?'key':'site');});
       const pin=document.createElement('div');pin.innerHTML=cxmPinHtml(p,stale);
       new gl.Marker({element:pin.firstElementChild,anchor:'center'}).setLngLat([p.lng,p.lat]).addTo(map);
-    }catch(e){el.classList.add('err');}
+    }catch(e){cxmFail(el,/webgl/i.test(String(e&&e.message||e))?'gl':'');}
   }).catch(()=>{
     // No library (offline, blocked): say nothing, leave the figure and its Map link.
     cxmFailed=true;cxmLib=null;if(cxm===mine)cxm=null;
