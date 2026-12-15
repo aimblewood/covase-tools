@@ -763,7 +763,7 @@ async function openBillSettings(){
       <td><textarea data-f="invoice_address" rows="3" placeholder="One line per row">${esc(b.invoice_address||'')}</textarea></td>
       <td><input data-f="invoice_email" value="${esc(b.invoice_email||'')}" placeholder="${esc(a.contact_email||'')}"></td>
       <td><div class="sub" data-bspo="${a.id}">${esc(billPoSummary(a)||'Nothing kept yet')}</div><button class="btn btn-edit" style="margin-top:5px" onclick="billPoEdit('${a.id}')">Edit</button></td>
-      <td><select data-f="hire_mode"><option value="per_hire"${b.hire_mode!=='monthly'?' selected':''}>One invoice per hire</option><option value="monthly"${b.hire_mode==='monthly'?' selected':''}>One invoice for the month</option></select><label class="bill-tick"><input type="checkbox" data-f="summary_sheet"${b.summary_sheet?' checked':''}> with summary sheet</label></td>
+      <td><select data-f="hire_mode"><option value="per_hire"${b.hire_mode!=='monthly'?' selected':''}>One invoice per hire</option><option value="monthly"${b.hire_mode==='monthly'?' selected':''}>One invoice for the month</option></select><select data-f="hire_period" style="margin-top:5px" title="Which hire days are offered on a draft: up to the end of last month, or up to where the supplier's own invoice for the hire runs">${(p=>`<option value="supplier"${p==='supplier'?' selected':''}>Days by the supplier's invoice</option><option value="month_end"${p==='month_end'?' selected':''}>Days to month end</option>`)(typeof brPeriod==='function'?brPeriod(a):(b.hire_period||'supplier'))}</select><label class="bill-tick"><input type="checkbox" data-f="summary_sheet"${b.summary_sheet?' checked':''}> with summary sheet</label></td>
       <td><input type="date" data-f="bill_from" value="${esc(b.bill_from||'')}"></td></tr>`;}).join('')}</tbody></table>`;
   document.getElementById('bill-settings-modal').classList.add('open');
 }
@@ -778,7 +778,7 @@ async function saveBillSettings(){
     for(const tr of document.querySelectorAll('#bill-settings-body tr[data-id]')){
       const acc=(allAccounts||[]).find(a=>a.id===tr.dataset.id);if(!acc)continue;const b={},boxes=[];
       tr.querySelectorAll('[data-f]').forEach(e=>{boxes.push(e.dataset.f);const val=e.type==='checkbox'?e.checked:e.value.trim();if(val!==''&&val!==false)b[e.dataset.f]=val;});
-      const was=acc.billing||{};if(!was.hire_mode&&b.hire_mode==='per_hire'&&Object.keys(b).length===1&&!acc.billing)continue;
+      const was=acc.billing||{};if(!acc.billing&&b.hire_mode==='per_hire'&&b.hire_period==='supplier'&&Object.keys(b).length===2)continue; // nothing but the standard choices on a client with no billing profile
       // Only this row's own boxes are compared and rewritten. Anything else kept on the client's billing
       // profile (the GoCardless mandate link, say) is read fresh and carried over, so a set-up window left
       // open on another computer can never wipe it.
