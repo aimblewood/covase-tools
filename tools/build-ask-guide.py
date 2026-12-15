@@ -48,7 +48,7 @@ def norm(s):
 
 
 def app_text():
-    files = [os.path.join(ROOT, f) for f in ("covase-platform.html", "client-portal.html", "welcome.html", "licence-check.html")]
+    files = [os.path.join(ROOT, f) for f in ("covase-platform.html", "client-portal.html", "welcome.html", "licence-check.html", "connect.html")]
     files += [f for f in sorted(glob.glob(os.path.join(ROOT, "js/*.js"))) if not f.endswith("orbis-orbits.js")]
     out = {}
     for f in files:
