@@ -576,13 +576,21 @@ about: How to turn hire days, extra charges and movements into draft invoices, h
 **Ready to bill** in the sidebar shows work not yet invoiced and turns it into draft invoices. Its tabs are **Short hires**, **Movements** and **Licence checks** (covered separately). The **Bill** button on an off-hired booking card opens it too.
 
 ### Bill short hires
-1. On **Short hires**, check the **Bill hire days up to** date. It starts as the last day of last month.
+1. On **Short hires**, check the **Bill hire days up to** date. It starts as the last day of last month. It decides the days for clients billed to month end.
 2. Each client has a block of hire rows, then **Supplementary charges**. Rows that are ready are already ticked; untick any to leave them for later.
 3. Check **From**, **To**, **Days** and **Rate / day**. You can overtype the **To** date (to bill fewer days) and the rate. This changes the draft only, not the booking.
 4. Press **Create draft invoice** (or the button offering several). A single draft opens for checking; several are found in Invoices under **Drafts**.
 5. Nothing is sent from here. Check the draft, then issue it.
 
 The label beside the client's name says **One invoice for the month** (every ticked row on one draft) or **One invoice per hire**; change it in Billing set-up.
+
+### Which days are offered: month end or the supplier's invoice
+A second label beside the client's name says how its hire days are billed. Change it in Billing set-up.
+- **Hire days to month end**: days up to the **Bill hire days up to** date, whether or not the supplier has invoiced.
+- **Hire days follow the supplier’s invoice**: days up to where the supplier's own invoice for the hire runs. The supplier's invoice must be in Supplier invoices with its hire days line matched to the booking. Under the **To** date the row says **from the supplier’s invoice** and shows that invoice's number, dates and days. The last date on a supplier's invoice is where its block ends and is normally not a charged day, so 27/11 to 25/12 for 28 days is billed to 24/12.
+- You can still overtype the **To** date. **Back to the suggested date** undoes it.
+- **Bill to month end anyway** on a row uses the **Bill hire days up to** date for that hire instead. **Use the supplier’s dates** goes back.
+- A hire whose supplier invoice is not in yet waits behind a link at the bottom that starts **Show** and ends **waiting for the supplier’s invoice**. Shown, it is greyed and cannot be ticked. Add the supplier's invoice, press **Bill to month end anyway**, or type a **To** date.
 
 ### Record what was invoiced outside the system
 1. Hire days: put the date in the row's **Already invoiced to** box. It saves at once and days up to that date are no longer offered. Clear it to undo.
@@ -610,6 +618,7 @@ Two rows for one client with the same registration and overlapping days both car
 ### Why isn't this hire or charge showing?
 - Only booked, active and off-hired bookings are offered, not pending, requested or cancelled ones.
 - Its days are after the **Bill hire days up to** date; this month's days need the date moved later.
+- The client follows the supplier's invoice and that invoice is not in yet, or the hire is already billed up to it. Look behind the waiting link at the bottom.
 - It is already on an invoice or a draft (look in Invoices). Delete the draft or void the invoice and it comes back.
 - **Already invoiced to** covers the days.
 - The days are before **Bill short hires from**, or the client's own **Bill from**, in Billing set-up.
@@ -784,7 +793,7 @@ Under **How each client is invoiced** there is a row for every client account:
 1. **Invoice to**: the name on the invoice. Leave blank to use the company name.
 2. **Invoice address** and **Email**: leave blank to use the ones on the account.
 3. **Fees and POs**: shows the monthly management fee and the POs kept for that client. **Edit** opens the same window as **Edit fees and POs** on the account form.
-4. **Short hires**: **One invoice per hire** or **One invoice for the month**. Ticking **with summary sheet** adds a reminder beside the client's name in Ready to bill.
+4. **Short hires**: **One invoice per hire** or **One invoice for the month**. Under it, **Days by the supplier's invoice** (hire days are offered up to where the supplier's own invoice runs) or **Days to month end** (up to the end of last month, without waiting for the supplier). Ticking **with summary sheet** adds a reminder beside the client's name in Ready to bill.
 5. **Bill from**: that client's own start date for hire days.
 
 ### Good to know

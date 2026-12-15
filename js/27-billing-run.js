@@ -21,10 +21,20 @@
 //   charged once, on the new car. Checked against invoice 9149 line by line.
 //   A client set to "one invoice for the month" gets every ticked row on one
 //   draft (+ summary sheet); otherwise one draft per hire.
+//   WHICH DAYS (Simon, 15 Dec 2026, after a Kendra hire was billed to month end
+//   by mistake). Each client is billed one of two ways (Billing set-up →
+//   covase_accounts.billing.hire_period): 'month_end' as above, or 'supplier' —
+//   the hire is billed up to the last day the supplier's own invoices cover
+//   (read from the supplier invoice lines matched to the booking as hire days),
+//   as Kendra and most clients always were, in the supplier's 28-day blocks.
+//   With no setting, a client on one invoice for the month is month end and
+//   everyone else follows the supplier. A follow-the-supplier hire with no
+//   supplier invoice for its unbilled days waits behind a link, with a
+//   "Bill to month end anyway" button; the To date can still be overtyped.
 // MOVEMENTS. Jobs at "Awaiting invoice" with no live invoice line: job price
 // (override or base, + markup), each supplementary, and fuel + its markup.
 // Issuing the invoice moves the job to Invoiced (25-billing.js).
-let brTab='hires',brUpTo=null,brHires=[],brMoves=[],brRunLoaded=false,brSel={},brToOv={},brRateOv={},brShowOld=false,brShowWait=false,brBusy=false,brKeys=[],brOnly=null; // brOnly: show one client only (arriving from a supplier invoice)
+let brTab='hires',brUpTo=null,brHires=[],brMoves=[],brRunLoaded=false,brSel={},brToOv={},brRateOv={},brShowOld=false,brShowWait=false,brBusy=false,brKeys=[],brOnly=null,brME={},brShowSup=false; // brOnly: show one client only (arriving from a supplier invoice)
 // Until this screen has been opened, counts elsewhere (sidebar, dashboards) work from the bookings and movements already loaded.
 function brPoolH(){return brRunLoaded?brHires:(typeof allHires!=='undefined'&&allHires||[]);}
 function brPoolM(){return brRunLoaded?brMoves:(typeof allMovements!=='undefined'&&allMovements||[]).filter(m=>m.movement_status==='completed_pending_fuel');}
@@ -46,6 +56,27 @@ function brSetTab(t){brTab=t;renderBillRun();}
 function brAcc(id){return (allAccounts||[]).find(a=>a.id===id)||null;}
 function brStart(acc){return (acc&&acc.billing&&acc.billing.bill_from)||billSettings.start_date||null;}
 function brMode(acc){return acc&&acc.billing&&acc.billing.hire_mode==='monthly'?'monthly':'per_hire';}
+// How a client's hire days are billed: 'month_end', or 'supplier' = up to where the supplier's invoices run.
+function brPeriod(acc){const p=acc&&acc.billing&&acc.billing.hire_period;return p==='month_end'||p==='supplier'?p:(brMode(acc)==='monthly'?'month_end':'supplier');}
+// The last day the supplier's invoices cover for a booking, counted the way the client is billed, and the
+// invoice line it came from. A supplier's "to" date is where its 24-hour block ends, so it is normally not a
+// charged day (28/09 – 26/10 is 28 days, to the 25th); when the line prints its days, those decide.
+function brSup(h){
+  if(typeof smFor!=='function'||!h.start_date)return null;
+  let best=null;const last=brLastDay(h);
+  smFor('hire',h.id).forEach(x=>{
+    const l=x.l;if(!l.match||l.match.part!=='days'||!l.period_from||!l.period_to)return;
+    const q=Number(l.quantity)>0&&Number.isInteger(Number(l.quantity))?Number(l.quantity):null;
+    let to=l.period_to===l.period_from?l.period_to:billAddDays(l.period_to,-1);
+    if(q){const byDays=billAddDays(l.period_from,q-1);if(byDays===l.period_to||byDays===billAddDays(l.period_to,-1))to=byDays;}
+    if(h.end_date&&l.period_to>=h.end_date&&last)to=last;
+    if(last&&to>last)to=last;
+    if(to<h.start_date)return;
+    if(!best||to>best.to)best={to,inv:x.r,from:l.period_from,until:l.period_to,q};
+  });
+  return best;
+}
+function brSupName(h,sup){return (sup&&sup.inv&&sup.inv.vendor)||h.supplier||'the supplier';}
 function brRate(h){return billR2((Number(h.cost_per_day)||0)+(Number(h.upsell_per_day)||0)+(Number(h.rft_per_day)||0));}
 function brSuppKey(s,n){return s&&s.id?s.id:'i'+n;}
 function brSuppCharge(s){return billR2((parseFloat(s.cost_amount)||0)+(parseFloat(s.upsell_amount)||0));}
@@ -80,11 +111,32 @@ function brHireRow(h){
   if(!h.start_date||!['booked','active','offhired'].includes(h.hire_status)||h.billing_status==='direct')return null; // 'direct' = billed by the supplier, never by us
   const acc=brAcc(h.client_account_id),cov=brCovered(h),last=brLastDay(h);
   let from=brMax(h.start_date,brStart(acc));if(cov)from=brMax(from,billAddDays(cov,1));
-  let to=brToOv[h.id]||brUpTo;if(last&&to>last)to=last;
+  const mode=brPeriod(acc),sup=mode==='supplier'?brSup(h):null,me=mode==='supplier'&&!!brME[h.id];
+  let to=brToOv[h.id]||(mode==='month_end'||me?brUpTo:(sup?sup.to:null)),wait='';
+  if(last&&to&&to>last)to=last;
+  if(mode==='supplier'&&(!to||from>to)){
+    // Nothing from the supplier for these days yet: the hire waits, shown behind a link with the days it would
+    // be billed to month end (or to today, for a hire that only has this month's days).
+    if(brToOv[h.id])return null;
+    to=brMax(brUpTo,billToday());if(last&&to>last)to=last;
+    if(from>to)return null;
+    wait=me?'nothing to bill up to '+fmtUK(brUpTo)+' — move the “Bill hire days up to” date, or type a To date':sup?'billed up to the last invoice from '+brSupName(h,sup)+' ('+fmtUK(sup.to)+') — waiting for the next one':'waiting for the invoice from '+brSupName(h,sup);
+  }
   if(from>to)return null;
   const rate=brRateOv[h.id]!=null?brRateOv[h.id]:brRate(h),days=billSpan(from,to);
-  return {key:'h:'+h.id,h,acc,from,to,days,rate,amount:billR2(days*rate),final:!!last&&to===last,first:from===h.start_date,end:brEndDay(h)};
+  return {key:'h:'+h.id,h,acc,from,to,days,rate,amount:billR2(days*rate),final:!!last&&to===last,first:from===h.start_date,end:brEndDay(h),mode,sup,me,waitSup:wait,typed:!!brToOv[h.id]};
 }
+// The note under a follow-the-supplier row's To date: where the date came from, and the way to the other choice.
+function brPeriodNote(r){
+  if(r.mode!=='supplier')return '';
+  const id=esc(r.h.id),sup=r.sup,name=esc(brSupName(r.h,sup)),ref=sup?`${name}${sup.inv&&sup.inv.invoice_number?' '+esc(sup.inv.invoice_number):''}: ${fmtUK(sup.from)} – ${fmtUK(sup.until)}${sup.q?', '+sup.q+' day'+(sup.q===1?'':'s'):''}`:'';
+  const toME=`<button class="btn btn-edit br-per" onclick="brSetME('${id}',true)">Bill to month end anyway</button>`,toSup=`<button class="btn btn-edit br-per" onclick="brSetME('${id}',false)">${sup?'Use the supplier’s dates':'Wait for the supplier’s invoice'}</button>`;
+  if(r.waitSup)return `<div class="sub warn">${esc(r.waitSup.charAt(0).toUpperCase()+r.waitSup.slice(1))}</div>${r.me?toSup:toME}`;
+  if(r.typed)return `<div class="sub">date typed by hand</div>${ref?`<div class="sub">${ref}</div>`:''}<button class="btn btn-edit br-per" onclick="brSetTo('${id}','')">Back to the suggested date</button>`;
+  if(r.me)return `<div class="sub warn">month end, not the supplier’s dates</div>${ref?`<div class="sub">${ref}</div>`:''}${toSup}`;
+  return `<div class="sub">from the supplier’s invoice</div><div class="sub">${ref}</div>${toME}`;
+}
+function brSetME(id,v){if(v)brME[id]=true;else delete brME[id];delete brToOv[id];delete brSel['h:'+id];renderBillRun();}
 // When a supplementary charge is due (Simon, 9 Dec 2026). Delivery: the hire's first invoice, since it
 // has happened. Collection (and the combined delivery/collection): only once the car has gone back, on
 // the invoice that reaches its last day, because the fee can change if the collection address does.
@@ -112,7 +164,7 @@ function brSuppRows(h){
     return {key:'s:'+h.id+':'+id,h,acc,s,n,id,amount:brSuppCharge(s),elsewhere:!!s.billed_elsewhere,old:!!(h.end_date&&start&&h.end_date<billAddDays(start,-62))&&!s.src&&!(s.date&&s.date>=start),wait:brSuppWait(h,s)};
   }).filter(Boolean);
 }
-function brOn(r){return brSel[r.key]!==undefined?brSel[r.key]:(r.amount>0&&!r.elsewhere&&!r.old&&!r.wait&&!r.dupe);}
+function brOn(r){return brSel[r.key]!==undefined?brSel[r.key]:(r.amount>0&&!r.elsewhere&&!r.old&&!r.wait&&!r.dupe&&!r.waitSup);}
 function brReg(h){const r=String(h.vehicle_reg||'').toUpperCase().replace(/\s+/g,'');return /^TBC/.test(r)?'':r;}
 
 async function loadBillRun(){
@@ -122,7 +174,7 @@ async function loadBillRun(){
     const [h,m]=await Promise.all([
       sbReq('covase_hires?select=id,job_ref,customer,client_account_id,driver,vehicle_reg,supplier,reference,start_date,end_date,hire_status,billing_status,cost_per_day,upsell_per_day,rft_per_day,vat_status,supplementaries,replaces_hire_id,invoiced_to,preferred_start_time,collection_time&hire_status=neq.cancelled&order=start_date.asc&limit=5000'),
       sbReq('covase_movements?select=*&movement_status=eq.completed_pending_fuel&order=movement_date.asc&limit=1000'),
-      loadBillingData(),
+      typeof loadSupplierInvoices==='function'?loadSupplierInvoices():loadBillingData(), // 28: also re-reads the supplier invoices, whose dates decide a follow-the-supplier hire's period
       typeof lbLoad==='function'?lbLoad().catch(e=>console.warn('licence checks',e)):null]); // 29-licence-billing.js
     brHires=h;brMoves=m;brRunLoaded=true;renderBillRun();if(typeof updateBadges==='function')updateBadges();
   }catch(e){if(el)el.innerHTML=`<div class="empty-state">Could not load — ${esc(e.message)}</div>`;}
@@ -142,27 +194,27 @@ function brOnlyName(){const a=brAcc(brOnly);return a?a.company_name:String(brOnl
 function brOnlyBar(){return `<div class="bill-banner br-only"><span>Showing <strong>${esc(brOnlyName())}</strong> only.</span><button class="btn btn-edit" onclick="brOnly=null;renderBillRun()">Show every client</button></div>`;}
 function brGroups(){
   const g={};
-  const add=(r,kind)=>{const k=r.h.client_account_id||('name:'+(r.h.customer||'?'));(g[k]=g[k]||{key:k,acc:r.acc,name:(r.acc&&r.acc.company_name)||r.h.customer||'No client',hires:[],supps:[],hidden:[],waiting:[]})[kind].push(r);};
-  brHires.forEach(h=>{const r=brHireRow(h);if(r)add(r,'hires');brSuppRows(h).forEach(s=>add(s,(s.elsewhere||s.old)?(brShowOld?'supps':'hidden'):s.wait?(brShowWait?'supps':'waiting'):'supps'));});
+  const add=(r,kind)=>{const k=r.h.client_account_id||('name:'+(r.h.customer||'?'));(g[k]=g[k]||{key:k,acc:r.acc,name:(r.acc&&r.acc.company_name)||r.h.customer||'No client',hires:[],supps:[],hidden:[],waiting:[],swait:[]})[kind].push(r);};
+  brHires.forEach(h=>{const r=brHireRow(h);if(r)add(r,r.waitSup&&!brShowSup?'swait':'hires');brSuppRows(h).forEach(s=>add(s,(s.elsewhere||s.old)?(brShowOld?'supps':'hidden'):s.wait?(brShowWait?'supps':'waiting'):'supps'));});
   // The same car on two bookings for the same days (a booking keyed twice, or a swap entered on both): flag both
   // rows and tick neither, so it cannot go out twice by accident — he picks the right one.
   Object.values(g).forEach(x=>x.hires.forEach(r=>{const reg=brReg(r.h);if(!reg)return;const o=x.hires.filter(q=>q!==r&&brReg(q.h)===reg&&q.from<=r.to&&r.from<=q.to);if(o.length)r.dupe=o.map(q=>q.h.job_ref||'another booking').join(', ');}));
   return Object.values(g).sort((a,b)=>a.name.localeCompare(b.name));
 }
 function brHiresHtml(){
-  const groups=brGroups(),hiddenN=groups.reduce((s,g)=>s+g.hidden.length,0),waitN=groups.reduce((s,g)=>s+g.waiting.length,0),shown=groups.filter(g=>(g.hires.length||g.supps.length)&&(!brOnly||g.key===brOnly));
+  const groups=brGroups(),hiddenN=groups.reduce((s,g)=>s+g.hidden.length,0),waitN=groups.reduce((s,g)=>s+g.waiting.length,0),supN=groups.filter(g=>!brOnly||g.key===brOnly).reduce((s,g)=>s+g.swait.length+g.hires.filter(r=>r.waitSup).length,0),shown=groups.filter(g=>(g.hires.length||g.supps.length)&&(!brOnly||g.key===brOnly));
   const start=billSettings.start_date;
-  let html=`<div class="notes-box">Hire days not yet on an invoice, up to <strong>${fmtUK(brUpTo)}</strong>${start?`. Days before <strong>${fmtUK(start)}</strong> were invoiced the old way and are left out, unless the client has its own start date (Invoices → Billing set-up); "already invoiced to" sets it per hire`:''}. Extra charges: delivery goes on a hire's first invoice, collection once the car has gone back, anything else as soon as its date has come — untick the hire rows to bill extras on their own. Nothing is sent from here — each button makes a draft invoice for you to check.</div>`;
+  let html=`<div class="notes-box">Hire days not yet on an invoice. A client billed <strong>to month end</strong> is offered days up to <strong>${fmtUK(brUpTo)}</strong>; a client that <strong>follows the supplier’s invoice</strong> is offered days up to where the supplier’s own invoice for the hire runs, and waits until that invoice is in (Invoices → Billing set-up says which way each client is billed)${start?`. Days before <strong>${fmtUK(start)}</strong> were invoiced the old way and are left out, unless the client has its own start date (Invoices → Billing set-up); "already invoiced to" sets it per hire`:''}. Extra charges: delivery goes on a hire's first invoice, collection once the car has gone back, anything else as soon as its date has come — untick the hire rows to bill extras on their own. Nothing is sent from here — each button makes a draft invoice for you to check.</div>`;
   if(!shown.length)html+=`<div class="empty-state">Nothing to bill${brOnly?' for '+esc(brOnlyName()):''} up to ${fmtUK(brUpTo)}.${brOnly?' Move the “Bill hire days up to” date later to bill this month\'s days.':''}</div>`;
   shown.forEach(g=>{
     const monthly=brMode(g.acc)==='monthly',rows=g.hires.concat(g.supps),on=rows.filter(brOn),tot=on.reduce((s,r)=>s+r.amount,0),nHire=new Set(on.map(r=>r.h.id)).size;
-    html+=`<div class="br-client"><div class="br-head"><div><strong>${esc(g.name)}</strong><span class="br-mode">${monthly?'One invoice for the month'+(g.acc&&g.acc.billing&&g.acc.billing.summary_sheet?' + summary sheet':''):'One invoice per hire'}</span></div>
+    html+=`<div class="br-client"><div class="br-head"><div><strong>${esc(g.name)}</strong><span class="br-mode">${monthly?'One invoice for the month'+(g.acc&&g.acc.billing&&g.acc.billing.summary_sheet?' + summary sheet':''):'One invoice per hire'}</span><span class="br-mode">${brPeriod(g.acc)==='month_end'?'Hire days to month end':'Hire days follow the supplier’s invoice'}</span></div>
       <div class="br-head-r"><span>${on.length} line${on.length===1?'':'s'} ticked · <strong>${fmtMoney(tot)}</strong> before VAT</span><button class="btn-primary-modal" ${on.length&&!brBusy?'':'disabled'} onclick="brCreateHires(${brKeyIx(g.key)})">${monthly||nHire<2?'Create draft invoice':'Create '+nHire+' draft invoices'}</button></div></div>`;
     if(g.hires.length)html+=`<table class="bill-table br-table"><thead><tr><th></th><th>Vehicle</th><th>Driver</th><th>From</th><th>To</th><th class="num">Days</th><th class="num">Rate / day</th><th class="num">Amount</th><th>Already invoiced to</th></tr></thead><tbody>${g.hires.map(r=>`<tr class="${brOn(r)?'':'off'}">
-        <td><input type="checkbox" ${brOn(r)?'checked':''} onchange="brTick('${r.key}',this.checked)"></td>
+        <td><input type="checkbox" ${brOn(r)?'checked':''} ${r.waitSup?'disabled title="Waiting for the supplier’s invoice: use the button under the To date, or type a To date"':''} onchange="brTick('${r.key}',this.checked)"></td>
         <td><strong>${esc(r.h.vehicle_reg||'—')}</strong><div class="sub">${esc(r.h.job_ref||'')}${r.h.supplier?' · '+esc(r.h.supplier):''}</div>${typeof smBillHire==='function'?smBillHire(r.h):''}${r.dupe?`<div class="sub warn">Same car and days as ${esc(r.dupe)} — tick only one</div>`:''}</td><td>${esc(r.h.driver||'—')}</td>
         <td>${fmtUK(r.from)}${r.first?'<div class="sub">delivery</div>':''}</td>
-        <td><input type="date" class="br-in" value="${r.to}" min="${r.from}" onchange="brSetTo('${r.h.id}',this.value)">${r.final?`<div class="sub">last day of hire</div>${r.end.note?`<div class="sub${r.end.check?' warn':''}">${esc(r.end.note)}</div>`:''}`:r.h.end_date?'':r.h.hire_status==='offhired'?'<div class="sub warn">marked off-hired but no end date — check the booking</div>':'<div class="sub">still out</div>'}</td>
+        <td><input type="date" class="br-in" value="${r.to}" min="${r.from}" onchange="brSetTo('${r.h.id}',this.value)">${brPeriodNote(r)}${r.final?`<div class="sub">last day of hire</div>${r.end.note?`<div class="sub${r.end.check?' warn':''}">${esc(r.end.note)}</div>`:''}`:r.h.end_date?'':r.h.hire_status==='offhired'?'<div class="sub warn">marked off-hired but no end date — check the booking</div>':'<div class="sub">still out</div>'}</td>
         <td class="num">${r.days}</td>
         <td class="num"><input class="br-in br-rate" inputmode="decimal" value="${r.rate.toFixed(2)}" onchange="brSetRate('${r.h.id}',this.value)">${r.rate?'':'<div class="sub warn">no day rate</div>'}</td>
         <td class="num"><strong>${fmtMoney(r.amount)}</strong><div class="sub">${r.h.vat_status==='outside_of_scope'?'no VAT':'+ VAT'}</div></td>
@@ -175,6 +227,7 @@ function brHiresHtml(){
     html+='</div>';
   });
   if(waitN||brShowWait)html+=`<div class="br-more"><button class="btn btn-edit" onclick="brShowWait=!brShowWait;renderBillRun()">${brShowWait?'Hide charges that are not due yet':'Show '+waitN+' charge'+(waitN===1?'':'s')+' not due yet'}</button> <span class="sub">Collection charges wait until the car has gone back; dated charges wait for their date. Tick one to bill it now anyway.</span></div>`;
+  if(supN||brShowSup)html+=`<div class="br-more"><button class="btn btn-edit" onclick="brShowSup=!brShowSup;renderBillRun()">${brShowSup?'Hide hires waiting for the supplier’s invoice':'Show '+supN+' hire'+(supN===1?'':'s')+' waiting for the supplier’s invoice'}</button> <span class="sub">These clients are billed by the supplier’s invoice dates. Add the supplier’s invoice and the hire appears with its dates, or show them and bill to month end anyway.</span></div>`;
   const direct=brHires.filter(h=>h.billing_status==='direct'&&['booked','active'].includes(h.hire_status));
   if(direct.length)html+=`<div class="br-more"><span class="sub"><strong>Not billed by us</strong> (billed direct to the client, so never offered here): ${direct.map(h=>`<a href="#" onclick="event.preventDefault();${typeof smOpenJob==='function'?'smOpenJob(\'hire\',':'openEditHire('}'${esc(h.id)}')">${esc(h.job_ref||'')} ${esc(h.driver||'')}</a>${h.vehicle_reg?' · '+esc(h.vehicle_reg):''}${h.customer?' ('+esc(h.customer)+')':''}`).join('; ')}. Change it on the booking, under Billing status.</span></div>`;
   if(hiddenN||brShowOld)html+=`<div class="br-more"><button class="btn btn-edit" onclick="brShowOld=!brShowOld;renderBillRun()">${brShowOld?'Hide':'Show'} ${brShowOld?'':hiddenN+' '}older or already-invoiced supplementary charge${hiddenN===1&&!brShowOld?'':'s'}</button></div>`;
@@ -309,7 +362,7 @@ function billReadyCounts(){
   if(!billLoaded)return null;
   const keep=brUpTo;brUpTo=brUpTo||brDefaultUpTo();
   try{
-    let hires=0,supps=0,amount=0;brPoolH().forEach(h=>{const r=brHireRow(h);if(r&&r.amount>0){hires++;amount+=r.amount;}brSuppRows(h).forEach(s=>{if(!s.elsewhere&&!s.old&&!s.wait&&s.amount>0){supps++;amount+=s.amount;}});});
+    let hires=0,supps=0,amount=0;brPoolH().forEach(h=>{const r=brHireRow(h);if(r&&!r.waitSup&&r.amount>0){hires++;amount+=r.amount;}brSuppRows(h).forEach(s=>{if(!s.elsewhere&&!s.old&&!s.wait&&s.amount>0){supps++;amount+=s.amount;}});});
     const mv=brMoveRows(),mvAmount=billR2(mv.reduce((s,r)=>s+r.amount,0));
     return {hires,supps,moves:mv.length,hireAmount:billR2(amount),moveAmount:mvAmount,amount:billR2(amount+mvAmount)};
   }finally{brUpTo=keep;}
@@ -318,7 +371,7 @@ function billReadyCounts(){
 function billHireReady(h){
   if(!billLoaded)return 0;
   const keep=brUpTo;brUpTo=brUpTo||brDefaultUpTo();
-  try{let a=0;const r=brHireRow(h);if(r)a+=r.amount;brSuppRows(h).forEach(s=>{if(!s.elsewhere&&!s.old&&!s.wait)a+=s.amount;});return billR2(a);}
+  try{let a=0;const r=brHireRow(h);if(r&&!r.waitSup)a+=r.amount;brSuppRows(h).forEach(s=>{if(!s.elsewhere&&!s.old&&!s.wait)a+=s.amount;});return billR2(a);}
   finally{brUpTo=keep;}
 }
 
