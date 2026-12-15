@@ -25,10 +25,13 @@ const CORS = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Expose-Headers": "WWW-Authenticate",
 };
+// Scopes Claude is told to ask for. Deliberately NOT "openid": that makes Supabase mint an ID token,
+// which it refuses while the project signs with the legacy HS256 secret (token call answers 500).
+const SCOPE = "email offline_access";
 const json = (b: unknown, s = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json", ...extra } });
 const unauthorised = (why: string) =>
-  json({ error: "unauthorized", error_description: why }, 401, { "WWW-Authenticate": `Bearer resource_metadata="${META_URL}"` });
+  json({ error: "unauthorized", error_description: why }, 401, { "WWW-Authenticate": `Bearer resource_metadata="${META_URL}", scope="${SCOPE}"` });
 
 export type Profile = { role?: string | null; modules?: string[] | null; can_customise?: boolean | null } | null;
 // Mirrors covaseCanSee() in js/00-auth.js (and canSee in ask-orbis/help.ts).
@@ -301,7 +304,7 @@ export async function handle(req: Request, f: typeof fetch = fetch): Promise<Res
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   const path = new URL(req.url).pathname;
   if (req.method === "GET" && path.includes("/.well-known/oauth-protected-resource")) {
-    return json({ resource: FN_URL, authorization_servers: [`${SB_URL}/auth/v1`], bearer_methods_supported: ["header"], resource_name: "Orbis by Covase" }, 200, { "Cache-Control": "public, max-age=3600" });
+    return json({ resource: FN_URL, authorization_servers: [`${SB_URL}/auth/v1`], bearer_methods_supported: ["header"], scopes_supported: SCOPE.split(" "), resource_name: "Orbis by Covase" }, 200, { "Cache-Control": "public, max-age=3600" });
   }
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405, { Allow: "POST, OPTIONS" });
   const auth = req.headers.get("Authorization") || "";
