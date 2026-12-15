@@ -1,4 +1,4 @@
-"""Re-stamp the ?v= cache-busters in covase-platform.html, client-portal.html and welcome.html.
+"""Re-stamp the ?v= cache-busters in covase-platform.html, client-portal.html, welcome.html and connect.html.
 
 Run after editing anything in css/ or js/:   python3 tools/stamp-versions.py
 GitHub Pages caches each file for ~10 minutes. Each <script src> / stylesheet link
@@ -14,7 +14,7 @@ def stamp(m):
         sys.exit('missing ' + m.group(2))
     return m.group(1) + m.group(2) + '?v=' + hashlib.sha1(path.read_bytes()).hexdigest()[:10] + m.group(3)
 
-for name in ['covase-platform.html', 'client-portal.html', 'welcome.html']:
+for name in ['covase-platform.html', 'client-portal.html', 'welcome.html', 'connect.html']:
     page = root / name
     if not page.is_file():
         continue
