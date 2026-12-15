@@ -2051,6 +2051,7 @@ body.sl-open #ask-fab{display:none}
 .cxm-box.night .cxm-sw,.cxm-box.night .cxm-zoom{background:rgba(23,22,60,.86);border-color:rgba(255,255,255,.12)}.cxm-box.night .cxm-ctl button{color:rgba(255,255,255,.6)}.cxm-box.night .cxm-zoom button{color:#fff}.cxm-box.night .cxm-zoom button+button{border-top-color:rgba(255,255,255,.12)}
 .cxm-box.night .cxm-sw button.on{background:var(--covase);color:#17163c}
 .cxm-msg{display:none;position:absolute;inset:0;z-index:1;align-items:center;justify-content:center;text-align:center;padding:20px;font-size:13px;color:var(--n500)}
+.cxm-msg span{max-width:460px;line-height:1.5}
 .cxm-box.err .cxm-msg{display:flex}.cxm-box.err .cxm-map,.cxm-box.err .cxm-ctl{display:none}.cxm-box.night.err .cxm-msg{color:rgba(255,255,255,.7)}
 .cxm-pin{position:relative;width:30px;height:30px}
 .cxm-glow{position:absolute;left:50%;top:50%;width:108px;height:108px;margin:-54px 0 0 -54px;border-radius:50%;background:radial-gradient(circle,rgba(3,211,198,.34),rgba(3,211,198,.04) 70%,transparent 71%);pointer-events:none}
