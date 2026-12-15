@@ -88,6 +88,25 @@ function smByReg(l,row){
   if(c.length>1){const s=c.filter(x=>smSupplierIs(x.j,row));if(s.length)c=s;}
   return c;
 }
+// One invoice can list several hires (Ogilvie, Simon 15 Dec 2026), and a supplier can print the wrong
+// registration on a line (Ogilvie billed Nick Reed-Beale's car as SA74NFC; he only ever drove ML26VCJ).
+// So a line no registration settles is tried on the driver's name — same supplier-and-dates rule, unique or
+// refused — and when the registration points at one booking but the line names a driver who is plainly not that
+// booking's and who has exactly one booking of their own, the driver's booking wins (and the line says why).
+function smNm(s){return String(s||'').toLowerCase().replace(/[^a-z]+/g,'');}
+function smNameLike(a,b){const w=s=>String(s||'').toLowerCase().split(/[^a-z]+/).filter(x=>x.length>2),B=w(b);return w(a).some(x=>B.indexOf(x)>=0);}
+function smByDriver(l,row){
+  const d=smNm(l.driver);if(d.length<5)return [];
+  const ref=row.invoice_date||billToday(),pf=l.period_from||billAddDays(ref,-75),pt=l.period_to||billAddDays(ref,7);
+  let c=smHires.filter(h=>smNm(h.driver)===d&&h.start_date&&h.start_date<=pt&&(!h.end_date||h.end_date>=pf)).map(h=>({kind:'hire',id:h.id,j:h,why:'driver'}));
+  if(c.length>1){const s=c.filter(x=>smSupplierIs(x.j,row));if(s.length)c=s;}
+  return c;
+}
+function smRegOrDriver(l,row){
+  const reg=smUniq(smByReg(l,row));
+  if(reg&&reg.kind==='hire'&&l.driver){const h=smJob('hire',reg.id);if(h&&h.driver&&!smNameLike(l.driver,h.driver)){const d=smUniq(smByDriver(l,row));if(d&&d.id!==reg.id)return d;}}
+  return reg||smUniq(smByDriver(l,row));
+}
 function smGuessPart(kind,l,own){
   const d=String(l.description||'').toLowerCase();
   if(kind==='movement'){
@@ -95,7 +114,7 @@ function smGuessPart(kind,l,own){
     if(/fuel|petrol|diesel|unleaded|electric|charging|charge cost/.test(d))return 'fuel';
     return own?'job':'extra';
   }
-  if(/\brft\b|re-?fuel/.test(d))return 'rft';
+  if(/\brf[tl]\b|road fund|re-?fuel/.test(d))return 'rft'; // Fourways prints RFT, Ogilvie RFL: the same daily charge
   if(/collect/.test(d))return 'collection';
   if(/deliver/.test(d))return 'delivery';
   if(/damage|tyre|fine|pcn|penalt|excess|valet|clean|fuel|admin|screen|repair/.test(d))return 'extra';
@@ -115,12 +134,12 @@ function smSuggest(row,lines){
   const todo=lines.filter(l=>l.match===undefined);if(!todo.length)return 0;
   const rd=row.read_data||{},head=[row.customer_po,row.description,rd.supplier_reference,Array.isArray(rd.our_job_refs)?rd.our_job_refs.join(' '):'',rd.summary].filter(Boolean).join(' ');
   const found=new Map();
-  todo.forEach(l=>{const t=smLineText(l),hit=smUniq(smByJobRef(t))||smUniq(smBySupplierRef(t))||smUniq(smByReg(l,row));if(hit)found.set(l,hit);});
+  todo.forEach(l=>{const t=smLineText(l),hit=smUniq(smByJobRef(t))||smUniq(smBySupplierRef(t))||smRegOrDriver(l,row);if(hit)found.set(l,hit);});
   const jobs=new Set();lines.forEach(l=>{if(l.match&&l.match.id)jobs.add(l.match.kind+':'+l.match.id);});found.forEach(v=>jobs.add(v.kind+':'+v.id));
   if(!jobs.size){const hit=smUniq(smByJobRef(head))||smUniq(smBySupplierRef(head));if(hit)jobs.add(hit.kind+':'+hit.id);}
   let only=null;if(jobs.size===1){const k=[...jobs][0],n=k.indexOf(':');only={kind:k.slice(0,n),id:k.slice(n+1)};}
   let n=0;
-  todo.forEach(l=>{const hit=found.get(l);if(hit){l.match=smMatchOf(hit.kind,hit.id,l,true,true);n++;}else if(only){l.match=smMatchOf(only.kind,only.id,l,false,true);n++;}});
+  todo.forEach(l=>{const hit=found.get(l);if(hit){l.match=smMatchOf(hit.kind,hit.id,l,true,true);if(hit.why)l.match.why=hit.why;n++;}else if(only){l.match=smMatchOf(only.kind,only.id,l,false,true);n++;}});
   smFixParts(lines);
   return n;
 }
@@ -143,7 +162,7 @@ function smLineHtml(l){
   if(!m&&!smLoaded)return '';
   let h='<div class="sm-strip">';
   if(m){const j=smJob(m.kind,m.id);
-    h+=`<button type="button" class="sm-chip" title="Change the job this line is for" onclick="smPickOpen(${l._k})">${esc(j?smShort(m.kind,j):(m.ref||'Job'))}</button><select class="sm-part" title="Which part of the job this line is" onchange="smSetPart(${l._k},this.value)">${SM_PARTS[m.kind].map(p=>`<option value="${p[0]}"${m.part===p[0]?' selected':''}>${p[1]}</option>`).join('')}</select><button type="button" class="sm-x" title="This line is not for that job" onclick="smClear(${l._k})">✕</button>${m.auto?'<span class="sm-auto">matched automatically — check</span>':''}`;
+    h+=`<button type="button" class="sm-chip" title="Change the job this line is for" onclick="smPickOpen(${l._k})">${esc(j?smShort(m.kind,j):(m.ref||'Job'))}</button><select class="sm-part" title="Which part of the job this line is" onchange="smSetPart(${l._k},this.value)">${SM_PARTS[m.kind].map(p=>`<option value="${p[0]}"${m.part===p[0]?' selected':''}>${p[1]}</option>`).join('')}</select><button type="button" class="sm-x" title="This line is not for that job" onclick="smClear(${l._k})">✕</button>${m.auto?`<span class="sm-auto">${m.why==='driver'?'matched by the driver\'s name'+(j&&j.vehicle_reg?' — the booking\'s car is '+esc(j.vehicle_reg):'')+' — check':'matched automatically — check'}</span>`:''}`;
   }else h+=`<button type="button" class="sm-link" onclick="smPickOpen(${l._k})">Match to a job…</button>`;
   if(smPickK===l._k)h+=`<div class="sm-pick"><input id="sm-pick-q" placeholder="Job number, registration, driver, client…" value="${esc(smPickQ)}" oninput="smPickFilter(this.value)"><div id="sm-pick-list">${smPickList()}</div></div>`;
   return h+'</div>';
@@ -230,7 +249,10 @@ function smOverlap(a1,a2,b1,b2){const s=a1>b1?a1:b1,e=a2<b2?a2:b2;return e>=s?bi
 function smWindow(h,l){
   if(!l.period_from||!l.period_to||!h.start_date)return null;
   const from=l.period_from>h.start_date?l.period_from:h.start_date,last=brLastDay(h,smHires),final=!!(h.end_date&&l.period_to>=h.end_date);
-  let to=l.period_to===l.period_from?l.period_to:billAddDays(l.period_to,-1);
+  // Fourways prints 24-hour blocks (16/11 to 14/12 = 28 days: the "to" date is not a charged day). Ogilvie prints
+  // calendar days (01/11 to 30/11 = 30 days: it is). The supplier's own day count says which.
+  const q=Number(l.quantity)>0?Number(l.quantity):null,incl=q!=null&&q===billSpan(l.period_from,l.period_to);
+  let to=l.period_to===l.period_from||incl?l.period_to:billAddDays(l.period_to,-1);
   if(final&&last)to=last;
   return to>=from?{from,to,days:billSpan(from,to),final}:null;
 }
@@ -394,7 +416,10 @@ async function smGoBill(kind,id){
   let key=null;
   if(siEdit){
     const n=smNext(siEdit.row,siEdit.lines),hit=kind==='hire'?(n.hires.find(x=>x.h.id===id)||n.hires.find(x=>x.open)||n.hires[0]):(n.moves[0]||null),j=hit&&(hit.h||hit.m);
-    if(j)key=j.client_account_id||('name:'+(j.customer||'?'));
+    const ck=x=>x.client_account_id||('name:'+(x.customer||'?'));
+    if(j)key=ck(j);
+    // One invoice for several clients' hires (no booking named): show every client, not just the first.
+    if(kind==='hire'&&!id){const ks=[...new Set(n.hires.filter(x=>x.open>x.xopen).map(x=>ck(x.h)))];if(ks.length>1)key=null;}
     if(!(await siSave(siEdit.row.status!=='approved'?'approved':null,true)))return;
   }
   siClose();showView('hires-recharge');
@@ -560,7 +585,8 @@ function smNextHtml(n){
     case 'own':cls='';t=`Our own cost — nothing to bill to a client. <a href="#" onclick="event.preventDefault();siNoRebill(false)">It does need billing</a>`;break;
     case 'move':t=n.moves.map(x=>`${job('movement',x.m)} has not been billed to the client yet. ${x.diffs?`<span class="warn">The supplier's figures and the job differ in ${x.diffs} place${P(x.diffs)} — check “Jobs on the system” below first.</span>`:'Everything the supplier charged is on the job.'}${x.before?' It is still at '+esc(smStatus('movement',x.m))+' and will be moved on to Awaiting invoice.':''}`).join('<br>')+` <strong>Create the client's invoice</strong> makes the draft and opens it.`;break;
     case 'hx':t=n.hires.filter(x=>x.xopen).map(x=>{const xs=x.c.rows.filter(smXOpen);return `${job('hire',x.h)}${x.h.driver?' ('+esc(x.h.driver)+')':''}: ${xs.length===1?'an extra charge':xs.length+' extra charges'} the client has not been billed for — ${esc(xs.map(q=>q.label).join(', '))} (${fmtMoney(xs.reduce((s,q)=>s+q.theirs,0))} from the supplier).`;}).join('<br>')+` <strong>Create the client's invoice</strong> puts ${n.hires.reduce((s,x)=>s+x.xopen,0)===1?'it':'them'} on the booking and on a draft of ${n.hires.reduce((s,x)=>s+x.xopen,0)===1?'its':'their'} own. The hire days are not touched. To add a margin first, change the client's figure under “Jobs on the system” below.`;break;
-    case 'hire':t=n.hires.filter(x=>x.open).map(x=>{const q=x.c.tot;return `${job('hire',x.h)}${x.h.driver?' ('+esc(x.h.driver)+')':''}: the client has ${q.cTo?'been billed to '+fmtUK(q.cTo):'not been billed yet'}${q.sTo?'; the supplier has invoiced to '+fmtUK(q.sTo):''}. ${x.diffs?`<span class="warn">The supplier's figures and the booking differ in ${x.diffs} place${P(x.diffs)} — check “Jobs on the system” below first.</span> `:''}`;}).join('<br>')+`What is left goes on the client's next hire invoice, made from <strong>${esc(smScreen())}</strong>.`;break;
+    case 'hire':t=n.hires.filter(x=>x.open>x.xopen).map(x=>{const q=x.c.tot;return `${job('hire',x.h)}${x.h.driver?' ('+esc(x.h.driver)+')':''}: the client has ${q.cTo?'been billed to '+fmtUK(q.cTo):'not been billed yet'}${q.sTo?'; the supplier has invoiced to '+fmtUK(q.sTo):''}. ${x.diffs?`<span class="warn">The supplier's figures and the booking differ in ${x.diffs} place${P(x.diffs)} — check “Jobs on the system” below first.</span> `:''}`;}).join('<br>')+`What is left goes on the client's next hire invoice, made from <strong>${esc(smScreen())}</strong>.`+(()=>{const xs=[];n.hires.forEach(x=>{if(x.xopen)x.c.rows.filter(smXOpen).forEach(q=>xs.push((x.h.job_ref||'a booking')+' '+(q.label.length>42?q.label.slice(0,40).trim()+'…':q.label)));});
+      return xs.length?`<br>${xs.length===1?'One extra charge':xs.length+' extra charges'} on this invoice (${esc(xs.join(', '))}) can go to the client now, without waiting for the hire days: <strong>Bill the extra charges now</strong>.`:'';})();break;
     case 'extra':t=`The job is already on ${inv(n.invs.filter(i=>!n.rebills.includes(i)))||'a client invoice'}, but the supplier has charged ${sum(n.extra)} the client was not billed for: ${esc(n.extra.map(l=>smTidy(l.description)||'a charge').join(', '))}. <strong>Bill the extra to the client</strong> puts ${n.extra.length===1?'it':'them'} on a new draft.`;break;
     case 'rebill':t=n.jobs.length?`${n.loose.length} line${P(n.loose.length)} (${sum(n.loose)}) ${n.loose.length===1?'is':'are'} not for a booking or movement. Rebill ${n.loose.length===1?'it':'them'} to a client, or mark the invoice as our own cost.`:'This is not matched to a booking or movement. Either rebill it to a client, or mark it as our own cost if nobody is to be billed.';break;
     case 'draft':t=`On ${inv(n.invs)}. Open the draft to check it and issue it.`;break;
