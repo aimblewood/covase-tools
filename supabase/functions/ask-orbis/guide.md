@@ -1914,3 +1914,35 @@ Changing the layout never changes a figure, what a chip counts, or what an expor
 - Without this permission the design buttons are hidden, and adding, moving or removing dashboard widgets is refused too.
 - Renaming a sidebar item changes it in the sidebar and in the Users tick list only; the screen's own title stays the same. Names can be up to 40 characters.
 - Hiding an item hides it for everyone, whatever their login allows.
+
+## claude-connector | Connecting Orbis to Claude
+needs: everyone
+views:
+about: How to let your own Claude account read Orbis, what Claude can and cannot see once connected, and how to disconnect it.
+
+If you use Claude (the chat app, on a computer or a phone), you can connect it to Orbis and ask it things like what is on today, who is on hire, or to find a job by its number, registration or driver. Claude signs in as you, so it sees only what your own login can open. It can look things up. It cannot change anything.
+
+### Connect it
+1. In Claude, open the connector settings and choose to add a custom connector. Give it a name such as Orbis by Covase.
+2. For the address, paste: https://nlvlyfdsvgrdlcqksafb.supabase.co/functions/v1/orbis-mcp
+3. Press Connect. A page from Orbis opens. If you are not already signed in on that browser, it shows **Sign in to Orbis**: use your normal Orbis email and password.
+4. The page names the assistant that is asking. Press **Allow**. Claude then says it is connected.
+
+If the page warns that the request does not come from Claude, press **Don't allow** unless you know exactly what it is. **Use a different login** signs you out so a colleague can connect their own Claude on a shared computer.
+
+### What Claude can read
+- Today's picture: cars on hire, deliveries, collections and movements coming up, bookings not yet confirmed, replies waiting, new fines and invoices waiting.
+- Bookings, movements, fines, claims, accounts, contacts, vehicles and invoices, but only the ones whose screens are ticked for your login in Users.
+- It never sees other people's logins, WhatsApp chats or where a connected car is.
+
+### Good things to ask
+- What is happening in Orbis today?
+- Find CVB-0140, or find a registration or a driver's name.
+- Which invoices are overdue?
+
+### Disconnect it
+In Claude's connector settings, disconnect or remove the connector. Nothing in Orbis needs changing. Simon can also remove a connection for you.
+
+### If it will not connect
+Staff logins only: a client portal login is refused. If Claude says it could not finish connecting, try once more, and if it still fails tell Simon.
+
