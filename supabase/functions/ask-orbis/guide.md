@@ -868,6 +868,15 @@ The log of invoices Covase receives from suppliers. Open **Supplier invoices** i
 3. One file opens by itself for checking. With several, open each from the list.
 4. If it cannot be read, it is still added. Open it and type the details in.
 
+### A file with several invoices in it
+Some suppliers (Fourways, for one) send a single PDF with a separate invoice on every page.
+1. Drop the file in as usual. A PDF of more than one page is checked first to see whether it holds more than one invoice.
+2. If it does, it is split: each invoice is added to the list on its own, with its own pages as its PDF, and read like any other. The first one opens for checking.
+3. A green note at the top of each says which one it is, for example invoice 2 of 4 from that file. **‹ Previous** and **Next ›** step through the others, and **Open the whole file** shows the PDF as it arrived.
+4. Check, match and bill each one in the usual way.
+
+An invoice that simply runs over several pages is not split. Neither is one invoice that lists several hires: that stays one invoice to pay, and each of its lines is matched to its own booking (see the matching topic).
+
 ### Add an invoice without a PDF
 1. Press **Add without a PDF**, fill in the blank invoice (**+ Add line** for each charge) and save.
 
@@ -891,7 +900,7 @@ An invoice added before this was built is read again for the supplier's details 
 The coloured **Next step** note at the top of the window says what this invoice is waiting for, and the main button at the bottom does it. Pressing it also approves the invoice if it was still to check.
 1. Matched to a movement the client has not been billed for: **Create the client's invoice** makes the draft from what is on the job and opens it. A job at an earlier stage is moved to Awaiting invoice first. If the supplier's figures and the job differ, you are asked before it is made.
 2. Matched to a booking, and the lines are extra charges (damage, fuel, a fine and so on) the client has not been billed: **Create the client's invoice** puts the charges on the booking and makes a draft invoice with those charges only, then opens it. The hire days are not touched. It works for a booking that is still out, off-hired or already invoiced. To add a margin first, change the figure in the Client column under **Jobs on the system**.
-3. Matched to a booking with hire days, delivery or collection the client has not been billed: the button opens Ready to bill showing that client only, where the hire invoice is made.
+3. Matched to a booking with hire days, delivery or collection the client has not been billed: the button opens Ready to bill showing that client only, where the hire invoice is made. When the invoice covers bookings for more than one client, every client is shown. If the same invoice also has extra charges, **Bill the extra charges now** sits beside the main button and bills those straight away without waiting for the hire days.
 4. A movement is already invoiced but the supplier charged something the client was not billed for: **Bill the extra to the client** opens the rebill box with only those lines ticked and the client chosen.
 5. Not matched to any job: choose **Rebill to a client…**, or **Our own cost — nothing to bill** if nobody is to be billed. **It does need billing** in the note undoes that.
 6. Already on a draft: **Open the draft invoice**. Already billed: the note names the client invoice and there is nothing to do.
@@ -928,8 +937,16 @@ A line on a supplier's invoice can be matched to the booking or movement it is f
 
 ### See the automatic suggestions
 1. Open the invoice. The system offers a match under each line it recognises, marked **matched automatically — check**.
-2. It goes by the Covase job number, then the supplier's own reference, then the registration and dates. Lines with nothing of their own follow the invoice's one job.
+2. It goes by the Covase job number, then the supplier's own reference, then the registration and dates, then the driver's name. Lines with nothing of their own follow the invoice's one job.
 3. If two jobs could fit, it suggests nothing. Suggestions are only kept when you save.
+
+### One invoice for several hires
+Some suppliers (Ogilvie, for one) put a month's hires on a single invoice, a line or two per car.
+1. It stays one supplier invoice, because it is paid as one.
+2. Each line is matched to its own booking, by the registration and dates printed on that line.
+3. **Jobs on the system** shows a card for every booking on the invoice, each checked against its own lines.
+4. The **Next step** note lists every booking the client has not been billed for. The main button opens Ready to bill, where each booking's days go on its client's hire invoice.
+5. If a line's registration belongs to one booking but the driver named on the line has a different booking, the driver's booking is suggested and the line says it was matched by the driver's name. Check it against the PDF.
 
 ### Match a line by hand
 1. Under the line press **Match to a job…**.
