@@ -149,6 +149,14 @@ async function siMap(path,pages){
   }catch(e){return null;}
 }
 function siPartName(fileName,x){return fileName.replace(/\.pdf$/i,'')+' - '+(x.no?x.no.replace(/[\\/:*?"<>|]+/g,' ').trim():'page '+x.from)+'.pdf';}
+// What an upload is doing, kept on screen until it is done (a toast is gone in three seconds, and
+// checking a file for several invoices and reading them can take a minute).
+function siSay(msg){
+  let b=document.getElementById('si-working');
+  if(!msg){if(b)b.remove();return;}
+  if(!b){b=document.createElement('div');b.id='si-working';b.className='si-working';b.setAttribute('role','status');b.innerHTML='<span class="si-working-dot"></span><span class="si-working-txt"></span>';document.body.appendChild(b);}
+  b.querySelector('.si-working-txt').textContent=msg;
+}
 async function siSplit(f,src,orig,parts){
   const batch=siNewId(),made=[];
   // Last first, so the list (newest on top) shows them in the file's order.
@@ -164,6 +172,7 @@ async function siSplit(f,src,orig,parts){
     }catch(e){toast(name+': could not be added — '+billErr(e),'error');}
   }
   // Read three at a time.
+  siSay(made.length+' invoices found in '+f.name+'. Reading each one, about half a minute…');
   let n=0;const next=async()=>{while(n<made.length){const m=made[n++];await siRead(m.row,m.path);}};
   await Promise.all([next(),next(),next()]);
   return made.map(m=>m.row.id);
@@ -176,21 +185,22 @@ async function siUpload(files){
     if(f.size>20*1024*1024){toast(f.name+' is over 20MB — not added','error');continue;}
     const id=siNewId();
     try{
-      siBusy++;toast('Uploading '+f.name+'…');
+      siBusy++;siSay('Adding '+f.name+'…');
       const st=await siStore(id,f.name,f),src=await siPdfLoad(f),pages=src?src.getPageCount():1;
       let parts=null;
-      if(pages>1){toast(f.name+' has '+pages+' pages — checking whether it holds more than one invoice…');parts=await siMap(st.path,pages);}
+      if(pages>1){siSay(f.name+' has '+pages+' pages. Checking whether it holds more than one invoice, about half a minute…');parts=await siMap(st.path,pages);}
       if(parts){
-        toast(parts.length+' invoices found in '+f.name+' — reading each one…');
         const ids=await siSplit(f,src,st,parts),left=pages-parts.reduce((t,x)=>t+x.to-x.from+1,0);
         if(ids.length){last=ids[0];count+=ids.length;msg=ids.length+' separate invoices were found in '+f.name+' and each has been added on its own'+(left>0?' ('+left+' page'+(left===1?'':'s')+' that '+(left===1?'is':'are')+' not part of an invoice '+(left===1?'was':'were')+' left out — the whole file is kept with each one)':'')+'. This is the first; the rest are in the list to check.';}
       }else{
         const row=await siNewRow(id,st.doc,f.name);
+        siSay('Reading '+f.name+'…');
         await siRead(row,st.path);last=row.id;count++;
       }
     }catch(e){toast(f.name+': could not be added — '+billErr(e),'error');}
     finally{siBusy--;}
   }
+  siSay('');
   await loadSupplierInvoices();
   if(last&&list.length===1){siOpen(last);if(msg)toast(msg,'success');}else if(last)toast(count+' invoices added — open each to check it','success');
 }

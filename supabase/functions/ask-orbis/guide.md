@@ -864,7 +864,7 @@ The log of invoices Covase receives from suppliers. Open **Supplier invoices** i
 
 ### Add an invoice from a PDF
 1. Drag the PDF (or several) onto the screen, or press **+ Add supplier invoice (PDF)** and pick the files. PDFs only, up to 20MB each.
-2. The system files the PDF and reads it. The row shows **Reading…**.
+2. The system files the PDF and reads it. The row shows **Reading…**, and a dark note at the bottom of the screen says what is happening until it is done. A file of several pages can take up to a minute.
 3. One file opens by itself for checking. With several, open each from the list.
 4. If it cannot be read, it is still added. Open it and type the details in.
 
