@@ -107,7 +107,22 @@ function cxmFail(el,why){
   const m=el.querySelector('.cxm-msg span');if(m)m.textContent=t+' The position is below.';
   el.classList.add('err');
 }
-function cxmDrop(){if(cxm){try{cxm.map&&cxm.map.remove();}catch(e){}cxm=null;}}
+function cxmDrop(){if(cxm){if(cxm.full)cxmFull(false);try{cxm.map&&cxm.map.remove();}catch(e){}try{cxm.el.remove();}catch(e){}cxm=null;}}
+// Full screen: the same map (no new map view) is lifted out of the record to fill the window,
+// and put back where it was.  Esc or the Close button leaves it.  While it fills the window the
+// wheel zooms without Ctrl, since there is no page behind it to scroll.
+function cxmFull(on){
+  if(!cxm||!!cxm.full===!!on)return;
+  const el=cxm.el,b=el.querySelector('.cxm-fs');
+  cxm.full=!!on;el.classList.toggle('full',!!on);
+  if(on)document.body.appendChild(el);
+  else{const slot=document.getElementById('cxm-slot');if(slot)slot.appendChild(el);else el.remove();}
+  document.documentElement.classList.toggle('cxm-fullon',!!on);
+  if(b){const t=on?'Close full screen':'Full screen';b.title=t;b.setAttribute('aria-label',t);}
+  const map=cxm.map;
+  if(map){try{const c=map.getCenter();if(map.setCooperativeGestures)map.setCooperativeGestures(!on);map.resize();map.setCenter(c);}catch(e){}}
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cxm&&cxm.full){e.preventDefault();e.stopImmediatePropagation();cxmFull(false);}},true);
 // Called each time the record is drawn.  Puts the one map we hold into the new page, or makes it.
 function cxMapMount(){
   const slot=document.getElementById('cxm-slot');if(!slot)return;
@@ -115,7 +130,7 @@ function cxMapMount(){
   const key=[typeof vrId!=='undefined'?vrId:'',p.lat,p.lng,p.heading].join('|');
   const stale=(Date.now()-new Date(p.r.taken_at).getTime())/864e5>CX_STALE_DAYS;
   if(cxm&&cxm.key===key){
-    slot.appendChild(cxm.el);cxm.el.querySelector('.cxm-card').innerHTML=cxmCard(p);
+    if(!cxm.full)slot.appendChild(cxm.el);cxm.el.querySelector('.cxm-card').innerHTML=cxmCard(p);
     try{cxm.map&&cxm.map.resize();}catch(e){}
     return;
   }
@@ -123,12 +138,13 @@ function cxMapMount(){
   const mode=cxmMode(),el=document.createElement('div');
   el.className='cxm-box'+(mode==='night'?' night':'');
   el.innerHTML=`<div class="cxm-map"></div><div class="cxm-card">${cxmCard(p)}</div>
-    <div class="cxm-ctl"><div class="cxm-sw"><button type="button" data-m="day" class="${mode==='day'?'on':''}">Day</button><button type="button" data-m="night" class="${mode==='night'?'on':''}">Night</button></div>
+    <div class="cxm-ctl"><button type="button" class="cxm-fs" data-fs="1" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="o" d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9.4 6.6M2.5 13.5l4.1-4.1"/><path class="c" d="M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5l4-4M6.5 9.5l-4 4"/></svg><span>Close</span></button><div class="cxm-sw"><button type="button" data-m="day" class="${mode==='day'?'on':''}">Day</button><button type="button" data-m="night" class="${mode==='night'?'on':''}">Night</button></div>
     <div class="cxm-zoom"><button type="button" data-z="1" aria-label="Zoom in">+</button><button type="button" data-z="-1" aria-label="Zoom out">−</button></div></div>
     <div class="cxm-note"></div><div class="cxm-msg"><span></span></div>`;
   el.addEventListener('click',ev=>{
     const b=ev.target.closest('button');if(!b)return;
-    if(b.dataset.m)cxmSetMode(b.dataset.m);
+    if(b.dataset.fs)cxmFull(!(cxm&&cxm.full));
+    else if(b.dataset.m)cxmSetMode(b.dataset.m);
     else if(b.dataset.z&&cxm&&cxm.map){try{Number(b.dataset.z)>0?cxm.map.zoomIn():cxm.map.zoomOut();}catch(e){}}
   });
   slot.appendChild(el);
