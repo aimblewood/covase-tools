@@ -75,7 +75,7 @@ async function saveMyPassword(ev){
 let usrRows=[],usrEdit=null,usrAccounts=[];
 function usrAccName(id){const a=(usrAccounts||[]).find(x=>x.id===id);return a?a.company_name:(id||'no company');}
 // Client logins (Dec 2026): the client portal only, tied to one company; no internal screens.
-function usrRoleChanged(){const cl=document.getElementById('usr-role').value==='client',ad=document.getElementById('usr-role').value==='admin';document.getElementById('usr-cust-wrap').style.display=cl||ad?'none':'';document.getElementById('usr-acc-wrap').style.display=cl?'':'none';document.getElementById('usr-ticks-wrap').style.display=cl?'none':'';}
+function usrRoleChanged(){const cl=document.getElementById('usr-role').value==='client',ad=document.getElementById('usr-role').value==='admin';document.getElementById('usr-cust-wrap').style.display=cl||ad?'none':'';document.getElementById('usr-batch-wrap').style.display=cl?'none':'';document.getElementById('usr-acc-wrap').style.display=cl?'':'none';document.getElementById('usr-ticks-wrap').style.display=cl?'none':'';}
 function usrModuleList(){
   // Sidebar items grouped as in the standard layout; buttons/disabled/Users itself left out.
   const used=new Set(),groups=[];
@@ -108,7 +108,7 @@ async function loadUsers(){
     [usrRows,usrAccounts]=await Promise.all([sbReq('covase_profiles?select=*&order=full_name.asc.nullslast'),sbReq('covase_accounts?select=id,company_name&order=company_name.asc&limit=5000').catch(()=>[])]);
     el.innerHTML=`<table class="usr-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Can see</th><th></th></tr></thead><tbody>${usrRows.map(u=>`<tr class="${u.active?'':'usr-off'}">
       <td>${esc(u.full_name||'—')}</td><td>${esc(u.email)}</td><td>${u.role==='admin'?'Admin':u.role==='client'?'Client':'User'}</td>
-      <td>${u.role==='client'?'Client portal only · '+esc(usrAccName(u.account_id)):u.role==='admin'||!Array.isArray(u.modules)?'Everything':esc(u.modules.map(usrPermLabel).join(', ')||'Nothing')}${u.active?'':' · <strong>switched off</strong>'}${u.active&&!u.password_set_at?' · <span class="usr-pending">invited — hasn\'t chosen a password yet</span>':''}${u.role==='admin'||u.can_customise?' · 🎨 customise look':''}${u.mfa_required?' · 🔐 two-step sign-in':''}</td>
+      <td>${u.role==='client'?'Client portal only · '+esc(usrAccName(u.account_id)):u.role==='admin'||!Array.isArray(u.modules)?'Everything':esc(u.modules.map(usrPermLabel).join(', ')||'Nothing')}${u.active?'':' · <strong>switched off</strong>'}${u.active&&!u.password_set_at?' · <span class="usr-pending">invited — hasn\'t chosen a password yet</span>':''}${u.role==='admin'||u.can_customise?' · 🎨 customise look':''}${u.mfa_required?' · 🔐 two-step sign-in':''}${u.can_batch_pdf?' · batch PDF':''}</td>
       <td class="usr-acts"><button class="btn btn-edit" onclick="openUserModal('${esc(u.user_id)}')">Edit</button>${!u.active?'':!u.password_set_at?`<button class="btn btn-edit" onclick="usrSendLink('${esc(u.user_id)}','resend_invite')">Resend invite</button>`:`<button class="btn btn-edit" onclick="usrSendLink('${esc(u.user_id)}','send_reset')">Send reset link</button>`}${u.mfa_required?`<button class="btn btn-edit" onclick="usrMfaReset('${esc(u.user_id)}')" title="For a lost or new phone: they set up their authenticator again at next sign-in">Reset two-step</button>`:''}${u.user_id===(window.covaseMe||{}).user_id?'':`<button class="btn ${u.active?'btn-danger':'btn-edit'}" onclick="usrSetActive('${esc(u.user_id)}',${!u.active})">${u.active?'Switch off':'Switch on'}</button>`}</td></tr>`).join('')}</tbody></table>`;
   }catch(e){el.innerHTML=`<div class="empty-state"><div class="empty-title">Couldn't load users</div><div class="empty-sub">${esc(e.message)}</div></div>`;}
 }
@@ -123,6 +123,7 @@ lsInjectModal('usr-modal',`
     <div class="form-section-label">Security and look</div>
     <label class="usr-switch"><input type="checkbox" id="usr-mfa"> 🔐 Two-step sign-in — they enter a code from an authenticator app on their phone after their password</label>
     <label class="usr-switch" id="usr-cust-wrap"><input type="checkbox" id="usr-cust"> 🎨 Customise look — sidebar, fonts, edit mode, card designs and dashboard widgets (changes apply for everyone)</label>
+    <label class="usr-switch" id="usr-batch-wrap"><input type="checkbox" id="usr-batch"> Batch PDF — a button on the Invoices screen that puts a range of invoice numbers into one PDF, and remembers where the last batch stopped</label>
     <div id="usr-ticks-wrap"><div class="form-section-label">Which parts of Covase Tools they can use</div>
     <div id="usr-ticks"></div></div>
   </div>
@@ -135,7 +136,7 @@ function openUserModal(id){
   document.getElementById('usr-name').value=u?u.full_name||'':'';
   const em=document.getElementById('usr-email');em.value=u?u.email:'';em.disabled=!!u;
   document.getElementById('usr-role').value=u?u.role:'user';
-  document.getElementById('usr-mfa').checked=!!(u&&u.mfa_required);document.getElementById('usr-cust').checked=!!(u&&u.can_customise);
+  document.getElementById('usr-mfa').checked=!!(u&&u.mfa_required);document.getElementById('usr-cust').checked=!!(u&&u.can_customise);document.getElementById('usr-batch').checked=!!(u&&u.can_batch_pdf);
   document.getElementById('usr-ticks').innerHTML=usrModuleTicks(u&&u.role!=='client'?u.modules:null);
   document.getElementById('usr-acc').innerHTML='<option value="">Choose…</option>'+(usrAccounts||[]).map(a=>`<option value="${esc(a.id)}">${esc(a.company_name||a.id)}</option>`).join('');
   document.getElementById('usr-acc').value=u&&u.account_id?u.account_id:'';
@@ -150,21 +151,21 @@ async function usrHook(body){
 }
 async function saveUser(){
   const name=document.getElementById('usr-name').value.trim(),role=document.getElementById('usr-role').value,client=role==='client',modules=client?[]:usrReadModules(),account_id=client?document.getElementById('usr-acc').value:null;
-  const mfa_required=document.getElementById('usr-mfa').checked,can_customise=role==='user'&&document.getElementById('usr-cust').checked;
+  const mfa_required=document.getElementById('usr-mfa').checked,can_customise=role==='user'&&document.getElementById('usr-cust').checked,can_batch_pdf=!client&&document.getElementById('usr-batch').checked;
   if(client&&!account_id){toast('Choose their company','error');return;}
   if(!client&&Array.isArray(modules)&&!modules.length&&role!=='admin'&&!confirm('No modules ticked — they will be able to sign in but see nothing. Carry on?'))return;
   const b=document.getElementById('usr-save');b.disabled=true;
   try{
     if(usrEdit){
       if(usrEdit===(window.covaseMe||{}).user_id&&role!=='admin'){toast('You can\'t remove your own admin role','error');return;}
-      await sbReq('covase_profiles?user_id=eq.'+encodeURIComponent(usrEdit),{method:'PATCH',body:{full_name:name||null,role,modules,account_id,mfa_required,can_customise,updated_at:new Date().toISOString()},prefer:'return=minimal'});
+      await sbReq('covase_profiles?user_id=eq.'+encodeURIComponent(usrEdit),{method:'PATCH',body:{full_name:name||null,role,modules,account_id,mfa_required,can_customise,can_batch_pdf,updated_at:new Date().toISOString()},prefer:'return=minimal'});
       if(usrEdit===(window.covaseMe||{}).user_id&&mfa_required&&!(window.covaseMe||{}).mfa_required)toast('Two-step sign-in is on for you — you\'ll set it up next time you sign in','info');
       toast('Saved — applies next time they open Covase Tools','success');
     }else{
       const email=document.getElementById('usr-email').value.trim();
       if(!name){toast('Add their name — it goes in the invite email','error');return;}
       const j=await usrHook({action:'invite',full_name:name,email,role,modules,account_id});
-      if(j.user_id&&(mfa_required||can_customise))await sbReq('covase_profiles?user_id=eq.'+encodeURIComponent(j.user_id),{method:'PATCH',body:{mfa_required,can_customise},prefer:'return=minimal'}).catch(e=>toast('Invite sent, but the two-step / customise setting didn\'t save — edit them again: '+e.message,'error'));
+      if(j.user_id&&(mfa_required||can_customise||can_batch_pdf))await sbReq('covase_profiles?user_id=eq.'+encodeURIComponent(j.user_id),{method:'PATCH',body:{mfa_required,can_customise,can_batch_pdf},prefer:'return=minimal'}).catch(e=>toast('Invite sent, but the two-step / customise / batch PDF setting didn\'t save — edit them again: '+e.message,'error'));
       if(j.emailed===false)usrShowLink(email,j.link,'invite');
       else toast('Invite sent to '+email,'success');
     }

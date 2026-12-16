@@ -2085,3 +2085,13 @@ html.cxm-fullon,html.cxm-fullon body{overflow:hidden}
 .cx-tick{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--n600)}
 .cx-table td{vertical-align:top}
 #cx-found{margin-top:10px;overflow-x:auto}
+
+/* Batch PDF (39-invoice-batch.js) */
+.ib-sum{margin:12px 0 8px;font-size:13px;line-height:1.5}
+.ib-out{font-size:12px;color:var(--n500);margin-top:3px}
+.ib-warn{color:#b4531a}
+.ib-rows{max-height:270px;overflow:auto;border:1px solid var(--n100);border-radius:8px;margin-bottom:10px}
+.ib-rows:empty{display:none}
+.ib-table tbody tr{cursor:default}
+.ib-prog{margin-right:auto;font-size:12px;color:var(--n500)}
+@media(max-width:700px){#ib-modal .modal-footer{justify-content:flex-start}#ib-tab{display:none}.ib-prog{margin-right:8px}}
