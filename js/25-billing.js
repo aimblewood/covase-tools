@@ -103,6 +103,7 @@ lsInjectView('view-outgoing',`
     <h1>Invoices</h1>
     <input class="search-box" type="text" id="bill-search" placeholder="Search number, client, description…" oninput="renderBilling()">
     <button class="topbar-btn" onclick="billExport()">Export list</button>
+    <button class="topbar-btn" id="bill-batch-btn" style="display:none" onclick="ibOpen()">Batch PDF</button>
     <button class="topbar-btn" onclick="openBillSettings()">Billing set-up</button>
     <button class="topbar-btn primary" onclick="billNew()">+ New invoice</button>
   </div>
@@ -120,6 +121,7 @@ lsInjectView('view-outgoing',`
 function billSetFilter(f){billFilter=f;renderBilling();}
 function renderBilling(){
   const el=document.getElementById('bill-list');if(!el)return;
+  if(typeof ibBtn==='function')ibBtn(); // Batch PDF: only for logins with the switch on (39-invoice-batch.js)
   const today=billToday(),month=today.slice(0,7),all=allSalesInvoices,sign=i=>i.kind==='credit'?-1:1;
   const drafts=all.filter(i=>i.status==='draft'),owed=all.filter(i=>(i.status==='issued'||i.status==='sent')&&i.kind!=='credit'),over=owed.filter(billOverdue),mon=all.filter(i=>i.invoice_number&&i.status!=='void'&&i.status!=='draft'&&String(i.invoice_date||'').slice(0,7)===month);
   const sum=(a,f)=>a.reduce((s,i)=>s+sign(i)*(Number(i[f])||0),0),set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};

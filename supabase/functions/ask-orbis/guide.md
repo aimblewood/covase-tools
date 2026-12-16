@@ -699,6 +699,14 @@ about: How to find, raise, edit, issue, send, mark paid, reopen, void, credit, c
 2. Search matches number, name, customer, description, PO number or charge type. The charge type shows in small print under the description.
 3. Click a row to open it. **Export list** downloads every numbered invoice as a CSV file.
 
+### Several invoices in one PDF
+- **Batch PDF** at the top of the screen puts a run of invoice numbers into a single PDF, for printing or sending on in one go. The button only shows for people who have it switched on; an admin ticks **Batch PDF** for a person in Users.
+1. Press **Batch PDF**. The note at the top says which numbers the last batch covered, who made it and when. **From invoice number** starts where that batch stopped and **To invoice number** at the newest invoice. Change either number if you need a different run.
+2. The list underneath shows what will go in, in number order. Credit notes are included. A void invoice is left out unless you tick **Include void invoices**; an invoice that has been reopened and is back in draft, and a number that was never used, are left out and named.
+3. Press **Download PDF** for one file, named like "covase invoices 9181 to 9192", or **Open in a new tab** to look at it or print it straight away (computers only).
+4. The system then remembers where the batch stopped, for everyone who has the button, so the next batch starts at the next number. Making an old run again does not move that place back.
+- If nothing has been issued since the last batch, the window says so and there is nothing to download.
+
 ### Raise an invoice by hand
 1. Press **+ New invoice** (top of the screen or in the sidebar), or **+ Invoice this account** on an account's card.
 2. Pick the **Account**. Name, address, email, payment method and terms fill in from the account and Billing set-up; overtype anything. For someone not in the system, just type in **Invoice to (name)**.
@@ -1776,7 +1784,7 @@ Users is where admins create logins and decide what each person can use. Open **
 1. Press **+ Invite someone** and fill in **Name** and **Work email**.
 2. Leave **Role** as **User**, or pick **Admin (sees everything, manages users)**.
 3. Under **Which parts of Covase Tools they can use**, leave **Everything** ticked, or untick it and tick individual screens. The **Settings and look** group at the end holds the tick for the Settings screen.
-4. Under **Security and look**, tick **Two-step sign-in** or **Customise look** if wanted.
+4. Under **Security and look**, tick **Two-step sign-in** or **Customise look** if wanted. **Batch PDF** in the same group gives that person the button on the Invoices screen that puts a run of invoice numbers into one PDF; it is off for everyone, admins included, until ticked.
 5. Press **Send invite**.
 
 ### Invite a client (client portal login)

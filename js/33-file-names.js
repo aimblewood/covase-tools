@@ -88,6 +88,9 @@ function fnLeaseDoc(accountId,driverContactId,make,model,what,ref){
 // Reports and lists: "fines report 11 12 2026", "woodland trust choice list 11 12 2026".
 function fnReport(what,client){return fnJoin(client||'',what,fnDate());}
 
+// Several invoices in one PDF: "covase invoices 9181 to 9192" (one invoice: "covase invoice 9181").
+function fnBatch(from,to){return String(from)===String(to)?fnJoin('covase invoice',from):fnJoin('covase invoices',from,'to',to);}
+
 // ── The box on the account form ──
 // Drawn by acfBillingRender (25-billing.js) for a saved client account; kept as soon as it is changed.
 function fnAccBoxHtml(acc){
