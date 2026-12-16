@@ -159,6 +159,7 @@ function fmtClaimVal(v,kind){
   if(kind==='m')return fmtMoney(parseFloat(v)||0);
   return String(v);
 }
+function clmVehHired(vid){const v=(allVehicles||[]).find(x=>x.id===vid);return v?v.origin==='hired':String(vid||'').indexOf('veh-h-')===0;}
 async function openClaimDetail(id){
   const c=(allClaims||[]).find(x=>x.id===id);if(!c)return;
   document.getElementById('claim-modal-title').textContent='Claim '+(c.claim_reference||'');
@@ -171,7 +172,8 @@ async function openClaimDetail(id){
   const links=[
     acc?'<span class="clm-match ok">✓ Account: '+esc(acc.company_name)+'</span>':'<span class="clm-match miss">Account: unmatched'+(c.client_group||c.company?' ('+esc(c.company||c.client_group)+')':'')+'</span>',
     c.driver_contact_id?'<span class="clm-match ok">✓ Driver: '+esc(drv?(drv.first_name+' '+drv.last_name):'linked')+'</span>':'<span class="clm-match miss">Driver: unmatched</span>',
-    c.vehicle_id?'<span class="clm-match ok">✓ Fleet vehicle</span>':(c.hire_id?'<span class="clm-match ok">✓ Rental booking</span>':'<span class="clm-match miss">Vehicle: unmatched</span>')
+    // a short-hire car has a vehicle record too (origin 'hired'): say rental booking / short-hire car, not fleet vehicle
+    (c.vehicle_id&&!clmVehHired(c.vehicle_id))?'<span class="clm-match ok">✓ Fleet vehicle</span>':((c.hire_id||c.vehicle_id)?'<span class="clm-match ok">✓ '+(c.hire_id?'Rental booking':'Short-hire car')+'</span>':'<span class="clm-match miss">Vehicle: unmatched</span>')
   ].join(' ');
   const alerts=claimAlerts(c).map(a=>'<span class="clm-alert '+a.cls+'">'+esc(a.label)+'</span>').join(' ');
   let html='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">'+links+'</div>';

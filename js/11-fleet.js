@@ -64,7 +64,7 @@ function renderFleet(){
   // + New order is the Orders screen's button, offered here too (Simon looked for it here, 16 Dec 2026); only for logins that can open Orders.
   const nb=document.getElementById('fleet-neworder-btn');if(nb)nb.style.display=(typeof covaseCanSee!=='function'||covaseCanSee('orders'))?'':'none';
   const q=(document.getElementById('fleet-search')?.value||'').toLowerCase();
-  const rows=(allVehicles||[]).filter(v=>v.status!=='cancelled').filter(v=>!fleetConnectedOnly||v.connected_car).filter(v=>searchHit(q,[vehicleLabel(v),accName(v.account_id),conName(v.driver_id)]));
+  const rows=(allVehicles||[]).filter(v=>v.status!=='cancelled'&&v.origin!=='hired').filter(v=>!fleetConnectedOnly||v.connected_car).filter(v=>searchHit(q,[vehicleLabel(v),accName(v.account_id),conName(v.driver_id)]));
   const stages=LEASE_STAGES.filter(s=>fleetShowSettled||!['on_fleet','off_hire'].includes(s[0]));
   wrap.style.gridTemplateColumns=`repeat(${stages.length},minmax(200px,1fr))`;
   wrap.innerHTML=stages.map(([key,label])=>{
@@ -73,7 +73,7 @@ function renderFleet(){
       <div class="kan-col-header"><span class="kan-col-title">${esc(label)}</span><span class="kan-col-count">${items.length}</span></div>
       <div class="kan-col-body">${items.length?items.map(fleetCard).join(''):'<div class="kan-col-empty">Nothing here</div>'}</div></div>`;
   }).join('');
-  const all=(allVehicles||[]).filter(v=>v.status!=='cancelled');
+  const all=(allVehicles||[]).filter(v=>v.status!=='cancelled'&&v.origin!=='hired');   // short-hire cars (origin 'hired') are fleet cars but not leased: never on this board or in its tiles
   const onOrder=all.filter(v=>!['on_fleet','off_hire'].includes(vehicleStage(v)));
   const soon=Date.now()+30*864e5;
   const set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
@@ -123,7 +123,7 @@ lsInjectModal('vehicle-record-modal',`
   <div class="modal-header"><div><div class="modal-title" id="vr-title">Vehicle</div><div id="vr-sub" style="font-size:12px;color:var(--n500);margin-top:2px"></div></div><button class="modal-close" onclick="closeVehicleRecord()">✕</button></div>
   <div class="modal-body" style="padding-top:8px"><div id="vr-stagebar" class="ls-stagebar"></div><div class="seg" id="vr-tabs" style="margin:10px 0 14px;flex-wrap:wrap"></div><div id="vr-body"></div></div>
   <div class="modal-footer"><button class="btn-secondary-modal" style="margin-right:auto" onclick="openDocs('vehicle',vrId,document.getElementById('vr-title').textContent)">📎 Documents</button>
-    <button class="btn-secondary-modal" onclick="closeVehicleRecord();openEditVehicle(vrIdLast)">✎ Edit all fields</button><button class="btn-primary-modal" onclick="closeVehicleRecord()">Close</button></div>`,true);
+    <button class="btn-secondary-modal" id="vr-edit-btn" onclick="closeVehicleRecord();openEditVehicle(vrIdLast)">✎ Edit all fields</button><button class="btn-primary-modal" onclick="closeVehicleRecord()">Close</button></div>`,true);
 let vrIdLast=null;
 async function openVehicleRecord(id){
   await lsEnsureCrm();

@@ -231,41 +231,56 @@ async function saveContact(){
 async function deleteContact(id){if(!confirm('Remove this contact? Cannot be undone.'))return;try{await sbReq(`covase_contacts?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',prefer:'return=minimal'});allContacts=allContacts.filter(x=>x.id!==id);updateContactStats();renderContacts();toast('Contact removed','success');}catch(e){toast('Delete failed: '+e.message,'error');}}
 
 // ─── VEHICLES ───
-let allVehicles=[],vehicleFilter='all';
+let allVehicles=[],vehicleFilter='live',vehicleKind='all';   // 16 Dec 2026: the list opens on live vehicles; kind = all / leased / hired (short-hire cars are fleet cars too — see 40-hire-cars.js)
 async function loadVehicles(){
   const el=document.getElementById('vehicle-list');if(needsSetup(el))return;
   el.innerHTML='<div class="loading">Loading vehicles…</div>';
   // Load accounts + contacts first if not already loaded
   if(!allAccounts.length){try{allAccounts=await sbReq('covase_accounts?order=company_name.asc&limit=500');populateAccountDatalist();}catch(e){}}
   if(!allContacts.length){try{allContacts=await sbReq('covase_contacts?order=last_name.asc&limit=1000');}catch(e){}}
-  try{allVehicles=await sbReq('covase_vehicles?order=created_at.desc&limit=500');updateVehicleStats();renderVehicles();updateBadges();}
+  try{allVehicles=await sbReq('covase_vehicles?order=created_at.desc&limit=1000');updateVehicleStats();renderVehicles();updateBadges();if(typeof hcLoad==='function')hcLoad(true).then(ch=>{if(ch)renderVehicles();});}
   catch(e){el.innerHTML=`<div class="empty-state"><div class="empty-icon">🚙</div><div class="empty-title">Load failed</div><div class="empty-sub">${esc(e.message)}</div></div>`;}
 }
 function vehicleAccountName(v,field){const a=allAccounts.find(x=>x.id===v[field]);return a?a.company_name:'—';}
 function vehicleDriverName(v){const c=allContacts.find(x=>x.id===v.driver_id);return c?contactDisplayName(c):'—';}
+function vehicleGone(v){return !['active','ordered'].includes(v.status||'active');}
 function updateVehicleStats(){
   const active=allVehicles.filter(v=>v.status==='active');
+  const hired=active.filter(v=>v.origin==='hired');
   const now=new Date(),soon=new Date(now.getTime()+90*86400000);
   const renewals=active.filter(v=>{if(!v.renewal_date)return false;const r=new Date(v.renewal_date);return r>=now&&r<=soon;});
   const ch=allVehicles.filter(v=>v.funding_method==='Contract Hire');
-  const ev=allVehicles.filter(v=>v.fuel_type&&(v.fuel_type.toLowerCase().includes('electric')||v.fuel_type.toLowerCase().includes('phev')));
+  // a hire car that has gone back is no longer part of the fleet, so it is not counted
+  const ev=allVehicles.filter(v=>!(v.origin==='hired'&&vehicleGone(v))&&v.fuel_type&&(v.fuel_type.toLowerCase().includes('electric')||v.fuel_type.toLowerCase().includes('phev')));
   document.getElementById('svh-active').textContent=active.length;
+  const sub=document.getElementById('svh-active-sub');if(sub)sub.textContent=hired.length?(active.length-hired.length)+' leased · '+hired.length+' on short hire':'';
   document.getElementById('svh-renewals').textContent=renewals.length;
   document.getElementById('svh-ch').textContent=ch.length;
   document.getElementById('svh-ev').textContent=ev.length;
   document.getElementById('badge-vehicles').textContent=active.length||'0';
 }
-function setVehicleFilter(f,btn){vehicleFilter=f;document.querySelectorAll('#view-vehicles .filter-pill').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderVehicles();}
+function setVehicleFilter(f,btn){vehicleFilter=f;btn.parentElement.querySelectorAll('.filter-pill').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderVehicles();}
+function setVehicleKind(k,btn){vehicleKind=k;btn.parentElement.querySelectorAll('.filter-pill').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderVehicles();}
 function renderVehicles(){
   const el=document.getElementById('vehicle-list');
   const q=(document.getElementById('vehicle-search')?.value||'').toLowerCase();
-  let vehicles=allVehicles;
-  if(vehicleFilter!=='all')vehicles=vehicles.filter(v=>v.status===vehicleFilter);
-  if(q)vehicles=vehicles.filter(v=>searchHit(q,[v.reg,v.manufacturer,v.model,v.derivative,v.name]));
-  if(!vehicles.length){el.innerHTML=`<div class="empty-state"><div class="empty-icon">🚙</div><div class="empty-title">No vehicles found</div><div class="empty-sub">Click "+ New Vehicle" to add one.</div></div>`;return;}
+  // the Leased / Short hire choice only shows once there is a hire car to choose
+  const anyHired=allVehicles.some(v=>v.origin==='hired');
+  const kb=document.getElementById('vehicle-kinds');if(kb)kb.style.display=anyHired?'flex':'none';
+  let vehicles=allVehicles.filter(v=>!(typeof hcGhost==='function'&&hcGhost(v)));
+  if(anyHired&&vehicleKind!=='all')vehicles=vehicles.filter(v=>(v.origin==='hired')===(vehicleKind==='hired'));
+  if(vehicleFilter==='live')vehicles=vehicles.filter(v=>!vehicleGone(v));
+  else if(vehicleFilter==='gone')vehicles=vehicles.filter(vehicleGone);
+  else if(vehicleFilter!=='all')vehicles=vehicles.filter(v=>(v.status||'active')===vehicleFilter);
+  if(q)vehicles=vehicles.filter(v=>searchHit(q,[v.reg,v.manufacturer,v.model,v.derivative,v.name,vehicleAccountName(v,'account_id'),vehicleDriverName(v),v.hire_supplier,typeof hcSearch==='function'?hcSearch(v):'']));
+  if(!vehicles.length){el.innerHTML=`<div class="empty-state"><div class="empty-icon">🚙</div><div class="empty-title">No vehicles found</div><div class="empty-sub">${allVehicles.length?'Nothing matches what is chosen above. Try All.':'Click "+ New Vehicle" to add one.'}</div></div>`;return;}
+  // each client's vehicles together, then by registration; vehicles with no client last
+  const cl=v=>{const n=vehicleAccountName(v,'account_id');return n==='—'?'':n.toLowerCase();},rg=v=>String(v.reg||v.registration||'');
+  vehicles=vehicles.slice().sort((a,b)=>{const x=cl(a),y=cl(b);return (!x)-(!y)||x.localeCompare(y)||rg(a).localeCompare(rg(b));});
   el.innerHTML=vehicles.map(v=>buildVehicleCard(v)).join('');
 }
 function buildVehicleCard(v){
+  if(v.origin==='hired'&&typeof hcCard==='function')return hcCard(v);   // a short-hire car shows its bookings and supplier where a leased car has its agreement and funder
   const accountName=vehicleAccountName(v,'account_id');
   const driverName=vehicleDriverName(v);
   const funderName=vehicleAccountName(v,'funder_id');
@@ -278,7 +293,7 @@ function buildVehicleCard(v){
   return `<div class="vehicle-card" id="vhc-${v.id}">
     <div class="vehicle-header" onclick="toggleCard('vhc-${v.id}')">
       <div>
-        <div class="vh-reg">${esc(v.reg||'—')}</div>
+        <div class="vh-reg">${esc(v.reg||'—')}${typeof hcOriginMark==='function'?hcOriginMark(v):''}</div>
         <div class="vh-model">${[typeof lsMake==='function'?lsMake(v.manufacturer):v.manufacturer,v.model,v.derivative].filter(Boolean).map(esc).join(' ')||esc(v.name||'—')}</div>
       </div>
       <div class="inv-col"><div class="inv-col-label">Account</div><div class="inv-col-val">${esc(accountName)}</div></div>

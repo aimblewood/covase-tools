@@ -16,7 +16,7 @@ async function openClientOverview(id){
   document.getElementById('ov-body').innerHTML='<div class="loading">Loading everything for this client…</div>';
   document.getElementById('overview-modal').classList.add('open');
   const enc=encodeURIComponent,safe=p=>p.catch(()=>[]);
-  const vehicles=(allVehicles||[]).filter(v=>v.account_id===id);
+  const vehicles=(allVehicles||[]).filter(v=>v.account_id===id&&v.origin!=='hired');   // the client's leased vehicles; their hire cars are in the Short hires list below
   const regs=vehicles.map(v=>vehicleRegOf(v).replace(/\s+/g,'')).filter(Boolean);
   const regIn=regs.length?`(${regs.map(r=>'"'+r+'"').join(',')})`:null;
   const [orders,hires,movements,claims,finesByReg,finesByName,docs,allocs]=await Promise.all([
@@ -98,7 +98,7 @@ async function loadCrmDashboard(){
     await lsEnsureCrm();
     const [o,q,m]=await Promise.all([sbReq('covase_orders?limit=2000'),sbReq('covase_quotes?limit=5000'),sbReq('covase_mileage_readings?order=reading_date.desc&limit=5000').catch(()=>[])]);
     allOrders=o;allQuotes=q;
-    const vs=(allVehicles||[]).filter(v=>v.status!=='cancelled');
+    const vs=(allVehicles||[]).filter(v=>v.status!=='cancelled'&&v.origin!=='hired');   // lease figures only: short-hire cars are left out
     const pipe=ORDER_STAGES.map(([k,l])=>{const rows=o.filter(x=>x.stage===k);return {l,n:rows.length,p:rows.reduce((s,x)=>{const hq=orderHeadlineQuote(x);return s+(hq?leaseSums(hq).profit:0);},0)};});
     const stages=LEASE_STAGES.filter(s=>!['on_fleet','off_hire'].includes(s[0])).map(([k,l])=>{const rows=vs.filter(v=>vehicleStage(v)===k);return {l,n:rows.length,stuck:rows.filter(v=>v.lease_stage&&daysSince(v.stage_changed_at)>=14).length};});
     const in30=Date.now()+30*864e5,in180=Date.now()+182*864e5;
