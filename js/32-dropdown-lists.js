@@ -54,7 +54,9 @@ const DD_LISTS=[
   {key:'quote_trans',group:'Orders and quotes',label:'Quote: gearbox',where:'Quote editor',arr:ddQuoteArr('transmission')},
   {key:'quote_funding',group:'Orders and quotes',label:'Quote: funding method',where:'Quote editor',arr:ddQuoteArr('funding_method'),locked:['Contract Hire']},
   {key:'quote_contract',group:'Orders and quotes',label:'Quote: contract type',where:'Quote editor',arr:ddQuoteArr('contract_type'),locked:['Full Maintenance','Non Maintenance']},
-  {key:'handover_reason',group:'Fleet',label:'Why a driver handed a vehicle on',where:'Reallocating a vehicle',ids:['ra-reason'],locked:['Driver swap']}
+  {key:'handover_reason',group:'Fleet',label:'Why a vehicle changed hands',where:'Driver history on a vehicle',arr:()=>DH_REASONS,locked:['Driver swap','Temporary cover']},
+  {key:'nobody_reason',group:'Fleet',label:'Why nobody has a vehicle',where:'Driver history on a vehicle',arr:()=>DH_NOBODY,locked:['Pool car']},
+  {key:'history_end',group:'Fleet',label:'Why a vehicle went back',where:'Driver history on a vehicle',arr:()=>DH_END,locked:['Vehicle returned']}
 ];
 const DD_BY_KEY={};DD_LISTS.forEach(d=>{DD_BY_KEY[d.key]=d;});
 

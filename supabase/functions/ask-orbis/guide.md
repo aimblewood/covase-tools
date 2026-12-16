@@ -1068,7 +1068,7 @@ Search, status and sort apply to the board as well. The sort choice is remembere
 2. Change what you need: **Offence type**, **Notice class**, **Issuer**, **Issuer ref**, **PIN**, **Location**, **Registration**, **Driver name**, **Client**, the amounts, **COIN invoice no**, **Charge month (WT sheet)**, **Appeal status**, **Notes**.
 3. Press **Save fine**.
 
-**Driver name** suggests contacts as you type; the fine is linked to the contact when the name matches exactly one. A line under the form shows the dates it was notified, nominated and exported. **Delete** removes the fine for good, after a confirmation.
+**Driver name** suggests contacts as you type; the fine is linked to the contact when the name matches exactly one. Once the registration and the offence date are in, a line under those boxes names the **Driver on the day**: whoever had that car on the day of the offence, from the car's driver history or, for a short-hire car, its booking. That is not always today's driver. **Use this driver** puts the name in the box. If nobody is recorded for that day the line says so, and for a car the system has no history for there is no line. A line under the form shows the dates it was notified, nominated and exported. **Delete** removes the fine for good, after a confirmation.
 
 ### View the notice
 1. Open the fine and press **View notice** (only there when a notice PDF is stored). The notice opens beside the form.
@@ -1226,6 +1226,7 @@ Open the row and click the cross at the end. It asks first, and it cannot be und
 
 ### Good to know
 - **Documents** on an open contact holds files such as a driving licence.
+- **Cars they have had** on an open contact lists every car the person has had, leased and short hire together, with the dates.
 - There is no import button on this screen. Contacts come in from Dynamics as you work: on a booking, typing in the **Driver** box searches Dynamics, and picking a person who is not here yet adds them to Contacts as an employed driver for that client. The same happens when a Dynamics driver is picked on a movement or a driver onboarding case.
 - If **Dynamics contact ID** is filled in, an **Open in Dynamics** link appears beside it on the form.
 - **Old address** only shows where an address was typed before addresses were split into separate boxes; it cannot be edited.
@@ -1254,6 +1255,14 @@ A car on a short-hire booking gets a row of its own as soon as the booking has a
 
 A car on short hire has no **Edit** button and cannot be removed here, because it follows its booking. When it goes back it leaves **Live** and is kept under **Gone back**. A booking with no registration yet, or with TBC typed in, has no row until the registration is entered. Cars on short hire are not shown on the Lease fleet board or in the CRM dashboard, and in a client's overview they are listed with the client's short hires.
 
+### Who had a car on a given day
+Press **Who had it?** at the top of the screen. One window answers it for any car, leased or on short hire.
+1. **A car on a date**: type the **Registration**, pick the day and press **Find**. The answer names the driver and the client and says whether the car was leased or on short hire, with the job number and supplier for a hire. Every stretch recorded for the car is listed underneath with that day's one marked; pick another day and the answer changes without searching again. Click a row to open the vehicle's record, or the booking for a short hire.
+2. **A driver’s cars**: start typing a name and pick the person. Every car they have had is listed, leased and short hire together.
+3. **Reports**: **Who drove what** downloads everyone who had a car between two dates, for one client or all of them, with the days that fall inside the period. **P11D** downloads each driver and leased car for a tax year.
+
+A leased car is answered from the **Driver history** on its record, a short-hire car from its bookings. If nothing is recorded for the day, it says so.
+
 ### Add a vehicle
 1. Click **+ New Vehicle**. The form has five tabs; nothing is compulsory, so fill in what you have.
 2. **Overview**: **Registration**, a **Name / label**, the **Client account**, **Driver**, **Funder** and **Supplying dealer**, the reference numbers, **Source** and **Status** (Active, Ordered, De-hired or Cancelled).
@@ -1268,7 +1277,7 @@ A car on short hire has no **Edit** button and cannot be removed here, because i
 2. Go to the tab you need, make the change and click **Save vehicle**.
 
 ### Open the full record
-Open the vehicle's row and click **Open record**. This leads to the full vehicle record used for lease vehicles, with its stages, allocations and mileage. **Edit all fields** on that record brings you back to this form.
+Open the vehicle's row and click **Open record**. This leads to the full vehicle record used for lease vehicles, with its stages, driver history and mileage. **Edit all fields** on that record brings you back to this form.
 
 ### Remove a vehicle
 Open the row and click the cross at the end. It asks first, and it cannot be undone.
@@ -1286,7 +1295,7 @@ Open the row and click the cross at the end. It asks first, and it cannot be und
 ## vehicle-record | Vehicle record
 needs: fleet, vehicles
 views: fleet, vehicles
-about: How to open a lease vehicle's record and use it: stage, checklist, financials, dealer purchase orders, driver allocation, mileage, connected car figures and history.
+about: How to use a lease vehicle's record: stage, checklist, financials, purchase orders, driver history and changing the driver, mileage, connected car figures.
 
 The vehicle record is one window with everything about a lease vehicle. Open it by clicking a card on the **Lease fleet** board, or on the **Vehicles** screen by expanding a vehicle and pressing **Open record**. It also opens from a vehicle row in a client's **Overview**, and on its own after a quote is accepted.
 
@@ -1305,12 +1314,31 @@ The stage bar runs across the top: click a stage and confirm to move the vehicle
 
 The funder's two addresses come from the funder's account, under **Other addresses**, saved as **Registration (prints on POs)** and **Invoice (prints on POs)**. A missing one prints as a dash.
 
-### Allocate or reallocate a driver
-1. On **Driver & allocations** press **+ Allocate a driver**, or **Reallocate to another driver** if someone already has the vehicle.
-2. Choose the **New driver** (the list shows the client's contacts) and the **From date**. Optionally set **Type** and **Handover mileage**, and for a reallocation **Why the last driver handed it on**.
-3. Press **Save allocation**. The previous allocation ends the day before, the handover mileage goes into the mileage log, and the vehicle's driver changes.
+### See who has the car, and who had it before
+The **Driver history** tab keeps one dated entry for each stretch: who had the car, or why nobody did, from and to. The sentence at the top says who has it now and since when; the table runs newest first.
+- A stretch nobody has accounted for shows in its place as an amber **Not recorded** row, so a gap is never hidden.
+- Pick a date beside **Who had it on** to see who had the car that day. The entry is marked.
+- Click an entry to open it. It shows who entered it and when, and every change made since: the old value, the new value and the name of the person who made it. An entry that has been changed carries a **Changed** tag.
+- **Download this history** saves the car's history as a spreadsheet file.
 
-**End allocation (vehicle returned)** ends it without a new driver; type the date as YYYY-MM-DD when asked. This history is what P11D reporting uses.
+### Change the driver
+1. On **Driver history** press **Change driver**. On a car with no history yet the button reads **Start the history**.
+2. Under **Who has it from this date?** pick the driver (the list shows the client's contacts), or one of the nobody choices, such as a pool car or a car between drivers.
+3. Set the date it starts. Optionally choose **Why** and type the **Miles at handover**.
+4. Press **Save the handover**. The last entry ends the day before, so no day is left out or counted twice. The miles go into the mileage log, and the driver shown on the vehicle changes to match. A handover dated ahead takes effect on its day.
+
+A handover has to be dated after the day the last entry starts. To change anything earlier, correct the entry.
+
+### Fill a gap, correct or remove an entry
+- **Fill this gap** on a Not recorded row opens the form with the gap's dates. Say who had the car, or that nobody did, and save. If more than one person had it in that time, save the first and fill what is left.
+- **Correct this entry** (open the entry first) changes who had it, the dates, the reason or the miles. Press **Save the correction**. What it said before stays in the entry's list of changes.
+- **Remove this entry** takes a wrong entry out of the history. A reason is needed. Nothing is deleted: the entry moves to the removed entries at the bottom of the tab, where **Put back** restores it.
+- Two entries can never cover the same day. If the dates overlap another entry the save is refused, and the message gives the other entry's dates.
+
+### When the car goes back
+Press **Car has gone back**, give the **Last day**, the reason, and the miles if you have them. That ends the car's history. **Hand it to a driver again** starts it again if the car stays on after all.
+
+The P11D report and the **Who had it?** window on Vehicles are answered from this history. Once a car has a history its driver is changed here; the Driver box on the vehicle form is locked.
 
 ### Log mileage and read the projection
 1. On the **Mileage** tab enter the **Date**, **Odometer (miles)** and **Source**, then press **+ Add reading**.
@@ -1342,7 +1370,9 @@ There is no stage bar and no **Edit all fields** on this record: to change anyth
 ### Good to know
 - The projection needs 30 days of data: two readings at least 30 days apart, or one reading at least 30 days after the delivery date.
 - **Fines, claims & moves** is empty until the vehicle has a registration, and its rows are for reading only.
-- A raised PO, a mileage reading and a past allocation cannot be edited or deleted here. For a wrong PO, cancel it and raise another.
+- A raised PO and a mileage reading cannot be edited or deleted here. For a wrong PO, cancel it and raise another.
+- A driver history entry can be corrected or removed, never deleted, and every change is kept with a name against it.
+- A car on short hire has no Driver history tab: its bookings are its history.
 - If a PO does not open to print, allow pop-ups.
 
 ## documents | Documents on a record
@@ -1505,11 +1535,11 @@ The CRM dashboard is a read-only summary of the lease side: orders, vehicles on 
 Click a row under deliveries, renewals or mileage to open that vehicle's full record. Click **Refresh** to read the figures again.
 
 ### Export the P11D report
-1. Click **P11D report (CSV)**.
-2. A box asks which tax year, as the year it starts in April. It offers the last complete tax year; change it if needed and confirm.
-3. A spreadsheet file downloads with one row for each driver allocation in that tax year (6 April to 5 April): client, driver, employee number, registration, vehicle, fuel, P11D value, CO2, EV range, first registered, the dates and days the car was available, and driver contribution.
+1. Click **P11D report (CSV)**. The **Who had it?** window opens on **Reports**.
+2. Under **P11D** choose the **Tax year** (it offers the last complete one) and, for one client only, the **Client**. Press **Download**.
+3. A spreadsheet file downloads with one row for each stretch a driver had a leased car in that tax year (6 April to 5 April): client, driver, employee number, registration, vehicle, fuel, P11D value, CO2, EV range, first registered, the dates and days the car was available, and driver contribution. Time when nobody had the car, and cars on short hire, are left out.
 
-If it says **No allocations in that tax year yet**, no driver was allocated to a vehicle in that period. Allocations are made on the full vehicle record; choosing a driver on the vehicle form alone is not enough.
+If it says **No driver had a leased car in that tax year yet**, no driver history covers that period. The history is kept on the full vehicle record, under **Driver history**; choosing a driver on the vehicle form alone is not enough.
 
 ### Change the funder rules
 **Funder rules** tells the system what the wording on a funder's quote worksheet means, so a worksheet can be read into a quote. Each line lists the label the funder prints for that item. Change a label if the funder changes its paperwork, then click **Save rules**. **Reset to default** puts the standard rules back.

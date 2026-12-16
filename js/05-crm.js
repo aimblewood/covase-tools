@@ -181,6 +181,7 @@ function buildContactCard(c){
       <div class="action-row">
         <button class="btn btn-edit" onclick="openEditContact('${c.id}')">✎ Edit</button>
         <button class="btn btn-edit" onclick="openDocs('contact','${c.id}',contactDisplayName(allContacts.find(x=>x.id==='${c.id}')||{}))">📎 Documents</button>
+        ${typeof dhOpenLookup==='function'?`<button class="btn btn-edit" onclick="dhOpenLookup('driver',{contact:'${c.id}'})">Cars they have had</button>`:''}
         <button class="btn btn-danger" onclick="deleteContact('${c.id}')">✗</button>
       </div>
     </div>
@@ -441,9 +442,13 @@ function getVehiclePayload(){
 function vfEngineLabel(){const l=document.getElementById('vf-engsize-label');if(l)l.textContent=document.getElementById('vf-fuel')?.value==='Electric'?'Battery size':'Engine size';}
 async function saveVehicle(){
   const payload=getVehiclePayload();
+  // The table has two registration columns: this form's (reg) and the older compulsory one (registration), which bookings,
+  // fines and the driver history are matched on. Keep them the same; a new vehicle with no plate yet gets a TBC stand-in
+  // (vehicleRegOf treats TBC… as no registration). Before this a vehicle added by hand failed to save: registration was never sent.
+  if(payload.reg)payload.registration=payload.reg.replace(/\s+/g,'');
   try{
     if(editVehicleId){await sbReq(`covase_vehicles?id=eq.${encodeURIComponent(editVehicleId)}`,{method:'PATCH',body:payload,prefer:'return=minimal'});const idx=allVehicles.findIndex(x=>x.id===editVehicleId);if(idx>=0)allVehicles[idx]={...allVehicles[idx],...payload};toast('Vehicle updated','success');}
-    else{const res=await sbReq('covase_vehicles',{method:'POST',body:{...payload,id:'veh-'+Date.now()}});allVehicles.unshift(Array.isArray(res)?res[0]:res||{...payload,id:'veh-'+Date.now()});toast('Vehicle saved','success');}
+    else{const nid='veh-'+Date.now();if(!payload.registration)payload.registration='TBC-'+nid;const res=await sbReq('covase_vehicles',{method:'POST',body:{...payload,id:nid}});allVehicles.unshift(Array.isArray(res)?res[0]:res||{...payload,id:nid});toast('Vehicle saved','success');}
     closeVehicleModal();updateVehicleStats();renderVehicles();
   }catch(e){toast('Save failed: '+e.message,'error');}
 }
