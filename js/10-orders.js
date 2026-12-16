@@ -173,7 +173,7 @@ lsInjectModal('order-modal',`
         <span>Quotes</span>
         <span style="display:flex;gap:6px;flex-wrap:wrap">
           <label class="btn btn-edit" style="cursor:pointer">📄 Read Lex worksheet<input type="file" accept="application/pdf" style="display:none" onchange="readFunderWorksheet(this.files[0]);this.value=''"></label>
-          <button class="btn btn-edit" onclick="openNewQuote()">+ Add quote by hand</button>
+          <button class="btn btn-edit" onclick="ofAddQuote()">+ Add quote by hand</button>
         </span>
       </div>
       <div id="of-quotes"></div>
@@ -199,7 +199,20 @@ function ofFill(o){
   if(o.stage==='won'){st.innerHTML=lsOptions(ORDER_STAGES,'won');}else{st.innerHTML=lsOptions(ORDER_STAGES.filter(s=>s[0]!=='won'),o.stage||'enquiry');}
 }
 function ofAccountChanged(){const a=document.getElementById('of-account').value;['of-driver','of-contact'].forEach(id=>{const e=document.getElementById(id);const cur=e.value;e.innerHTML=lsContactOptions(a,cur);});}
-async function openNewOrder(){await lsEnsureCrm();editOrderId=null;document.getElementById('order-modal-title').textContent='New order';ofFill({});document.getElementById('of-quotes-wrap').style.display='none';document.getElementById('of-docs-btn').style.display='none';document.getElementById('order-modal').classList.add('open');}
+async function openNewOrder(){await lsEnsureCrm();editOrderId=null;document.getElementById('order-modal-title').textContent='New order';ofFill({});document.getElementById('of-quotes-wrap').style.display='';document.getElementById('of-quotes').innerHTML='<div class="empty-state" style="padding:18px"><div class="empty-sub">Choose the client account, then read the Lex worksheet PDF or add a quote by hand. The order is saved for you when you do.</div></div>';document.getElementById('of-docs-btn').style.display='none';document.getElementById('order-modal').classList.add('open');}
+// A brand-new order no longer has to be saved by hand before a quote can be started
+// (Simon, 16 Dec 2026: the Lex reader was hidden until the first save and he could not
+// find it). Starting a quote on an unsaved order saves the order first; it needs the client.
+async function ofEnsureSaved(){
+  if(editOrderId)return true;
+  const body=ofPayload();if(!body.account_id){toast('Choose the client account first','error');return false;}
+  try{
+    const r=await sbReq('covase_orders',{method:'POST',body});const o=Array.isArray(r)?r[0]:r;
+    allOrders.unshift(o);await openEditOrder(o.id);renderOrders();updateOrderStats();
+    toast(`Order ${o.order_ref} created`,'success');return true;
+  }catch(e){toast('Save failed: '+e.message,'error');return false;}
+}
+async function ofAddQuote(){if(await ofEnsureSaved())openNewQuote();}
 async function openEditOrder(id){
   await lsEnsureCrm();
   const o=allOrders.find(x=>x.id===id);if(!o)return;editOrderId=id;
@@ -583,7 +596,8 @@ function splitFunderVehicle(words,q){
 }
 function ENGINE_TECH_OK(w){return LS_ENGINE_TECH.test(w);}
 async function readFunderWorksheet(file){
-  if(!file||!editOrderId)return;
+  if(!file)return;
+  if(!(await ofEnsureSaved()))return;
   toast('Reading worksheet…','info');
   try{
     await loadFunderRules();

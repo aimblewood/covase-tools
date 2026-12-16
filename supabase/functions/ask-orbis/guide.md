@@ -1368,9 +1368,10 @@ about: How to add a lease order, add or read in a funder quote, print the Covase
 **Orders** in the sidebar is the board of lease enquiries, from first enquiry to won or lost. Click a card to open an order and its quotes.
 
 ### Add an order
-1. Press **+ New order**.
+1. Press **+ New order**. The same button is on the **Lease fleet** screen.
 2. Choose the **Client account** (required), then the **Driver** and **Contact** — both lists show that client's contacts.
-3. Fill in the rest as far as you know it and press **Save order**. The order gets its reference and reopens with a **Quotes** section.
+3. Fill in the rest as far as you know it and press **Save order**. The order gets its reference and reopens with its quotes.
+4. You do not have to save first. Once the client is chosen, pressing **Read Lex worksheet** or **+ Add quote by hand** on a new order saves the order for you and carries straight on. With no client chosen it asks for one and nothing is saved.
 
 ### Move an order along
 1. Drag the card to another column, or press the arrow button on the card (to **Quoting**, then **Proposal sent**). On a phone, press **Move** on the card.
@@ -1378,13 +1379,13 @@ about: How to add a lease order, add or read in a funder quote, print the Covase
 3. An order only becomes **Won** by accepting a quote; dragging a card to Won just opens the order.
 
 ### Add a quote by hand
-1. Open the order and press **+ Add quote by hand**.
+1. Open the order, or start a new one and choose its client, and press **+ Add quote by hand**.
 2. Fill in **Vehicle**, **Contract** and **Money (monthly, ex VAT)**. A new quote starts with a £250 set-up fee and a £15 a month management fee — change them if they differ.
 3. **Worked out (not typed)** at the bottom updates as you type: **Total rental** (finance + service), **Unreclaimable VAT** (for a car, half the VAT on the finance rental; nil for an LCV), **Effective rental** (total rental plus that VAT), **Mgmt fee profit** (fee × term) and **Total profit** (commission + set-up fee + management fee profit + other revenue − costs).
 4. Press **Save quote**.
 
 ### Read a Lex worksheet into a quote
-1. Open the order, press **Read Lex worksheet** and choose the worksheet PDF.
+1. Open the order, or press **+ New order** and choose the **Client account**. Then press **Read Lex worksheet** and choose the worksheet PDF. A new order is saved first, on its own.
 2. The system files the PDF in the order's documents and opens a new quote filled in from it.
 3. Fields with a teal name came from the worksheet. To leave one out, click its name: the name is struck through and the box goes back to its starting value or blank. Click again to put the worksheet value back.
 4. Read the "please check" box at the bottom — it lists anything the reader could not place or that does not add up. Nothing is guessed.
@@ -1417,6 +1418,11 @@ about: How to use the lease fleet board: find a vehicle, move it to the next sta
 2. The board normally shows only vehicles still on order (the columns up to **Order complete**). Press **Show on fleet & off hire** to add those two columns; press it again to hide them.
 3. A vehicle with no registration yet shows as **Reg TBC**. Cancelled vehicles are not shown.
 4. A small mark beside the registration (a ring, unless you chose another in Settings) means the car is connected and reports its own figures; rest the pointer on it to see when it was last heard from. Press **Connected cars only** to see just those; press it again for all of them.
+
+### Start a new lease order from here
+1. Press **+ New order** at the top of the board. It opens the same new order window as the **Orders** screen.
+2. Choose the **Client account**, then press **Read Lex worksheet** or **+ Add quote by hand** to start the quote. The order is saved for you when you do.
+3. The button only shows if you can open the Orders screen. The order itself is kept on the Orders board until a quote is accepted; then its vehicle appears here.
 
 ### Bring cars in from Dynamics
 Fleet cars that are still only in Dynamics can be brought in a few at a time.

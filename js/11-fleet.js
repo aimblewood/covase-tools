@@ -45,6 +45,7 @@ lsInjectView('view-fleet',`
     <button class="filter-pill" id="fleet-connected-btn" onclick="fleetConnectedOnly=!fleetConnectedOnly;this.classList.toggle('active',fleetConnectedOnly);renderFleet()">Connected cars only</button>
     <button class="topbar-btn" onclick="cxImportOpen()">Bring in from Dynamics</button>
     <button class="topbar-btn" onclick="loadFleet()">↻ Refresh</button>
+    <button class="topbar-btn primary" id="fleet-neworder-btn" onclick="openNewOrder()">+ New order</button>
   </div>
   <div class="stats-row">
     <div class="stat-card stat-orange"><div class="stat-label">On order</div><div class="stat-val" id="sfl-order">—</div><div class="stat-sub">not yet delivered</div></div>
@@ -60,6 +61,8 @@ async function loadFleet(){
 }
 function renderFleet(){
   const wrap=document.getElementById('fleet-kanban');if(!wrap)return;
+  // + New order is the Orders screen's button, offered here too (Simon looked for it here, 16 Dec 2026); only for logins that can open Orders.
+  const nb=document.getElementById('fleet-neworder-btn');if(nb)nb.style.display=(typeof covaseCanSee!=='function'||covaseCanSee('orders'))?'':'none';
   const q=(document.getElementById('fleet-search')?.value||'').toLowerCase();
   const rows=(allVehicles||[]).filter(v=>v.status!=='cancelled').filter(v=>!fleetConnectedOnly||v.connected_car).filter(v=>searchHit(q,[vehicleLabel(v),accName(v.account_id),conName(v.driver_id)]));
   const stages=LEASE_STAGES.filter(s=>fleetShowSettled||!['on_fleet','off_hire'].includes(s[0]));
