@@ -690,6 +690,12 @@ body{font-family:var(--font-body);background:var(--bg);color:var(--n800);line-he
 @media (max-width:700px){.doc-row{flex-wrap:wrap}.doc-main{flex-basis:100%}}
 /* ── Lease CRM (js/10-orders.js, 11-fleet.js, 12-overview.js) ── */
 .modal.ls-wide{max-width:min(1100px,96vw);width:100%}
+/* Lease fleet (16 Dec 2026): the board has up to ten columns, and the page itself used to grow to fit
+   them — on any window narrower than about 2,000px that pushed the top bar's right-hand buttons
+   (Bring in from Dynamics, Refresh, + New order) off the edge. The window now keeps its width and the
+   board scrolls sideways inside itself, as its own overflow-x:auto always meant it to. */
+.main:has(> #view-fleet.active){min-width:0}
+#view-fleet .topbar{flex-wrap:wrap;row-gap:8px}
 .ls-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 12px}
 .ls-quote{border:1px solid var(--n100);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#fff}
 .ls-quote.chosen{border-color:var(--covase);box-shadow:0 0 0 1px var(--covase) inset}
