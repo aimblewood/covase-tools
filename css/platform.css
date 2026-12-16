@@ -2101,3 +2101,27 @@ html.cxm-fullon,html.cxm-fullon body{overflow:hidden}
 .ib-table tbody tr{cursor:default}
 .ib-prog{margin-right:auto;font-size:12px;color:var(--n500)}
 @media(max-width:700px){#ib-modal .modal-footer{justify-content:flex-start}#ib-tab{display:none}.ib-prog{margin-right:8px}}
+
+/* ─── Where a vehicle came from (Simon, 16 Dec 2026: hire cars "are part of the fleet, just not the leased fleet") ───
+   A leased car we supplied carries no mark. A short-hire car has a dashed lilac tag (it is passing through, not ours); an adopted car a plain grey one. */
+.vo-mark{display:inline-flex;align-items:center;margin-left:8px;padding:1px 7px;border-radius:6px;font-family:var(--font-body);font-size:10.5px;font-weight:600;letter-spacing:.02em;line-height:1.55;vertical-align:middle;white-space:nowrap;text-transform:none}
+.vo-hired{border:1px dashed #a9a5ea;background:#f6f5ff;color:#56529f}
+.vo-adopted{border:1px solid var(--n200);background:var(--n50);color:var(--n600)}
+.modal-title .vo-mark{font-size:11px;position:relative;top:-1px}
+/* the answer first, at the top of a hire car's record */
+.hc-now{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:13px 16px;margin:0 0 16px;border:1px solid var(--n100);border-radius:10px;background:var(--n50)}
+.hc-now-text{flex:1;min-width:220px;font-size:14px;color:var(--n700);line-height:1.45}
+.hc-now-text strong{color:var(--indigo)}
+.hc-now-sub{font-size:12px;color:var(--n500);margin-top:3px}
+.hc-table tr[onclick]:hover td{background:var(--n50)}
+/* Vehicles top bar: title, search and buttons on one line; the choices on a line of their own beneath */
+#view-vehicles .topbar{flex-wrap:wrap;row-gap:10px}
+#view-vehicles .veh-gap{flex:1}
+#view-vehicles .veh-filters{order:10;flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+#view-vehicles .veh-pills{display:flex;flex-wrap:wrap;gap:6px}
+#view-vehicles #vehicle-kinds{padding-left:18px;border-left:1px solid var(--n200)}
+@media (max-width:700px){#view-vehicles .veh-gap{display:none}#view-vehicles #vehicle-kinds{padding-left:0;border-left:0}}
+/* the vehicle card's arrow used to drop onto a line of its own (seven things in six columns) */
+/* …and the status column has one width, so the columns line up from card to card */
+@media (min-width:701px){.vehicle-header{grid-template-columns:2.5fr 1.5fr 1fr 1fr 1fr 96px auto}.vehicle-header > .badge{justify-self:end}}
+@media (max-width:700px){.vehicle-header > .badge{justify-self:start}.vehicle-header > .expand-arrow{justify-self:end}}

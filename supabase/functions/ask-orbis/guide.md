@@ -276,6 +276,7 @@ The email goes from rentals@covase.co.uk with the job number added to the subjec
 - The board holds the latest 500 bookings by start date. **Refresh** reloads them.
 - **Design cards** changes what cards show for everyone and needs the Customise permission.
 - An admin can add to the category, fuel, supplier, start time and extra-charge lists in Settings, under **Dropdown lists**.
+- Once a booking has a registration, the car also shows on the **Vehicles** list with a **Short hire** tag, kept up to date from the booking.
 - On a phone or tablet, swipe sideways between the columns.
 
 ## bookings-changes | Bookings: off-hire, replacement cars, cancelling
@@ -1234,14 +1235,24 @@ Open the row and click the cross at the end. It asks first, and it cannot be und
 ## vehicles | Vehicles
 needs: vehicles
 views: vehicles
-about: How to find, add, change or remove a vehicle, what the boxes on the vehicle form mean, and how to open the full vehicle record.
+about: How to find, add, change or remove a vehicle, how cars on short hire show in the list, what the boxes on the vehicle form mean, and how to open the full vehicle record.
 
-Vehicles is the list of lease vehicles Covase looks after, with their contract and money details. Open **Vehicles** in the sidebar.
+Vehicles is the list of every vehicle Covase looks after: the lease vehicles, with their contract and money details, and the cars out on short hire, which are part of the fleet too. Open **Vehicles** in the sidebar.
 
 ### Find a vehicle
-1. Type in the **Search reg, make, model…** box. It looks at the registration, make, model, derivative and the vehicle's name; a registration works with or without the space.
-2. Narrow the list with **All**, **Active**, **Ordered** or **De-hired**.
-3. Click a row to open it out. The row shows the registration, the car, **Account**, **Driver**, **Funder**, **Renewal** date and status.
+1. Type in the **Search reg, client, driver, make…** box. It looks at the registration, make, model, derivative, the vehicle's name, the client and the driver; a registration works with or without the space. A car on short hire is also found by its supplier and by the job number of any booking it has been out on.
+2. The list opens on **Live**: every vehicle that is active or on order. **Active** and **Ordered** show one or the other, **Gone back** shows vehicles that have been returned, and **All** shows everything.
+3. Once a car on short hire is on the list a second set of choices appears beside the first: **All kinds**, **Leased** and **Short hire**.
+4. The list runs in client order, then by registration. Click a row to open it out. A lease vehicle's row shows the registration, the car, **Account**, **Driver**, **Funder**, **Renewal** date and status.
+
+### Cars on short hire
+A car on a short-hire booking gets a row of its own as soon as the booking has a registration, with a **Short hire** tag beside the registration. The row is made and kept up to date from the car's bookings, so nothing is typed twice: change the booking and the row follows.
+1. The row shows **Account**, **Driver**, **Supplier** and when the car is **Due back**, or **No end date yet**. A car that is booked but not out yet shows the day it **Starts**; one that has gone back shows the day it was **Off-hired**. The status reads **On hire**, **Booked** or **Off-hired**.
+2. Open the row to see every booking the car has been out on. A car hired more than once is still one row.
+3. Click a booking in that list, or press **Open the booking**, to go straight to it. This needs Bookings switched on for your login.
+4. **Open record** opens the car's record, with its bookings and any fines, claims and movements against the registration.
+
+A car on short hire has no **Edit** button and cannot be removed here, because it follows its booking. When it goes back it leaves **Live** and is kept under **Gone back**. A booking with no registration yet, or with TBC typed in, has no row until the registration is entered. Cars on short hire are not shown on the Lease fleet board or in the CRM dashboard, and in a client's overview they are listed with the client's short hires.
 
 ### Add a vehicle
 1. Click **+ New Vehicle**. The form has five tabs; nothing is compulsory, so fill in what you have.
@@ -1266,9 +1277,9 @@ Open the row and click the cross at the end. It asks first, and it cannot be und
 - **Documents** on an open vehicle holds its files.
 - The opened-out card has three blocks: **Vehicle**, **Contract** and **Deal economics**. **Total rental** is the finance rental plus the service rental. **Total profit** is commissions + set up fee + (management fee × term) + other revenue − costs.
 - The **Renewal** date on a row turns orange when it is within the next 90 days.
-- The tiles at the top show **Active fleet**, **Renewals ≤90 days**, **Contract hire** and **Electric / PHEV**.
+- The tiles at the top show **Active fleet**, **Renewals ≤90 days**, **Contract hire** and **Electric / PHEV**. **Active fleet** counts lease vehicles and cars out on short hire together, and says how many of each underneath.
 - When **Fuel type** is Electric, the **Engine size** box is labelled **Battery size**.
-- Cancelled vehicles have no filter of their own; they show under **All**.
+- Cancelled vehicles have no filter of their own; they show under **Gone back** and **All**.
 - The **Client account**, **Funder** and **Supplying dealer** lists come from Accounts and the **Driver** list from Contacts, so add those first.
 - Admins can add their own choices to several of the form's lists in Settings, under **Dropdown lists**.
 
@@ -1315,6 +1326,15 @@ Some cars report their own figures. On a connected car those figures simply appe
 6. **Mark as connected** and **Mark as not connected** set the mark by hand. A connected car is known by its VIN, so a car with no VIN shows a note asking for one; add it with **Edit all fields**.
 
 What a car can report depends on its maker, so the list differs from car to car. Figures arrive in miles and percent. Readings from the car cannot be typed in or changed; a mileage you have read yourself goes on the **Mileage** tab as before. Where a car sends its position, the **Summary** tab has a **Last known location** section at the bottom: a map with the car marked on it, when it was last heard from there, and which way it is facing if the car says. **Day** and **Night** change the look of the map, and + and − zoom. The arrows button above them opens the map to fill the whole window (hover says **Full screen**); **Close** or the Esc key puts it back, and while it fills the window the mouse wheel zooms. Under the map is the position itself, and **Map** beside it opens that spot on a full map in a new tab. If the map cannot be drawn, the position and **Map** are still there. It is the last place the car reported, not a live track, and only the latest position is kept: there is no history of where a car has been. The same goes for the start and end of its last trip and its speed, which sit on the **Connection** tab.
+
+### The record of a car on short hire
+A car on short hire has a simpler record, because it belongs to the supplier and follows its booking. Open it from **Vehicles** with **Open record**.
+1. The top line says who has the car, since when and when it is due back, with **Open the booking** beside it.
+2. **Summary** shows the car, and the client, driver, supplier and dates of the hire. **Times hired** counts the bookings it has been out on.
+3. **Bookings** lists every booking for the car; click one to open it.
+4. **Fines, claims & moves** works as it does for a lease vehicle.
+
+There is no stage bar and no **Edit all fields** on this record: to change anything, change the booking.
 
 ### Milestones and history
 **Milestones** lists every key date, plus renewal (delivery + term) and first MOT due. **Fines, claims & moves** lists the fines, accident claims and movements recorded against the registration.
