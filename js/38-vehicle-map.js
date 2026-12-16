@@ -16,7 +16,7 @@ const CXM_VER='3.37.0';
 const CXM_CDN='https://api.mapbox.com/mapbox-gl-js/v'+CXM_VER+'/mapbox-gl';
 const CXM_STYLE={day:'mapbox://styles/mapbox/light-v11',night:'mapbox://styles/mapbox/dark-v11'};
 const CXM_PAL={
-  day:{land:'#eef0f6',land2:'#e9ebf3',park:'#e4f0da',bld:'#dcdeeb',water:'#b3ebe6',case:'#cfd0e2',road:'#bcbdd8',major:'#9a99c8',aRoad:'#4e4c86',label:'#666880',halo:'#eef0f6',waterLabel:'#2f9c94',place:'#2f2d6b',line:'#c5c6d4',aero:'#dfe0ea'},
+  day:{land:'#eef0f6',land2:'#e9ebf3',park:'#cbe4b8',bld:'#dcdeeb',water:'#b3ebe6',case:'#cfd0e2',road:'#bcbdd8',major:'#9a99c8',aRoad:'#4e4c86',label:'#666880',halo:'#eef0f6',waterLabel:'#2f9c94',place:'#2f2d6b',line:'#c5c6d4',aero:'#dfe0ea'},
   night:{land:'#1d1b47',land2:'#201e4d',park:'#1f2c55',bld:'#232159',water:'#2b68a6',case:'#17163c',road:'#3d3b7c',major:'#5856a6',aRoad:'#0b8e8a',label:'#8f8ec4',halo:'#1d1b47',waterLabel:'#19b3aa',place:'#c9c8f0',line:'#3f3d86',aero:'#29275e'}
 };
 const CXM_GREEN=['park','pitch','grass','wood','scrub','cemetery','agriculture','golf_course','garden','national_park'];
