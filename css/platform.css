@@ -2125,3 +2125,63 @@ html.cxm-fullon,html.cxm-fullon body{overflow:hidden}
 /* …and the status column has one width, so the columns line up from card to card */
 @media (min-width:701px){.vehicle-header{grid-template-columns:2.5fr 1.5fr 1fr 1fr 1fr 96px auto}.vehicle-header > .badge{justify-self:end}}
 @media (max-width:700px){.vehicle-header > .badge{justify-self:start}.vehicle-header > .expand-arrow{justify-self:end}}
+
+/* ─── Driver history (Simon, 16 Dec 2026: "who has been driving a vehicle from/to", with tracked changes) ───
+   One table, newest first. A stretch nobody has accounted for is an amber dashed row in its place, never a silent gap. */
+.dh-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 12px}
+.dh-ask{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--n600);margin-left:auto}
+.dh-ask input{font:inherit;font-weight:400;padding:6px 8px;border:1px solid var(--n200);border-radius:8px;background:#fff;color:var(--n700)}
+.dh-answer{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#f1fbfa;border:1px solid #bdeeea;font-size:13px;line-height:1.5;color:var(--n700)}
+.dh-answer strong{color:var(--indigo)}
+.dh-table{font-size:12.5px}
+.dh-table td{padding:8px 6px}
+.dh-table th{font-size:11px;letter-spacing:.03em;text-transform:uppercase}
+.dh-row{cursor:pointer}
+.dh-row:hover td{background:var(--n50)}
+.dh-row.open td{background:var(--n50);border-bottom-color:transparent}
+.dh-row td:first-child{font-weight:600;color:var(--indigo)}
+.dh-hit td{background:#f1fbfa !important}
+.dh-hit td:first-child{box-shadow:inset 3px 0 0 var(--covase)}
+.dh-gap td{background:#fff9ee;color:#8a5a12;border-top:1px dashed #e6bf7a;border-bottom:1px dashed #e6bf7a}
+.dh-gap td:first-child{font-weight:600}
+.dh-gap.dh-lead td{background:var(--n50);color:var(--n500);border-color:var(--n200)}
+.dh-gap .btn{padding:4px 10px;font-size:11.5px}
+.dh-detail td{background:var(--n50);padding:2px 12px 12px}
+.dh-made{font-size:12px;color:var(--n500)}
+.dh-changes{margin-top:6px;padding-left:10px;border-left:2px solid var(--n200);font-size:12px;color:var(--n600);line-height:1.6}
+.dh-changes strong{color:var(--indigo)}
+.dh-when{color:var(--n400);margin-right:4px}
+.dh-notes{margin-top:6px;font-size:12px;color:var(--n600);font-style:italic}
+.dh-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;border:1px solid var(--n200);background:#fff;color:var(--n500);font-size:10.5px;font-weight:600;line-height:1.55;vertical-align:1px}
+.dh-tag-ch{border-color:#bdeeea;background:#f1fbfa;color:#0a7a72}
+.dh-nobody{font-weight:500;color:var(--n500)}
+.dh-sub{font-size:11px;color:var(--n400);margin-top:2px}
+.dh-removed{margin-top:6px;font-size:12px}
+.dh-removed a{color:var(--n500)}
+.dh-foot{margin-top:10px;font-size:11.5px;color:var(--n400)}
+.dh-hint{font-size:12px;color:var(--n500);line-height:1.5}
+/* the Who had it? window */
+.dh-seg{margin:0 0 16px}
+.dh-find{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin:0 0 14px}
+.dh-find .form-field{margin:0;min-width:150px}
+.dh-find .btn{height:38px}
+.dh-names{display:flex;flex-direction:column;gap:2px;margin:-8px 0 12px}
+.dh-names:empty{display:none}
+.dh-name{display:flex;justify-content:space-between;gap:12px;text-align:left;padding:8px 10px;border:0;border-radius:8px;background:none;font:inherit;font-size:13px;font-weight:600;color:var(--indigo);cursor:pointer}
+.dh-name:hover{background:var(--n50)}
+.dh-name span{font-weight:400;color:var(--n500)}
+.dh-report{padding:14px 16px;margin:0 0 12px;border:1px solid var(--n100);border-radius:10px}
+.dh-report-h{font-size:14px;font-weight:700;color:var(--indigo)}
+.dh-report-s{font-size:12px;color:var(--n500);margin:2px 0 12px;line-height:1.5}
+.dh-report .dh-find{margin:0}
+/* on a fine: the driver on the day it happened */
+.dh-onday{margin:-4px 0 12px;padding:8px 12px;border-radius:8px;background:#f1fbfa;border:1px solid #bdeeea;font-size:12.5px;color:var(--n700);line-height:1.5}
+.dh-onday strong{color:var(--indigo)}
+.dh-onday .btn{padding:3px 10px;font-size:11.5px;margin-left:8px}
+.dh-ok{margin-left:8px;color:#0a7a72;font-weight:600}
+@media (max-width:700px){
+  .dh-ask{margin-left:0;width:100%}.dh-ask input{flex:1}
+  #vr-body .dh-table th:nth-child(4),#vr-body .dh-row td:nth-child(4),#vr-body .dh-gap td:nth-child(4),#vr-body .dh-table th:nth-child(6),#vr-body .dh-row td:nth-child(6){display:none}
+  #dh-look-body .dh-table th:nth-child(3),#dh-look-body .dh-table td:nth-child(3){display:none}
+  .dh-find .form-field{flex:1 1 100%}.dh-find .btn{width:100%}
+}

@@ -145,9 +145,9 @@ async function loadVehicleRecordData(){
     reg?safe(sbReq(`covase_claims?vehicle_reg=eq.${enc(reg)}&order=incident_date.desc&limit=100`)):[],
     reg?safe(sbReq(`covase_movements?vehicle_reg=eq.${enc(reg)}&order=movement_date.desc&limit=100`)):[],
     safe(sbReq(`covase_vehicle_readings?vehicle_id=eq.${enc(id)}&order=taken_at.desc&limit=300`))]);
-  if(vrId!==id)return;vrData={pos,allocs,miles,fines,claims,movements,readings};renderVehicleRecord();
+  if(vrId!==id)return;vrData={pos,allocs:allocs.filter(a=>!a.removed_at),allocsRemoved:allocs.filter(a=>a.removed_at),miles,fines,claims,movements,readings};renderVehicleRecord();
 }
-const VR_TABS=[['summary','Summary'],['financials','Financials'],['orders','Purchase orders'],['allocations','Driver & allocations'],['mileage','Mileage'],['milestones','Milestones'],['history','Fines, claims & moves']];
+const VR_TABS=[['summary','Summary'],['financials','Financials'],['orders','Purchase orders'],['allocations','Driver history'],['mileage','Mileage'],['milestones','Milestones'],['history','Fines, claims & moves']];
 function renderVehicleRecord(){
   const v=(allVehicles||[]).find(x=>x.id===vrId);if(!v)return;
   const st=vehicleStage(v);
@@ -187,11 +187,7 @@ const VR_RENDER={
     return `<div class="action-row" style="margin-top:0">${route==='email_po'?`<button class="btn btn-recharge" onclick="openNewPo()">+ New purchase order</button>`:`<span style="font-size:12px;color:var(--n500)">${esc(d.company_name)} takes orders ${route==='online_platform'?'on their online platform':'through the funder'} — no PO needed. Use the checklist on Summary.</span> <button class="btn btn-edit" onclick="openNewPo()">Raise a PO anyway</button>`}</div>
     ${vrData.pos.length?vrData.pos.map(p=>`<div class="ls-quote"><div class="ls-quote-head"><strong>${esc(p.po_number)}</strong> · ${esc(accName(p.dealer_account_id)||'Dealer not set')} · ${lsMoney(p.otr)} <span class="badge badge-${p.status==='confirmed'?'active':p.status==='sent'?'pending':'closed'}">${esc(p.status)}</span></div>
       <div class="action-row"><button class="btn btn-edit" onclick="printPo('${esc(p.id)}')">🖨 Print / PDF</button>${p.status==='draft'?`<button class="btn btn-edit" onclick="poSetStatus('${esc(p.id)}','sent')">Mark sent</button>`:''}${p.status==='sent'?`<button class="btn btn-recharge" onclick="poSetStatus('${esc(p.id)}','confirmed')">Dealer confirmed</button>`:''}${p.status!=='cancelled'&&p.status!=='confirmed'?`<button class="btn btn-danger" onclick="poSetStatus('${esc(p.id)}','cancelled')">Cancel</button>`:''}</div></div>`).join(''):'<div class="empty-sub" style="padding:10px 0">No purchase orders yet.</div>'}`;},
-  allocations(v){const cur=vrData.allocs.find(a=>!a.end_date);
-    return `<div class="action-row" style="margin-top:0"><button class="btn btn-recharge" onclick="openReallocate()">${cur?'⇄ Reallocate to another driver':'+ Allocate a driver'}</button>${cur?`<button class="btn btn-edit" onclick="endAllocation()">End allocation (vehicle returned)</button>`:''}</div>
-    ${!vrData.allocs.length&&v.driver_id?`<div class="notes-box">Driver on the record: ${esc(conName(v.driver_id))}, with no allocation history yet. Allocate them with a start date to begin the history used for P11D reporting.</div>`:''}
-    <table class="ls-table"><tr><th>Driver</th><th>From</th><th>To</th><th>Type</th><th>Miles out / in</th><th>Reason</th></tr>
-    ${vrData.allocs.map(a=>`<tr><td>${esc(conName(a.contact_id)||a.contact_id)}</td><td>${esc(fmtUK(a.start_date))}</td><td>${a.end_date?esc(fmtUK(a.end_date)):'<strong>current</strong>'}</td><td>${esc(a.allocation_type||'')}</td><td>${a.start_mileage??'—'} / ${a.end_mileage??'—'}</td><td>${esc(a.end_reason||'')}</td></tr>`).join('')||'<tr><td colspan="6" style="color:var(--n400)">No allocations recorded.</td></tr>'}</table>`;},
+  allocations(v){return typeof dhTab==='function'?dhTab(v):'';},   // Driver history: js/41-driver-history.js
   mileage(v){const p=mileageProjection(v,vrData.miles);
     return `<div class="form-row trio"><div class="form-field"><label>Date</label><input type="date" id="ml-date" value="${new Date().toISOString().slice(0,10)}"></div><div class="form-field"><label>Odometer (miles)</label><input type="number" id="ml-odo" min="0"></div>
       <div class="form-field"><label>Source</label><select id="ml-src">${lsOptions([['manual','Entered here'],['driver','From the driver'],['mot','MOT record'],['service','Service / repair'],['invoice','Invoice'],['handover','Handover'],['orbis','From the car']],'manual')}</select></div></div>
@@ -238,47 +234,12 @@ async function addMileage(){
   catch(e){toast('Save failed: '+e.message,'error');}
 }
 
-// ── Allocations ──
-lsInjectModal('realloc-modal',`
-  <div class="modal-header"><div class="modal-title">Allocate driver</div><button class="modal-close" onclick="document.getElementById('realloc-modal').classList.remove('open')">✕</button></div>
-  <div class="modal-body">
-    <div class="form-row"><div class="form-field"><label>New driver *</label><select id="ra-driver"></select></div><div class="form-field"><label>From date *</label><input type="date" id="ra-date"></div></div>
-    <div class="form-row trio"><div class="form-field"><label>Type</label><select id="ra-type">${lsOptions([['permanent','Permanent'],['temporary','Temporary'],['pool','Pool vehicle']],'permanent')}</select></div>
-      <div class="form-field"><label>Handover mileage</label><input type="number" id="ra-miles" min="0"></div>
-      <div class="form-field" id="ra-reason-wrap"><label>Why the last driver handed it on</label><select id="ra-reason">${lsOptions(['Driver swap','Driver left','Novation','Other'],'Driver swap')}</select></div></div>
-    <div class="form-field"><label>Notes</label><input id="ra-notes"></div>
-    <div style="font-size:11px;color:var(--n400)">The current allocation ends the day before; the handover mileage also goes into the mileage log.</div>
-  </div>
-  <div class="modal-footer"><button class="btn-secondary-modal" onclick="document.getElementById('realloc-modal').classList.remove('open')">Cancel</button><button class="btn-primary-modal" onclick="saveReallocation()">Save allocation</button></div>`);
-function openReallocate(){
-  const v=(allVehicles||[]).find(x=>x.id===vrId);const cur=vrData.allocs.find(a=>!a.end_date);
-  document.getElementById('ra-driver').innerHTML=lsContactOptions(v.account_id,!cur&&!vrData.allocs.length?v.driver_id:'');
-  document.getElementById('ra-date').value=!cur&&!vrData.allocs.length&&v.delivery_date?v.delivery_date:new Date().toISOString().slice(0,10);
-  document.getElementById('ra-reason-wrap').style.display=cur?'':'none';document.getElementById('ra-miles').value='';document.getElementById('ra-notes').value='';
-  document.getElementById('realloc-modal').classList.add('open');
-}
-async function saveReallocation(){
-  const driver=document.getElementById('ra-driver').value,date=document.getElementById('ra-date').value;if(!driver||!date){toast('Choose the driver and date','error');return;}
-  const miles=document.getElementById('ra-miles').value?parseInt(document.getElementById('ra-miles').value):null;
-  const cur=vrData.allocs.find(a=>!a.end_date);
-  if(cur&&date<=cur.start_date){toast('The new allocation must start after '+fmtUK(cur.start_date),'error');return;}
-  try{
-    if(cur){const end=addDaysIso(date,-1);await sbReq(`covase_assignments?id=eq.${encodeURIComponent(cur.id)}`,{method:'PATCH',body:{end_date:end<=cur.start_date?date:end,end_reason:document.getElementById('ra-reason').value,end_mileage:miles,updated_at:new Date().toISOString()},prefer:'return=minimal'});}
-    await sbReq('covase_assignments',{method:'POST',body:{vehicle_id:vrId,contact_id:driver,start_date:date,allocation_type:document.getElementById('ra-type').value,start_mileage:miles,notes:document.getElementById('ra-notes').value||null},prefer:'return=minimal'});
-    if(miles!=null)await sbReq('covase_mileage_readings',{method:'POST',body:{vehicle_id:vrId,reading_date:date,odometer:miles,source:'handover'},prefer:'return=minimal'}).catch(()=>{});
-    await sbReq(`covase_vehicles?id=eq.${encodeURIComponent(vrId)}`,{method:'PATCH',body:{driver_id:driver,updated_at:new Date().toISOString()},prefer:'return=minimal'});
-    const v=(allVehicles||[]).find(x=>x.id===vrId);if(v)v.driver_id=driver;
-    document.getElementById('realloc-modal').classList.remove('open');toast('Allocation saved','success');loadVehicleRecordData();renderFleet();
-  }catch(e){toast('Save failed: '+e.message,'error');}
-}
+// ── Driver history ──
+// The screens are in js/41-driver-history.js. The lists of reasons live here because Dropdown lists (js/32) reads them when it loads.
+const DH_REASONS=['New vehicle','New starter','Driver swap','Driver left','Temporary cover','Other'];   // why a handover happened
+const DH_NOBODY=['Pool car','Between drivers','Off the road','Waiting to go back'];                      // why nobody has the car
+const DH_END=['Vehicle returned','End of term','Novation','Sold','Other'];                               // why a car's history ended
 function addDaysIso(iso,n){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);}
-async function endAllocation(){
-  const cur=vrData.allocs.find(a=>!a.end_date);if(!cur)return;
-  const date=prompt('Date the vehicle was returned (YYYY-MM-DD)',new Date().toISOString().slice(0,10));if(!date)return;
-  if(date<=cur.start_date){toast('Must be after '+fmtUK(cur.start_date),'error');return;}
-  try{await sbReq(`covase_assignments?id=eq.${encodeURIComponent(cur.id)}`,{method:'PATCH',body:{end_date:date,end_reason:'Vehicle returned',updated_at:new Date().toISOString()},prefer:'return=minimal'});toast('Allocation ended','success');loadVehicleRecordData();}
-  catch(e){toast('Save failed: '+e.message,'error');}
-}
 
 // ── Purchase orders ──
 function addrBlock(o){return fmtAddressLines(o||{});}
@@ -331,26 +292,7 @@ function printPo(id){
   lsPrint(html,fnLeaseDoc(pv.account_id,pv.driver_id,lsMake(pv.manufacturer||pv.make),pv.model,'purchase order',p.po_number));
 }
 
-// ── P11D report: every allocation overlapping a tax year (6 Apr – 5 Apr) ──
-async function exportP11d(){
-  const now=new Date();const y=now.getMonth()>3||(now.getMonth()===3&&now.getDate()>=6)?now.getFullYear():now.getFullYear()-1;
-  const ans=prompt('Tax year starting April of (e.g. '+(y-1)+' for '+(y-1)+'/'+String(y).slice(2)+')',String(y-1));if(!ans)return;
-  const ys=parseInt(ans);const from=`${ys}-04-06`,to=`${ys+1}-04-05`;
-  try{
-    await lsEnsureCrm();
-    const allocs=await sbReq(`covase_assignments?start_date=lte.${to}&or=(end_date.is.null,end_date.gte.${from})&limit=5000`);
-    const rows=[['Client','Driver','Employee no','Registration','Vehicle','Fuel','P11D value','CO2 g/km','EV range','First registered','Available from','Available to','Days available','Driver contribution']];
-    allocs.forEach(a=>{const v=(allVehicles||[]).find(x=>x.id===a.vehicle_id)||{};const c=(allContacts||[]).find(x=>x.id===a.contact_id)||{};
-      const s=a.start_date>from?a.start_date:from,e=a.end_date&&a.end_date<to?a.end_date:to;
-      const days=Math.round((new Date(e)-new Date(s))/864e5)+1;
-      rows.push([accName(v.account_id),contactDisplayName(c.first_name?c:{first_name:'',last_name:''}),c.employee_number||'',vehicleRegOf(v),[lsMake(v.manufacturer||v.make),v.model,v.derivative].filter(Boolean).join(' '),v.fuel_type||'',v.p11d_value??'',v.co2_emissions??v.co2_gkm??'',v.ev_range??'',v.registration_date||v.date_of_registration||'',fmtUK(s),fmtUK(e),days,v.driver_contribution??'']);});
-    if(rows.length===1){toast('No allocations in that tax year yet','info');return;}
-    const csv=rows.map(r=>r.map(x=>{const t=String(x??'');return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;}).join(',')).join('\n');
-    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=fnJoin('p11d vehicles',ys+'-'+String(ys+1).slice(2))+'.csv';a.click();
-    toast(`${rows.length-1} allocation${rows.length===2?'':'s'} exported`,'success');
-  }catch(e){toast('Export failed: '+e.message,'error');}
-}
-
+// (Driver history, the P11D report and "who had it" live in js/41-driver-history.js.)
 // ── wiring ──
 window.EXTRA_VIEW_LOADERS=Object.assign(window.EXTRA_VIEW_LOADERS||{},{fleet:loadFleet});
 RT_TABLES.covase_purchase_orders=()=>{if(vrId)loadVehicleRecordData();};

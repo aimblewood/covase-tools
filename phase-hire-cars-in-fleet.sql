@@ -50,6 +50,8 @@ $$ select covase_reg_norm(t) ~ '[0-9]' and covase_reg_norm(t) ~ '[A-Z]'
       and length(covase_reg_norm(t)) between 4 and 10 and covase_reg_norm(t) !~ '^(TBC|TBA)' $$;
 
 create index if not exists idx_vehicles_reg_norm on covase_vehicles (covase_reg_norm(registration));
+-- the table has two registration columns (the vehicle form writes reg, imports and older rows registration): match on either
+create index if not exists idx_vehicles_reg_norm2 on covase_vehicles (covase_reg_norm(reg));
 
 -- bookings spell fuel many ways; vehicles allow only a fixed list
 create or replace function covase_fuel_std(t text) returns text language sql immutable as
@@ -75,7 +77,7 @@ $$ declare n text; cnt int; vid text;
 begin
   if not covase_reg_usable(t) then return null; end if;
   n := covase_reg_norm(t);
-  select count(*), min(id) into cnt, vid from covase_vehicles where covase_reg_norm(registration)=n;
+  select count(*), min(id) into cnt, vid from covase_vehicles where covase_reg_norm(registration)=n or covase_reg_norm(reg)=n;
   if cnt=1 then return vid; end if;
   return null;
 end $$;
@@ -128,7 +130,7 @@ begin
     if tg_op='UPDATE' and new.vehicle_reg is not distinct from old.vehicle_reg and new.vehicle_id is not null then return new; end if;
     if not covase_reg_usable(new.vehicle_reg) then new.vehicle_id := null; return new; end if;
     n := covase_reg_norm(new.vehicle_reg);
-    select count(*), min(id) into cnt, vid from covase_vehicles where covase_reg_norm(registration)=n;
+    select count(*), min(id) into cnt, vid from covase_vehicles where covase_reg_norm(registration)=n or covase_reg_norm(reg)=n;
     if cnt=1 then
       new.vehicle_id := vid;
     elsif cnt=0 and coalesce(new.hire_status,'')<>'cancelled' then
@@ -208,4 +210,4 @@ update covase_fines f set vehicle_id = covase_vehicle_by_reg(f.vehicle_reg)
 --   alter table covase_vehicles drop column if exists hire_supplier, drop column if exists origin;
 --   drop function if exists covase_hire_link_vehicle(), covase_hire_after_vehicle(), covase_job_link_vehicle(),
 --        covase_hire_vehicle_refresh(text), covase_vehicle_by_reg(text), covase_make_of(text), covase_model_of(text), covase_fuel_std(text);
---   (covase_reg_norm / covase_reg_usable: drop idx_vehicles_reg_norm first)
+--   (covase_reg_norm / covase_reg_usable: drop idx_vehicles_reg_norm and idx_vehicles_reg_norm2 first)
