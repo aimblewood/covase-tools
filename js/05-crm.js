@@ -452,7 +452,7 @@ async function saveVehicle(){
     closeVehicleModal();updateVehicleStats();renderVehicles();
   }catch(e){toast('Save failed: '+e.message,'error');}
 }
-async function deleteVehicle(id){if(!confirm('Remove this vehicle? Cannot be undone.'))return;try{await sbReq(`covase_vehicles?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',prefer:'return=minimal'});allVehicles=allVehicles.filter(x=>x.id!==id);updateVehicleStats();renderVehicles();toast('Vehicle removed','success');}catch(e){toast('Delete failed: '+e.message,'error');}}
+async function deleteVehicle(id){if(!confirm('Remove this vehicle? Cannot be undone.'))return;try{await sbReq(`covase_vehicles?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',prefer:'return=minimal'});allVehicles=allVehicles.filter(x=>x.id!==id);updateVehicleStats();renderVehicles();toast('Vehicle removed','success');}catch(e){let m=String((e&&e.message)||e||'');try{const j=JSON.parse(m);m=j.message||m;}catch(_){}if(/foreign key/i.test(m))m='This vehicle has history attached to it (drivers, orders or purchase orders), so it cannot be removed.';toast(m||'The vehicle could not be removed','error');}}
 
 // ─── SHARED ───
 function toggleCard(id){document.getElementById(id)?.classList.toggle('expanded');}
