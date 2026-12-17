@@ -164,9 +164,20 @@ lsInjectModal('bill-modal',`
 function billBlank(pre){
   return Object.assign({id:null,kind:'invoice',status:'draft',invoice_number:null,account_id:null,bill_to_name:'',bill_to_address:'',bill_to_email:'',customer:'',title:'',invoice_date:null,payment_terms:'30 days',payment_method:'bacs',po_number:'',prepared_by:billMe(),footer_note:'',internal_notes:'',source:'manual',net:0,vat:0,total:0},pre||{});
 }
+// Invoice address for an account: the one typed in Billing set-up, else the
+// account's own address boxes (one per row), else the old free-text address.
+// A first row that only repeats the name printed above it is left out.
+function billAccAddress(acc){
+  if(!acc)return '';const b=acc.billing||{};
+  if(String(b.invoice_address||'').trim())return b.invoice_address;
+  const nm=String(b.invoice_name||acc.company_name||'').trim().toLowerCase();
+  const rows=[acc.address_line1,acc.address_line2,acc.address_line3,acc.town,acc.county,acc.postcode].map(v=>String(v||'').trim()).filter(Boolean);
+  if(rows.length>1&&rows[0].toLowerCase()===nm)rows.shift();
+  return rows.length?rows.join('\n'):String(acc.address||'').trim();
+}
 function billAccountDefaults(acc,chargeType){
   if(!acc)return {};const b=acc.billing||{};
-  return {account_id:acc.id,bill_to_name:b.invoice_name||acc.company_name||'',bill_to_address:b.invoice_address||acc.address||'',bill_to_email:b.invoice_email||acc.contact_email||'',po_number:billPoFor(acc,chargeType||''),payment_method:/debit/i.test(acc.payment_method||'')?'direct_debit':'bacs',payment_terms:acc.payment_terms||'30 days',customer:acc.company_name||''};
+  return {account_id:acc.id,bill_to_name:b.invoice_name||acc.company_name||'',bill_to_address:billAccAddress(acc),bill_to_email:b.invoice_email||acc.contact_email||'',po_number:billPoFor(acc,chargeType||''),payment_method:/debit/i.test(acc.payment_method||'')?'direct_debit':'bacs',payment_terms:acc.payment_terms||'30 days',customer:acc.company_name||''};
 }
 let _billKey=0;
 function billLineBlank(pre){return Object.assign({_k:++_billKey,description:'',amount:'',vat_code:'standard',vat_rate:20,line_type:'manual'},pre||{});}
@@ -641,6 +652,12 @@ async function billRpc(fn,args){
 async function billIssue(){
   {const d=document.getElementById('bf-date');if(d&&!d.value)d.value=billToday();} // dated the day it is issued, so the due date can be worked out
   billRead();const i=billEdit.inv;
+  // an invoice never goes out without an address when the account has one
+  if(!String(i.bill_to_address||'').trim()&&i.account_id){
+    const ad=billAccAddress((allAccounts||[]).find(x=>x.id===i.account_id));
+    if(ad){i.bill_to_address=ad;const el=document.getElementById('bf-address');if(el)el.value=ad;if(typeof billChanged==='function')billChanged();}
+  }
+  if(!String(i.bill_to_address||'').trim()&&!confirm('This '+(i.kind==='credit'?'credit note':'invoice')+' has no invoice address.\n\nOK = issue it anyway.\nCancel = go back and add one.'))return;
   if(!billEdit.lines.some(l=>String(l.description||'').trim()||billNum(l.amount))){toast('Add at least one line first','error');return;}
   const t=billTotals(billEdit.lines);
   if(!confirm(`${i.invoice_number?'Issue again as '+billNo(i):'Issue this '+(i.kind==='credit'?'credit note':'invoice')+' — it will be given the next number'}?\n\n${i.bill_to_name||'(no name)'}\n${fmtMoney(t.total)} including VAT\n\nOnce issued it is locked. You can reopen it later if something is wrong.`))return;
