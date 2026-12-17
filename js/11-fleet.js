@@ -89,7 +89,7 @@ function fleetCard(v){
   const adv=nx&&st!=='on_fleet'?`<button class="kan-advance" onclick="event.stopPropagation();vehicleSetStage('${esc(v.id)}','${nx}')">→ ${esc(stageLabel(nx))}</button>`:'';
   const move=IS_TOUCH?`<button type="button" class="kan-move" onclick="openTapMove(event,'lease','${esc(v.id)}')">⇄ Move</button>`:'';
   return `<div class="mv-kan-wrap" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${esc(v.id)}')">
-    <div class="kan-card${days>=14?' ls-stuck':''}" onclick="openVehicleRecord('${esc(v.id)}')"><div class="kan-card-grid">
+    <div class="kan-card${days>=14?' ls-stuck':''}" onclick="openVehicleRecord('${esc(v.id)}')">${typeof tdCorner==='function'?tdCorner(v):''}<div class="kan-card-grid">
       <div class="kan-card-l1">${typeof cxBadge==='function'?cxBadge(v,esc(vehicleRegOf(v)||'Reg TBC')):esc(vehicleRegOf(v)||'Reg TBC')}</div><div class="kan-card-r">${list.length?done+'/'+list.length:''}</div>
       <div class="kan-card-l2">${esc([lsMake(v.manufacturer||v.make),v.model].filter(Boolean).join(' ')||v.name||'')}</div><div class="kan-card-r"></div>
       <div class="kan-card-l3">${esc(accName(v.account_id)||'—')} · ${esc(conName(v.driver_id)||'no driver')}</div>

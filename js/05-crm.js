@@ -53,7 +53,7 @@ function buildAccountCard(a){
   const statusBadge=a.status==='active'?'<span class="badge badge-active">Active</span>':'<span class="badge badge-closed">Inactive</span>';
   return `<div class="account-card" id="acc-${a.id}">
     <div class="account-header" onclick="toggleCard('acc-${a.id}')">
-      <div><div class="ac-name">${type==='client'&&typeof ccAccountColour==='function'?`<i class="ac-colour" style="background:${ccAccountColour(a)}" title="Calendar colour"></i>`:''}${esc(a.company_name)}</div><div class="ac-meta">${esc(a.contact_name||'—')} ${a.contact_email?'· '+esc(a.contact_email):''}</div></div>
+      <div><div class="ac-name">${type==='client'&&typeof ccAccountColour==='function'?`<i class="ac-colour" style="background:${ccAccountColour(a)}" title="Calendar colour"></i>`:''}${esc(a.company_name)}${typeof tdMark==='function'?tdMark(a):''}</div><div class="ac-meta">${esc(a.contact_name||'—')} ${a.contact_email?'· '+esc(a.contact_email):''}</div></div>
       <div class="inv-col"><div class="inv-col-label">Type</div><div class="inv-col-val"><span class="badge badge-${type}">${type}</span></div></div>
       <div class="inv-col"><div class="inv-col-label">Acct mgr</div><div class="inv-col-val">${esc((a.account_manager||'').split(' ')[0])}</div></div>
       <div class="inv-col"><div class="inv-col-label">Terms</div><div class="inv-col-val">${esc(a.payment_terms||'—')}</div></div>
@@ -157,7 +157,7 @@ function buildContactCard(c){
   const statusLabel=c.employee_status||'unknown';
   return `<div class="contact-card" id="ctc-${c.id}">
     <div class="contact-header" onclick="toggleCard('ctc-${c.id}')">
-      <div><div class="ct-name">${esc(name)}</div><div class="ct-meta">${c.employee_number?'#'+esc(c.employee_number)+' · ':''}${esc(acctName)}</div></div>
+      <div><div class="ct-name">${esc(name)}${typeof tdMark==='function'?tdMark(c):''}</div><div class="ct-meta">${c.employee_number?'#'+esc(c.employee_number)+' · ':''}${esc(acctName)}</div></div>
       <div class="inv-col"><div class="inv-col-label">Type</div><div class="inv-col-val">${esc(c.contact_type||'—')}</div></div>
       <div class="inv-col"><div class="inv-col-label">Grade</div><div class="inv-col-val">${esc(c.driver_grade||'—')}</div></div>
       <div class="inv-col"><div class="inv-col-label">Email</div><div class="inv-col-val" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.email||'—')}</div></div>
