@@ -47,6 +47,12 @@
 -- Applied AFTER the screens are live (js/42-test-data.js), with Simon at his desk: it creates
 -- security rules, so the Supabase connector asks him to confirm.
 -- Safe to run twice. Rollback at the bottom.
+--
+-- Applied 17 Dec 2026.
+-- SINCE phase-agreements.sql: covase_test_blockers / covase_test_status / covase_test_remove are
+-- re-stated there with agreements added, and this file's covase_test_add() is renamed
+-- covase_test_add_fleet() behind a thin covase_test_add() that also makes the agreement examples.
+-- If this file is ever run again once that one is in, run phase-agreements.sql straight after it.
 
 -- 1 ── the mark, and the per-login switch ──────────────────────────────────────────────
 alter table covase_accounts add column if not exists is_test boolean not null default false;
