@@ -97,7 +97,9 @@ function agNowHtml(v,rows,t){
   if(next){
     const nm=agMoneyLine(next);
     const what=next.kind==='extension'?`extended${next.term_months?' by '+esc(next.term_months)+' months':''}${next.end_date?' to '+esc(fmtUK(next.end_date)):''}`:'amended terms';
-    return box(`${head}: ${span}.`,[kindNote,money?money+'.':'',`From ${esc(fmtUK(next.start_date))}: ${what}${nm?' at '+nm:''}. Open it below to correct or remove it.`].filter(Boolean).join(' '));
+    // an extension waiting to start has already fixed this one's last day (the day before it starts): say that day, as History does
+    const upto=next.kind==='extension'&&cur.ended_on?`${cur.term_months?esc(cur.term_months)+' months, ':''}${esc(fmtUK(from))} to ${esc(fmtUK(cur.ended_on))}`:span;
+    return box(`${head}: ${upto}.`,[kindNote,money?money+'.':'',`From ${esc(fmtUK(next.start_date))}: ${what}${nm?' at '+nm:''}. Open it below to correct or remove it.`].filter(Boolean).join(' '));
   }
   const over=cur.end_date&&cur.end_date<=t?agGap(cur.end_date,t):-1;
   const btn=(mode,label,main)=>`<button class="btn ${main?'btn-recharge':'btn-edit'}" onclick="agOpenForm('${mode}')">${label}</button>`;
