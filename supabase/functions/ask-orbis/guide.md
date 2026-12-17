@@ -1295,14 +1295,14 @@ Open the row and click the cross at the end. It asks first, and it cannot be und
 ## vehicle-record | Vehicle record
 needs: fleet, vehicles
 views: fleet, vehicles
-about: How to use a lease vehicle's record: stage, checklist, financials, purchase orders, driver history and changing the driver, mileage, connected car figures.
+about: How to use a lease vehicle's record: stage, checklist, agreement, purchase orders, driver history and changing the driver, mileage, connected car figures.
 
 The vehicle record is one window with everything about a lease vehicle. Open it by clicking a card on the **Lease fleet** board, or on the **Vehicles** screen by expanding a vehicle and pressing **Open record**. It also opens from a vehicle row in a client's **Overview**, and on its own after a quote is accepted.
 
 The stage bar runs across the top: click a stage and confirm to move the vehicle there.
 
-### Summary and Financials
-**Summary** has the current stage's checklist to tick off, a **Move to** button for the next stage, and the vehicle, client, driver, funder and dealer details. **Open the order** goes to the order the vehicle came from. **Financials** shows rentals, fees and profit, read-only; change the figures with **Edit all fields** at the bottom.
+### Summary and Agreement
+**Summary** has the current stage's checklist to tick off, a **Move to** button for the next stage, and the vehicle, client, driver, funder and dealer details. **Open the order** goes to the order the vehicle came from. **Agreement** holds the lease itself: the terms in force with rentals, fees and profit, the buttons **Extend** and **Amend**, and every agreement the car has had. It has its own guide topic, Agreements.
 
 ### Raise and print a dealer purchase order
 1. On the **Purchase orders** tab press **+ New purchase order**. For a dealer set as taking orders online or through the funder, the tab says no PO is needed and offers **Raise a PO anyway**.
@@ -1365,7 +1365,7 @@ A car on short hire has a simpler record, because it belongs to the supplier and
 There is no stage bar and no **Edit all fields** on this record: to change anything, change the booking.
 
 ### Milestones and history
-**Milestones** lists every key date, plus renewal (delivery + term) and first MOT due. **Fines, claims & moves** lists the fines, accident claims and movements recorded against the registration.
+**Milestones** lists every key date, plus the renewal date, which is the day the agreement is due to end, and first MOT due. **Fines, claims & moves** lists the fines, accident claims and movements recorded against the registration.
 
 ### Good to know
 - The projection needs 30 days of data: two readings at least 30 days apart, or one reading at least 30 days after the delivery date.
@@ -1373,7 +1373,61 @@ There is no stage bar and no **Edit all fields** on this record: to change anyth
 - A raised PO and a mileage reading cannot be edited or deleted here. For a wrong PO, cancel it and raise another.
 - A driver history entry can be corrected or removed, never deleted, and every change is kept with a name against it.
 - A car on short hire has no Driver history tab: its bookings are its history.
+- A vehicle that has been extended or amended cannot be removed from the Vehicles list: its agreements are kept.
 - If a PO does not open to print, allow pop-ups.
+
+## agreements | Agreements: extend, amend or correct a lease
+needs: fleet, vehicles
+views: fleet, vehicles
+about: The Agreement tab on a lease vehicle's record: the terms in force, extending when it runs out, amending part-way through, correcting a mistake, and the history kept.
+
+The **Agreement** tab on a lease vehicle's record holds the lease itself: who funds it, for how long, the rentals, the mileage and the fees. A car can have more than one agreement over its life, one after another, and every one is kept. Open the vehicle's record from **Lease fleet** or **Vehicles** and click **Agreement**.
+
+### Read the tab
+1. The sentence at the top says what the agreement is, who it is with, how long it runs, from and to, and how long is left. The rental a month and the miles a year are beneath it.
+2. If the end date has passed and the car is still on fleet, the box turns amber and says how many days ago it ended. Extend it, or move the car to Off hire when it goes back.
+3. Under the sentence are the figures of that agreement: term and mileage, payment profile, rentals, commission, fees and profit, then the funder, its reference, excess mileage and the payments.
+4. **History** lists every agreement the car has had, newest first. Tags say where each stands: **In force**, **Planned** (agreed but not started), **Not started** (waiting for the car to be delivered) and **Changed** (corrected since it was entered). One that has ended shows why under its end date.
+5. Click a line to open it. It shows who entered it and when, every correction since with the old value, the new value and who made it, and its own figures.
+
+### Extend an agreement that is running out
+1. Press **Extend**.
+2. **Starts on** is already the day the current agreement is due to end. Type a number under **For how many months**, or pick the end date under **or until**.
+3. The rentals, miles a year, excess mileage and management fee are carried in. Change any that are different. Commission, set-up fee and the funder reference start empty, because they belong to the extension.
+4. Press **Save the extension**. The current agreement ends the day before, so no day is left out or counted twice, and the vehicle's renewal date moves to the new end.
+
+An extension dated ahead waits as **Planned** until its day comes. The sentence says what is coming, and Extend and Amend are not offered while one is waiting.
+
+### Amend an agreement part-way through
+This is for a change the funder has agreed during the agreement, such as a new mileage or rental.
+1. Press **Amend**.
+2. **New terms start on** is today unless you change it. It has to be after the day the current agreement started.
+3. Change only what is different. Typing a new **Term (months)** moves **Due to end**, counted from the day the agreement began.
+4. Press **Save the amend**. The agreement is re-written from that date, and what it said before stays in the history.
+
+### Correct a mistake
+Use this to put right something entered wrongly, not for a change agreed with the funder.
+1. Open the agreement in **History** and press **Correct this agreement**.
+2. Change the boxes and press **Save the correction**. What it said before is kept with your name and the time.
+
+The start date is not a box. A car's first agreement starts on the vehicle's delivery date, and an extension or an amend starts where the one before it stops.
+
+### Remove a wrong extension or amend
+Open it in **History**, press **Remove this extension** or **Remove this amend**, say why, and press **Remove the extension** or **Remove the amend**. The agreement before it carries on as if this one had never been entered. The removed one is listed under the history with who removed it and why. It cannot be put back: make it again with Extend or Amend.
+
+Only the latest extension or amend can be removed. A car's first agreement cannot be removed, only corrected.
+
+### How it fits with the rest
+- A car's first agreement makes itself from the lease terms on the vehicle: the funder, the term or a rental, typed on the vehicle form or copied from the quote when an order is won. A car with none says **No agreement yet.** Press **Add the terms** to open the vehicle form on its **Contract** tab.
+- It starts running on the vehicle's delivery date. Before that the sentence says it has not started. It ends when the vehicle's **De-hire date** is filled in.
+- The lease figures on the vehicle form, the Vehicles list, Lease fleet and the CRM dashboard are those of the agreement in force, and follow it. Changing a lease box on the vehicle form corrects the agreement in force.
+- On the **Mileage** tab an extended car is measured across all its agreements, so the allowance is each one's added together.
+
+### Good to know
+- Nothing is ever deleted. An agreement can be corrected, ended or removed from the history, and each change keeps a name and a time.
+- A vehicle that has been extended or amended cannot be removed from the Vehicles list.
+- A car on short hire has no Agreement tab: its terms are its booking's.
+- If the tab says extending and amending is being switched on, it is showing the figures held on the vehicle, and the buttons appear once it is on.
 
 ## documents | Documents on a record
 needs: accounts, contacts, vehicles
@@ -1528,7 +1582,7 @@ The CRM dashboard is a read-only summary of the lease side: orders, vehicles on 
 - **Order pipeline**: how many lease orders sit at each stage (Enquiry, Quoting, Proposal sent, Won, Lost) and the profit on them.
 - **Vehicles on order by stage**: vehicles not yet on fleet, counted by stage. **stuck 14d+** in red means that many have sat at that stage for 14 days or more.
 - **Deliveries due in 30 days**: vehicles on order whose expected delivery date is in the next 30 days or already past.
-- **Renewals in the next 6 months**: on-fleet vehicles by renewal date. Where none is typed in, delivery date plus term is used.
+- **Renewals in the next 6 months**: on-fleet vehicles by renewal date, which is the day the agreement is due to end. A car whose date has already passed is marked **Past its end**: extend its agreement, or move it to Off hire when it goes back.
 - **Profit won by month**: profit on orders won, month by month.
 - **Mileage more than 10% off allowance**: vehicles whose mileage readings project more than 10% over or under the contract allowance.
 
@@ -1916,7 +1970,7 @@ needs: settings
 views: settings
 about: The made-up test fleet for trying new screens: what the Test tag means, showing or hiding it on your login, adding it, and removing it.
 
-Test data is a made-up fleet for trying the new screens on: three clients (Northfield Trust, Alder Tools and Brightwater Energy) with their people, vehicles, orders, quotes, purchase orders, driver histories and mileage readings. None of it is real. It is kept apart from the real records, and nobody sees it unless they switch it on for their own login.
+Test data is a made-up fleet for trying the new screens on: three clients (Northfield Trust, Alder Tools and Brightwater Energy) with their people, vehicles, orders, quotes, purchase orders, agreements, driver histories and mileage readings. A few of the cars have an extension or an amend, so the Agreement tab has something to show. None of it is real. It is kept apart from the real records, and nobody sees it unless they switch it on for their own login.
 
 ### What the Test tag means
 Every test record carries an amber **Test** tag: beside the name on Accounts and Contacts, beside the registration on Vehicles and in a vehicle's record, and on the top edge of a card on Lease fleet and Orders. A record with no tag is real.
