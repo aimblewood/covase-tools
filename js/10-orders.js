@@ -122,7 +122,7 @@ function orderCard(o){
   const move=IS_TOUCH?`<button type="button" class="kan-move" onclick="openTapMove(event,'order','${esc(o.id)}')">⇄ Move</button>`:'';
   const adv=next?`<button class="kan-advance" onclick="event.stopPropagation();orderSetStage('${esc(o.id)}','${next}')">→ ${esc(orderStageLabel(next))}</button>`:'';
   return `<div class="mv-kan-wrap" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${esc(o.id)}')">
-    <div class="kan-card" onclick="openEditOrder('${esc(o.id)}')">
+    <div class="kan-card" onclick="openEditOrder('${esc(o.id)}')">${typeof tdCorner==='function'?tdCorner(o):''}
       <div class="kan-card-grid">
         <div class="kan-card-l1">${esc(accName(o.account_id)||o.title||'No client yet')}</div><div class="kan-card-r">${esc(o.order_ref||'')}</div>
         <div class="kan-card-l2">${esc(hq?vehicleTitle(hq):(o.title||'No quote yet'))}</div><div class="kan-card-r">${s?esc(lsMoney(s.total))+'/m':''}</div>

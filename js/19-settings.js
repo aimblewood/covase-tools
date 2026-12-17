@@ -54,8 +54,10 @@ async function loadSettings(){
       setBtn('🔒','Change your password','Choose a new password for your login.','openChangePassword()')
      +(admin?setBtn('👥','Users','Invite people and choose what they can use.',"showView('users')"):'')
      +setBtn('↩','Sign out','Sign out on this computer.','covaseSignOut()')
-     +(typeof cxPickerHtml==='function'&&covaseCanSee('fleet')?cxPickerHtml():''));
+     +(typeof cxPickerHtml==='function'&&covaseCanSee('fleet')?cxPickerHtml():''))
+   +(typeof tdCardHtml==='function'?tdCardHtml():'');
   if(admin)loadSettingsKeys();
+  if(typeof tdCardFill==='function')tdCardFill();
 }
 
 async function loadSettingsKeys(){

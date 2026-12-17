@@ -1882,6 +1882,7 @@ Settings holds the wording and lists the system works from. Press **Settings** a
 - **Reply agents**: **Hire reply agent** and **Movement reply agent**, the instructions the email assistants follow when reading supplier replies.
 - **Set-up lists**: **Client onboarding policies** (if you can see Driver onboarding), **Funder rules** (if you can see CRM dashboard or Orders), **Tax tables, fuel and energy prices** (if you can see Choice lists) and **Dropdown lists** (admins only).
 - **Shared service keys** (admins only): details for the outside services the system uses, saved once and shared with every login.
+- **Test data**: a made-up fleet for trying the new screens on, hidden unless you switch it on for your own login. It only shows once an admin has added the test fleet (admins see it before that, to add it). See the Test data topic.
 - **Your account**: **Change your password**, **Users** (admins only), **Sign out**, and **Connected car mark** for people who can open Lease fleet: five ways to mark figures that came from the car (**Ring**, **Signal**, **Thread**, **Edge**, **Spark**). Click one to choose it. The choice is kept on that computer only, and each mark moves briefly when a figure appears; the ring keeps turning slowly.
 
 ### Edit an email template
@@ -1909,6 +1910,45 @@ Settings holds the wording and lists the system works from. Press **Settings** a
 - Hiding or removing a dropdown item only stops it being picked for new entries. Records that already use it keep it.
 - Items marked **Always on the list** cannot be hidden, because other parts of the system rely on them. Built-in items can be hidden but not removed or renamed, and a list cannot be left empty.
 - Payment terms must contain a number of days; a preferred delivery time must be typed as HH:MM.
+
+## test-data | Test data (the made-up fleet)
+needs: settings
+views: settings
+about: The made-up test fleet for trying new screens: what the Test tag means, showing or hiding it on your login, adding it, and removing it.
+
+Test data is a made-up fleet for trying the new screens on: three clients (Northfield Trust, Alder Tools and Brightwater Energy) with their people, vehicles, orders, quotes, purchase orders, driver histories and mileage readings. None of it is real. It is kept apart from the real records, and nobody sees it unless they switch it on for their own login.
+
+### What the Test tag means
+Every test record carries an amber **Test** tag: beside the name on Accounts and Contacts, beside the registration on Vehicles and in a vehicle's record, and on the top edge of a card on Lease fleet and Orders. A record with no tag is real.
+
+### Show or hide it on your login
+1. Press **Settings** at the foot of the sidebar and find the **Test data** card at the bottom.
+2. Press **Show test data**. The page reloads and the test clients, people, vehicles and orders appear on Vehicles, Lease fleet, Orders, Accounts and Contacts.
+3. While it is on, a line reading **Test data showing** stays at the foot of the sidebar. Press **Hide** there, or **Hide test data** on the card, to switch it off again.
+
+The switch is yours alone: it changes nothing for anyone else.
+
+### Add the test fleet (admins)
+1. In **Settings**, on the **Test data** card, press **Add the test fleet**.
+2. Read what will be added and press **Add the test fleet**. It shows on your login straight away; other people only see it if they switch it on in Settings.
+
+It can only be added once. To start again, the test data has to be removed first.
+
+### Remove it (Simon only)
+1. In **Settings**, on the **Test data** card, press **Remove all test data**.
+2. The window lists what will be taken out. Type REMOVE in the **Type REMOVE to confirm** box and press **Remove all test data**.
+3. If the window says **It can't be removed yet.**, a real record is attached to test data, for example a real booking made for a test client. Each one is listed. Open it, move it to a real client, driver or vehicle, then press **Check again**.
+
+Removal takes every test record out for everyone, including anything a colleague added to a test client, and switches test data off on every login. It cannot be undone, though the test fleet can be added again. No real record is removed or changed.
+
+### Good to know
+- With test data hidden, every screen shows exactly what it would if there were none.
+- Anything you add for a test client (a person, a vehicle, an order) becomes test data too, gets the tag, and goes when the test data is removed.
+- While test data is showing, a test client or driver can be picked on a real booking, movement, fine or invoice. Avoid that: such a record is real, and it holds up removal until it is moved.
+- An order, quote or purchase order made for a test client takes the next real number in its run.
+- Test registrations have a Q among their last three letters and test email addresses end in .example, so a test record can be told apart even without its tag.
+- Before any test fleet has been added, people who are not admins do not see the **Test data** card at all.
+- After someone adds, removes, shows or hides test data, other people's open screens catch up when they refresh.
 
 ## customise-look | Customise look
 needs: customise
