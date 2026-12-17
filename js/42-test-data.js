@@ -147,7 +147,7 @@ function tdDraw(){
   const list=`<ul class="td-list">
       <li>${esc(tdAnd([tdN(c.clients,'made-up client'),Number(c.others)?tdN(c.others,'made-up funder or dealer','made-up funders and dealers'):'']))}</li>
       <li>${esc(tdN(c.people,'person','people'))}</li>
-      <li>${esc(tdN(c.vehicles,'vehicle'))}, with ${esc(tdAnd([tdN(c.entries,'driver history entry','driver history entries'),tdN(c.readings,'mileage reading')]))}</li>
+      <li>${esc(tdN(c.vehicles,'vehicle'))}, with ${esc(tdAnd([Number(c.agreements)?tdN(c.agreements,'agreement'):'',tdN(c.entries,'driver history entry','driver history entries'),tdN(c.readings,'mileage reading')]))}</li>
       <li>${esc(tdN(c.orders,'order'))}, with ${esc(tdAnd([tdN(c.quotes,'quote'),tdN(c.pos,'purchase order')]))}</li>
     </ul>`;
   if(bl.length){

@@ -175,6 +175,7 @@ const VR_RENDER={
       ${typeof cxMapHtml==='function'?cxMapHtml(v):''}
       ${v.order_id?`<div class="action-row"><button class="btn btn-edit" onclick="closeVehicleRecord();showView('orders',document.querySelector('[data-view=orders]'));setTimeout(()=>openEditOrder('${esc(v.order_id)}'),400)">Open the order →</button></div>`:''}`;
   },
+  // shown as the Agreement tab: js/43-agreements.js draws it from the car's agreements and falls back to this until the database side is there
   financials(v){const s=leaseSums(v);return `<div class="financials-row">
     <div><span>Term / miles</span><strong>${esc(v.term_months||'—')}m · ${v.annual_mileage?Number(v.annual_mileage).toLocaleString('en-GB'):'—'} pa</strong></div><div><span>Profile</span><strong>${esc(lsProfile(v.payment_profile)||'—')}</strong></div>
     <div><span>Finance rental</span><strong>${lsMoney(v.finance_rental)}</strong></div><div><span>Service rental</span><strong>${lsMoney(v.service_rental)}</strong></div>
@@ -197,7 +198,7 @@ const VR_RENDER={
       <table class="ls-table"><tr><th>Date</th><th>Odometer</th><th>Source</th></tr>${vrData.miles.map(m=>`<tr><td>${esc(fmtUK(m.reading_date))}</td><td>${Number(m.odometer).toLocaleString('en-GB')}</td><td>${typeof cxMileSource==='function'?cxMileSource(m):esc(m.source)}</td></tr>`).join('')||'<tr><td colspan="3" style="color:var(--n400)">No readings yet.</td></tr>'}</table>`;},
   milestones(v){const rows=[['Order received','order_received_date'],['Proposal sent','proposal_sent_date'],['Order to dealer','order_to_dealer_date'],['Order confirmed','order_confirmed_date'],['Build date confirmed','build_date_confirmed'],['Expected delivery','expected_delivery_date'],['Contracts sent','contracts_sent_date'],['Signed contracts received','contracts_signed_date'],['Delivery','delivery_date'],['Registration','registration_date'],['Sent for payment','sent_for_payment_date'],['Paid out','paid_out_date'],['De-hire','de_hire_date'],['MOT expiry','mot_expiry']];
     const reg=v.registration_date||v.date_of_registration;
-    return `<div class="detail-grid">${rows.map(([l,k])=>dv(l,fmtUK(v[k]))).join('')}${dv('Renewal (delivery + term)',fmtUK(vehicleRenewal(v)))}${dv('1st MOT due (3 yrs from reg)',reg?fmtUK(addMonthsIso(reg,36)):'')}</div>
+    return `<div class="detail-grid">${rows.map(([l,k])=>dv(l,fmtUK(v[k]))).join('')}${dv('Renewal (agreement end)',fmtUK(vehicleRenewal(v)))}${dv('1st MOT due (3 yrs from reg)',reg?fmtUK(addMonthsIso(reg,36)):'')}</div>
     <div style="font-size:11px;color:var(--n400)">Moving the stage fills in its date automatically. Change dates with “Edit all fields”.</div>`;},
   history(v){
     const sec=(t,rows,fn)=>`<div class="detail-section-head">${esc(t)} (${rows.length})</div>${rows.length?`<table class="ls-table">${rows.map(fn).join('')}</table>`:'<div class="empty-sub" style="padding:4px 0 10px">None.</div>'}`;
@@ -208,7 +209,8 @@ const VR_RENDER={
   }
 };
 function addMonthsIso(iso,n){const d=new Date(iso);if(isNaN(d))return '';d.setMonth(d.getMonth()+n);return d.toISOString().slice(0,10);}
-function vehicleRenewal(v){if(v.renewal_date)return v.renewal_date;return v.delivery_date&&v.term_months?addMonthsIso(v.delivery_date,parseInt(v.term_months)):'';}
+// renewal_date is the end of the agreement in force once agreements are on (phase-agreements.sql keeps it); the sum is the fallback
+function vehicleRenewal(v){if(v.renewal_date)return v.renewal_date;const s=v.lease_start_date||v.delivery_date;return s&&v.term_months?addMonthsIso(s,parseInt(v.term_months)):'';}
 function mileageProjection(v,miles){
   if(!miles.length)return null;
   const sorted=miles.slice().sort((a,b)=>String(b.reading_date).localeCompare(String(a.reading_date))||b.odometer-a.odometer);

@@ -2222,3 +2222,18 @@ html.cxm-fullon,html.cxm-fullon body{overflow:hidden}
   #dh-look-body .dh-table th:nth-child(3),#dh-look-body .dh-table td:nth-child(3){display:none}
   .dh-find .form-field{flex:1 1 100%}.dh-find .btn{width:100%}
 }
+/* ── Agreements (js/43-agreements.js): the vehicle record's Agreement tab ── */
+.hc-now.ag-over{background:#fff9ee;border-color:#e6bf7a}
+.hc-now.ag-over .hc-now-text strong{color:#8a5a12}
+.ag-btns{display:flex;flex-wrap:wrap;gap:8px}
+.ag-left{color:var(--n500)}
+.dh-tag.ag-tag-run{border-color:var(--indigo);background:var(--indigo);color:#fff}
+#vr-body .financials-row{flex-wrap:wrap;gap:8px 24px}
+.ag-grid{margin-bottom:6px}
+.ag-detail-figs{margin-top:10px}
+.ag-detail-figs .financials-row{background:#fff}
+.ag-flag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;border:1px solid #e6bf7a;background:#fff9ee;color:#8a5a12;font-size:10.5px;font-weight:600;line-height:1.55;white-space:nowrap}
+#ag-body .form-section-label{margin-top:4px}
+@media (max-width:700px){
+  .ag-btns{width:100%}.ag-btns .btn{flex:1}
+}
