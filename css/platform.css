@@ -2235,6 +2235,11 @@ html.cxm-fullon,html.cxm-fullon body{overflow:hidden}
 .dh-onday strong{color:var(--indigo)}
 .dh-onday .btn{padding:3px 10px;font-size:11.5px;margin-left:8px}
 .dh-ok{margin-left:8px;color:#0a7a72;font-weight:600}
+.dh-onday.clm{margin:2px 0 8px}
+.dh-onday.warn{background:#fff9ee;border-color:#e6bf7a}
+.dh-onday-note{margin-top:2px;color:#8a5a12}
+.dh-onday-note strong{color:#6b4409}
+.dh-onday-sub{margin-left:8px;color:var(--n500)}
 @media (max-width:700px){
   .dh-ask{margin-left:0;width:100%}.dh-ask input{flex:1}
   #vr-body .dh-table th:nth-child(4),#vr-body .dh-row td:nth-child(4),#vr-body .dh-gap td:nth-child(4),#vr-body .dh-table th:nth-child(6),#vr-body .dh-row td:nth-child(6){display:none}

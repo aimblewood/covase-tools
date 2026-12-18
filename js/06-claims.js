@@ -177,6 +177,8 @@ async function openClaimDetail(id){
   ].join(' ');
   const alerts=claimAlerts(c).map(a=>'<span class="clm-alert '+a.cls+'">'+esc(a.label)+'</span>').join(' ');
   let html='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">'+links+'</div>';
+  // who had the car on the day of the incident, from the driver history / the booking (filled by dhClaimLine in 41)
+  html+='<div id="clm-onday" class="dh-onday clm" style="display:none"></div>';
   if(alerts)html+='<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px">'+alerts+'</div>';
   // Manual matching — live typeahead over Covase AND Dynamics (same behaviour
   // as the hire/movement lookups). Picking a Dynamics hit creates the local row.
@@ -201,6 +203,7 @@ async function openClaimDetail(id){
   html+='<div style="font-size:10px;color:var(--n400);margin-top:14px">Last synced from FMG: '+(c.last_synced_at?new Date(c.last_synced_at).toLocaleString('en-GB'):'—')+' · Data is read-only (FMG is the system of record)</div>';
   document.getElementById('claim-modal-body').innerHTML=html;
   document.getElementById('claim-modal').classList.add('open');
+  if(typeof dhClaimLine==='function')dhClaimLine(c.id);
 }
 function closeClaimModal(){document.getElementById('claim-modal').classList.remove('open');}
 async function saveClaimLinks(id){

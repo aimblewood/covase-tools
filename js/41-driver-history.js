@@ -409,6 +409,69 @@ function dhFineUse(){
 }
 function dhFineSoon(){clearTimeout(dhFineT);dhFineT=setTimeout(dhFineLine,400);}
 
+// ── a claim: who had the car on the day of the incident, beside the driver FMG names ──
+let dhClaimHit=null,dhClaimFor='';
+// the day of the incident as the UK had it, whatever time the import stored with it
+function dhClaimDay(v){
+  if(!v)return '';const d=new Date(v);if(isNaN(d))return '';
+  try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);}catch(e){return d.toISOString().slice(0,10);}
+}
+// the same person? surname the same, first names the same or a usual short form (Seb = Sebastian): the claims import's own rule
+function dhNameParts(n){
+  let s=String(n||'').toLowerCase().replace(/[’'.]/g,'').replace(/-/g,' ');
+  if(s.includes(',')){const p=s.split(',');s=p.slice(1).join(' ')+' '+p[0];}      // "SURNAME, First"
+  const t=s.replace(/\s+/g,' ').trim().split(' ').filter(Boolean);
+  while(t.length>2&&['mr','mrs','ms','miss','mx','dr'].includes(t[0]))t.shift();
+  return {f:t[0]||'',l:t.length>1?t[t.length-1]:''};
+}
+function dhSameName(a,b){
+  const x=dhNameParts(a),y=dhNameParts(b);
+  if(!x.f||!y.f||!x.l||x.l!==y.l)return false;
+  return x.f===y.f||(typeof clmFirstNamesMatch==='function'&&clmFirstNamesMatch(x.f,y.f));
+}
+async function dhClaimLine(id){
+  dhClaimFor=id;dhClaimHit=null;
+  const box=()=>document.getElementById('clm-onday'),hide=()=>{const e=box();if(e){e.style.display='none';e.innerHTML='';}};
+  const c=(typeof allClaims!=='undefined'?(allClaims||[]):[]).find(x=>x.id===id);
+  const reg=dhReg(c&&c.vehicle_reg),day=dhClaimDay(c&&c.incident_date);
+  if(!c||!reg||!day||!(await dhProbe()))return hide();
+  let rows;try{rows=await sbReq(`covase_driver_history?reg=eq.${encodeURIComponent(reg)}&order=from_date.desc&limit=300`);}catch(e){rows=[];}
+  const el=box();if(!el||dhClaimFor!==id)return;      // another claim was opened meanwhile
+  if(!rows.length)return hide();                       // a car the system has no history for: say nothing
+  const hit=rows.filter(r=>dhCovers(r,day,'from_date','to_date')),fmg=String(c.driver_name||'').trim();
+  let h='',warn=false;
+  if(hit.length===1&&hit[0].driver_name){
+    const r=hit[0],same=!!fmg&&dhSameName(fmg,r.driver_name),linked=!!r.contact_id&&c.driver_contact_id===r.contact_id;
+    h=`Driver on the day (${esc(fmtUK(day))}): <strong>${esc(r.driver_name)}</strong>${r.client_name?', '+esc(r.client_name):''} · ${r.kind==='hire'?'short hire'+(r.job_ref?' '+esc(r.job_ref):''):'leased car'}`;
+    if(fmg&&!same){warn=true;h+=`<div class="dh-onday-note">FMG names <strong>${esc(fmg)}</strong> as the driver. Check who was driving.</div>`;}
+    else{
+      if(same)h+=' <span class="dh-ok">matches FMG</span>';
+      else if(linked)h+=' <span class="dh-ok">linked to this claim</span>';
+      if(r.contact_id&&!linked){
+        // FMG's driver is this person (or FMG names nobody) and the claim is not linked to them yet: one press links it
+        dhClaimHit={id,contact_id:r.contact_id};
+        const other=c.driver_contact_id?dhFull((allContacts||[]).find(x=>x.id===c.driver_contact_id)):'';
+        h+=(c.driver_contact_id?` <span class="dh-onday-sub">The claim is linked to ${other?esc(other):'another contact'}.</span>`:'')
+          +` <button type="button" class="btn btn-edit" onclick="dhClaimUse()">Link this driver</button>`;
+      }
+    }
+  }else if(hit.length===1)h=`On ${esc(fmtUK(day))} nobody had this car: ${esc(String(hit[0].no_driver_reason||'').toLowerCase())}.`+(fmg?` FMG names <strong>${esc(fmg)}</strong> as the driver.`:'');
+  else if(hit.length)h=`${hit.length} entries cover ${esc(fmtUK(day))} for this car: ${hit.map(r=>esc(r.driver_name||'nobody')).join(' and ')}. Check which is right.`;
+  else h=`Nobody is recorded with this car on ${esc(fmtUK(day))}.`;
+  el.className='dh-onday clm'+(warn?' warn':'');el.innerHTML=h;el.style.display='';
+}
+async function dhClaimUse(){
+  const hit=dhClaimHit;if(!hit)return;const c=(allClaims||[]).find(x=>x.id===hit.id);if(!c)return;
+  dhClaimHit=null;
+  try{
+    await sbReq('covase_claims?id=eq.'+encodeURIComponent(hit.id),{method:'PATCH',body:{driver_contact_id:hit.contact_id,updated_at:new Date().toISOString()},prefer:'return=minimal'});
+    c.driver_contact_id=hit.contact_id;toast('Driver linked to the claim','success');
+    if(typeof updateClaimStats==='function')updateClaimStats();
+    if(typeof renderClaimsView==='function')renderClaimsView();
+    if(window._clmClaimId===hit.id&&document.getElementById('claim-modal')?.classList.contains('open'))openClaimDetail(hit.id);   // the Driver chip and this line, afresh
+  }catch(e){toast('Could not link the driver: '+dhErr(e),'error');dhClaimLine(hit.id);}
+}
+
 // ── wiring ──
 (function(){
   if(typeof openFineModal==='function'){const o=openFineModal;openFineModal=function(id){const r=o.apply(this,arguments);dhFineRows={};dhFineLine();return r;};}
