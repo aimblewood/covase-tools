@@ -1018,6 +1018,8 @@ Vehicle damage lanes are **Reported**, **Booked in**, **Off road**, **Completed*
 3. Click a result; typing alone is not enough. Choosing a Dynamics result creates that account, contact or vehicle in Covase Tools straight away.
 4. Press **Save links**. A box left blank keeps its current link.
 
+Under the links, a line names the **Driver on the day**: whoever had the car on the day of the incident, from the car's driver history or, for a short-hire car, the booking that ran that day. That is not always today's driver. When FMG's driver is the same person the line says **matches FMG**, and if the claim is not linked to that person yet, **Link this driver** links them. It changes the claim's driver link only, never FMG's details. When FMG names somebody else the line turns amber and shows both names, so you can check who was driving; there is no button then, and the driver can still be linked by hand in the **Manual matching** box. If nobody had the car that day, or two entries cover the day, the line says so. For a car the system has no history for there is no line.
+
 ### Use the dashboard
 Select **Dashboard**. It shows **Escalations** (click a row to open the claim), **Incidents by category**, **Net cost by client**, **Incidents by month** and **Fault split · averages**. It covers every claim type and follows the search box.
 
