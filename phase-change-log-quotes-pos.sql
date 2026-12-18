@@ -26,6 +26,10 @@
 -- NEEDS phase-change-log.sql (live since 18 Dec 2026). This file's covase_audit_capture() and
 -- covase_test_remove() are the live text from now on.
 -- Idempotent. Nothing is dropped. Rollback at the bottom.
+--
+-- APPLIED to the live database by Claude on 18 Dec 2026 at 14:14, with Simon at his desk for the
+-- connector's question. Checked straight after: both functions identical to the rehearsed text, the
+-- two triggers on, nothing else different, no row changed.
 
 -- 1 ── the capture function ──────────────────────────────────────────────────────────
 create or replace function covase_audit_capture() returns trigger language plpgsql security definer set search_path=public, pg_temp as

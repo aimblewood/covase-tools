@@ -1321,6 +1321,7 @@ The stage bar runs across the top: click a stage and confirm to move the vehicle
 4. It opens in a new tab — press **Print / save as PDF**, then send it to the dealer yourself.
 5. Press **Mark sent** once it has gone, and **Dealer confirmed** when the dealer returns it. Confirming moves a vehicle at Order to dealer on to Order confirmed.
 6. **Print / PDF** prints it again. **Cancel** cancels a PO that is not yet confirmed.
+7. **Changes**, beside **Print / PDF**, shows who raised the PO, who marked it sent or confirmed, and anything changed on it since.
 
 The funder's two addresses come from the funder's account, under **Other addresses**, saved as **Registration (prints on POs)** and **Invoice (prints on POs)**. A missing one prints as a dash.
 
@@ -1478,14 +1479,18 @@ Documents belong to the record they were added on. A file added on a vehicle doe
 ## changes | Changes: who changed what on a record
 needs: accounts, contacts, vehicles, fleet, orders
 views: accounts, contacts, vehicles, fleet, orders
-about: The Changes button on a lease vehicle, an account, a contact or a lease order: who changed which box, when, the old value and the new one, and why some changes are signed Orbis.
+about: The Changes button on a lease vehicle, account, contact, lease order, quote or purchase order: who changed which box, when, old and new values, and why some are signed Orbis.
 
-A log is kept of every change made to a lease vehicle, an account (a client, supplier, funder or dealer), a contact and a lease order. The **Changes** button shows that log for one record, in plain words. It only shows: nothing can be edited or removed there.
+A log is kept of every change made to a lease vehicle, an account (a client, supplier, funder or dealer), a contact, a lease order, each quote on an order and each purchase order on a vehicle. The **Changes** button shows that log for one record, in plain words. It only shows: nothing can be edited or removed there.
 
 ### Open it
 1. Find the record. **Changes** sits straight after **Documents**: on the opened-out row of an account, a contact or a lease vehicle, at the foot of the full vehicle record, at the foot of a saved order, and at the foot of the client overview.
 2. Click **Changes**. A window opens with the record's name in its title and **Who changed what, and when** under it.
 3. Click **Close** when done.
+
+A quote and a purchase order each have their own **Changes** button:
+- A quote: open the order, and in the row of buttons under the quote press **Changes**, straight after **Covase quotation**. The window is titled with the quote number.
+- A purchase order: open the vehicle record, go to the **Purchase orders** tab and press **Changes** on the purchase order, straight after **Print / PDF**. The window is titled with the PO number.
 
 ### Read it
 - The first line answers the usual question: who changed the record last, on what date and at what time, and how many changes have been logged.
@@ -1493,7 +1498,8 @@ A log is kept of every change made to a lease vehicle, an account (a client, sup
 - Each entry starts with the time and the name of the person who made the change.
 - Under the name is one line for each box that changed: the box's name as it reads on the form, the old value, an arrow, then the new value in bold. An empty value reads **blank**.
 - Clients, funders, dealers and drivers are shown by name. Dates are day, month, year. Money is in pounds.
-- A record made since the log began has a first entry saying it was added.
+- A record made since the log began has a first entry saying it was added. For a purchase order that entry reads **Raised this purchase order.**
+- Marking a quote as sent, accepting it, or marking a purchase order as sent or confirmed reads as its **Status** changing. The entry's own time is when it happened.
 
 ### Entries with a tag beside the name
 Some changes are not typed into the record itself. The system makes them because something else changed, and says so with a small tag beside the name:
@@ -1508,7 +1514,7 @@ Some changes are not typed into the record itself. The system makes them because
 - **Not recorded**: the log has no name for that change.
 
 ### Why does it say nothing has changed?
-The log for vehicles, accounts, contacts and orders began on 18/12/2026. Changes made before then were not recorded, so a record nobody has changed since says that nothing has changed since the log began. The note at the foot of the window gives the same date.
+The log for vehicles, accounts, contacts, orders, quotes and purchase orders began on 18/12/2026. Changes made before then were not recorded, so a record nobody has changed since says that nothing has changed since the log began. The note at the foot of the window gives the same date.
 
 ### Good to know
 - Short-hire cars have no **Changes** button. Their details come from the booking, so look at the booking.
@@ -1517,7 +1523,8 @@ The log for vehicles, accounts, contacts and orders began on 18/12/2026. Changes
 - A change to an account's billing set-up reads as a list of the parts that changed, such as purchase orders or management fee, without the figures.
 - A tick on a stage checklist reads as the checklist being updated, without saying which line.
 - A very long log shows the latest 300 entries and says so at the foot.
-- Bookings, movements, fines, claims, invoices, quotes and purchase orders are not in this log.
+- Bookings, movements, fines, claims and invoices are not in this log.
+- A quote or a purchase order that has been deleted has no button to press, so its changes cannot be read on screen.
 - Nobody can edit or empty the log from the screens.
 
 ## orders-and-quotes | Orders and quotes
@@ -1565,6 +1572,7 @@ about: How to add a lease order, add or read in a funder quote, print the Covase
 - Fields you leave out start left out on the next worksheet read on that computer.
 - Choosing Lost in the order's **Stage** box does not ask for a reason — move the card on the board to record one.
 - **Changes** at the foot of a saved order shows who changed the order and when, with the old value and the new one. A new order has no **Changes** button until it has been saved.
+- Each quote has its own **Changes** button, straight after **Covase quotation**: who changed that quote and when, with the old value and the new one.
 - What a funder's worksheet wording means is set under **Funder rules** (in Settings, or on the CRM dashboard).
 
 ## lease-fleet | Lease fleet
