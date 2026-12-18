@@ -5,7 +5,7 @@ let ovAccountId=null;
 lsInjectModal('overview-modal',`
   <div class="modal-header"><div><div class="modal-title" id="ov-title">Client overview</div><div id="ov-sub" style="font-size:12px;color:var(--n500);margin-top:2px"></div></div><button class="modal-close" onclick="document.getElementById('overview-modal').classList.remove('open')">✕</button></div>
   <div class="modal-body" id="ov-body"><div class="loading">Loading…</div></div>
-  <div class="modal-footer"><button class="btn-secondary-modal" style="margin-right:auto" onclick="openDocs('account',ovAccountId,document.getElementById('ov-title').textContent)">📎 Documents</button>
+  <div class="modal-footer"><button class="btn-secondary-modal" onclick="openDocs('account',ovAccountId,document.getElementById('ov-title').textContent)">📎 Documents</button><button class="btn-secondary-modal" style="margin-right:auto" onclick="chOpen('account',ovAccountId,document.getElementById('ov-title').textContent)">🕒 Changes</button>
     <button class="btn-secondary-modal" onclick="document.getElementById('overview-modal').classList.remove('open');openEditAccount(ovAccountId)">✎ Edit account</button>
     <button class="btn-primary-modal" onclick="document.getElementById('overview-modal').classList.remove('open');ovNewOrder()">+ New order</button></div>`,true);
 async function openClientOverview(id){

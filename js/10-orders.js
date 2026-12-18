@@ -180,7 +180,7 @@ lsInjectModal('order-modal',`
     </div>
   </div>
   <div class="modal-footer">
-    <button class="btn-secondary-modal" id="of-docs-btn" style="margin-right:auto;display:none" onclick="openDocs('order',editOrderId,document.getElementById('order-modal-title').textContent)">📎 Documents</button>
+    <button class="btn-secondary-modal" id="of-docs-btn" style="display:none" onclick="openDocs('order',editOrderId,document.getElementById('order-modal-title').textContent)">📎 Documents</button><button class="btn-secondary-modal" id="of-changes-btn" style="margin-right:auto;display:none" onclick="chOpen('order',editOrderId,(allOrders.find(x=>x.id===editOrderId)||{}).order_ref)">🕒 Changes</button>
     <button class="btn-secondary-modal" onclick="closeOrderModal()">Close</button>
     <button class="btn-primary-modal" onclick="saveOrder()">Save order</button>
   </div>`,true);
@@ -199,7 +199,7 @@ function ofFill(o){
   if(o.stage==='won'){st.innerHTML=lsOptions(ORDER_STAGES,'won');}else{st.innerHTML=lsOptions(ORDER_STAGES.filter(s=>s[0]!=='won'),o.stage||'enquiry');}
 }
 function ofAccountChanged(){const a=document.getElementById('of-account').value;['of-driver','of-contact'].forEach(id=>{const e=document.getElementById(id);const cur=e.value;e.innerHTML=lsContactOptions(a,cur);});}
-async function openNewOrder(){await lsEnsureCrm();editOrderId=null;document.getElementById('order-modal-title').textContent='New order';ofFill({});document.getElementById('of-quotes-wrap').style.display='';document.getElementById('of-quotes').innerHTML='<div class="empty-state" style="padding:18px"><div class="empty-sub">Choose the client account, then read the Lex worksheet PDF or add a quote by hand. The order is saved for you when you do.</div></div>';document.getElementById('of-docs-btn').style.display='none';document.getElementById('order-modal').classList.add('open');}
+async function openNewOrder(){await lsEnsureCrm();editOrderId=null;document.getElementById('order-modal-title').textContent='New order';ofFill({});document.getElementById('of-quotes-wrap').style.display='';document.getElementById('of-quotes').innerHTML='<div class="empty-state" style="padding:18px"><div class="empty-sub">Choose the client account, then read the Lex worksheet PDF or add a quote by hand. The order is saved for you when you do.</div></div>';document.getElementById('of-docs-btn').style.display='none';document.getElementById('of-changes-btn').style.display='none';document.getElementById('order-modal').classList.add('open');}
 // A brand-new order no longer has to be saved by hand before a quote can be started
 // (Simon, 16 Dec 2026: the Lex reader was hidden until the first save and he could not
 // find it). Starting a quote on an unsaved order saves the order first; it needs the client.
@@ -217,7 +217,7 @@ async function openEditOrder(id){
   await lsEnsureCrm();
   const o=allOrders.find(x=>x.id===id);if(!o)return;editOrderId=id;
   document.getElementById('order-modal-title').textContent=`${o.order_ref} — ${accName(o.account_id)||o.title||'Order'}`;
-  ofFill(o);document.getElementById('of-quotes-wrap').style.display='';document.getElementById('of-docs-btn').style.display='';
+  ofFill(o);document.getElementById('of-quotes-wrap').style.display='';document.getElementById('of-docs-btn').style.display='';document.getElementById('of-changes-btn').style.display='';
   renderOrderQuotes();document.getElementById('order-modal').classList.add('open');
 }
 function closeOrderModal(){document.getElementById('order-modal').classList.remove('open');}

@@ -122,7 +122,7 @@ let vrId=null,vrTab='summary',vrData={pos:[],allocs:[],miles:[],fines:[],claims:
 lsInjectModal('vehicle-record-modal',`
   <div class="modal-header"><div><div class="modal-title" id="vr-title">Vehicle</div><div id="vr-sub" style="font-size:12px;color:var(--n500);margin-top:2px"></div></div><button class="modal-close" onclick="closeVehicleRecord()">✕</button></div>
   <div class="modal-body" style="padding-top:8px"><div id="vr-stagebar" class="ls-stagebar"></div><div class="seg" id="vr-tabs" style="margin:10px 0 14px;flex-wrap:wrap"></div><div id="vr-body"></div></div>
-  <div class="modal-footer"><button class="btn-secondary-modal" style="margin-right:auto" onclick="openDocs('vehicle',vrId,document.getElementById('vr-title').textContent)">📎 Documents</button>
+  <div class="modal-footer"><button class="btn-secondary-modal" onclick="openDocs('vehicle',vrId,document.getElementById('vr-title').textContent)">📎 Documents</button><button class="btn-secondary-modal" id="vr-changes-btn" style="margin-right:auto" onclick="chOpen('vehicle',vrId,vehicleRegOf((allVehicles||[]).find(x=>x.id===vrId)||{}))">🕒 Changes</button>
     <button class="btn-secondary-modal" id="vr-edit-btn" onclick="closeVehicleRecord();openEditVehicle(vrIdLast)">✎ Edit all fields</button><button class="btn-primary-modal" onclick="closeVehicleRecord()">Close</button></div>`,true);
 let vrIdLast=null;
 async function openVehicleRecord(id){

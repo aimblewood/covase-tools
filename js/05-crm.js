@@ -79,6 +79,7 @@ function buildAccountCard(a){
         <button class="btn btn-edit" onclick="openEditAccount('${a.id}')">✎ Edit</button>
         <button class="btn btn-edit" onclick="openAccountAddresses('${a.id}')">📍 Other addresses</button>
         <button class="btn btn-edit" onclick="openDocs('account','${a.id}',allAccounts.find(x=>x.id==='${a.id}')?.company_name)">📎 Documents</button>
+        <button class="btn btn-edit" onclick="chOpen('account','${a.id}',allAccounts.find(x=>x.id==='${a.id}')?.company_name)">🕒 Changes</button>
         <button class="btn btn-recharge" onclick="billNewFor('${a.id}')">+ Invoice this account</button>
         <button class="btn btn-danger" onclick="deleteAccount('${a.id}')">✗</button>
       </div>
@@ -181,6 +182,7 @@ function buildContactCard(c){
       <div class="action-row">
         <button class="btn btn-edit" onclick="openEditContact('${c.id}')">✎ Edit</button>
         <button class="btn btn-edit" onclick="openDocs('contact','${c.id}',contactDisplayName(allContacts.find(x=>x.id==='${c.id}')||{}))">📎 Documents</button>
+        <button class="btn btn-edit" onclick="chOpen('contact','${c.id}',contactDisplayName(allContacts.find(x=>x.id==='${c.id}')||{}))">🕒 Changes</button>
         ${typeof dhOpenLookup==='function'?`<button class="btn btn-edit" onclick="dhOpenLookup('driver',{contact:'${c.id}'})">Cars they have had</button>`:''}
         <button class="btn btn-danger" onclick="deleteContact('${c.id}')">✗</button>
       </div>
@@ -336,6 +338,7 @@ function buildVehicleCard(v){
         <button class="btn btn-recharge" onclick="openVehicleRecord('${v.id}')">Open record</button>
         <button class="btn btn-edit" onclick="openEditVehicle('${v.id}')">✎ Edit</button>
         <button class="btn btn-edit" onclick="openDocs('vehicle','${v.id}',(allVehicles.find(x=>x.id==='${v.id}')||{}).registration)">📎 Documents</button>
+        <button class="btn btn-edit" onclick="chOpen('vehicle','${v.id}',vehicleRegOf(allVehicles.find(x=>x.id==='${v.id}')||{}))">🕒 Changes</button>
         <button class="btn btn-danger" onclick="deleteVehicle('${v.id}')">✗</button>
       </div>
     </div>

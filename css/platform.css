@@ -2191,6 +2191,25 @@ html.cxm-fullon,html.cxm-fullon body{overflow:hidden}
 .dh-notes{margin-top:6px;font-size:12px;color:var(--n600);font-style:italic}
 .dh-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;border:1px solid var(--n200);background:#fff;color:var(--n500);font-size:10.5px;font-weight:600;line-height:1.55;vertical-align:1px}
 .dh-tag-ch{border-color:#bdeeea;background:#f1fbfa;color:#0a7a72}
+/* Changes window (js/44-changes.js): who changed what, and when */
+.chg-now{font-size:14px;line-height:1.5;color:var(--n700);padding:2px 0 12px}
+.chg-now strong{color:var(--indigo)}
+.chg-day{margin:14px 0 4px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--n400)}
+.chg-list .chg-day:first-child{margin-top:0}
+.chg-row{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--n100)}
+.chg-day + .chg-row{border-top:none}
+.chg-time{flex:0 0 44px;font-size:12px;color:var(--n400);font-variant-numeric:tabular-nums;padding-top:1px}
+.chg-main{flex:1;min-width:0}
+.chg-who{font-size:13px;font-weight:600;color:var(--n700)}
+.chg-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;border:1px solid var(--n200);background:#fff;color:var(--n500);font-size:10.5px;font-weight:600;line-height:1.55;vertical-align:1px}
+.chg-f{font-size:13px;line-height:1.55;color:var(--n600);overflow-wrap:anywhere}
+.chg-f strong{color:var(--indigo);font-weight:600}
+.chg-lab{color:var(--n500)}
+.chg-old{color:var(--n500)}
+.chg-to{color:var(--n300);margin:0 2px}
+.chg-blank{color:var(--n400);font-style:italic}
+.chg-soft .chg-who{font-weight:500;color:var(--n500)}
+.chg-foot{margin-top:16px;padding-top:12px;border-top:1px solid var(--n100);font-size:12px;line-height:1.5;color:var(--n400)}
 .dh-nobody{font-weight:500;color:var(--n500)}
 .dh-sub{font-size:11px;color:var(--n400);margin-top:2px}
 .dh-removed{margin-top:6px;font-size:12px}
