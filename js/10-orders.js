@@ -256,6 +256,7 @@ function renderOrderQuotes(){
       <div class="action-row">
         <button class="btn btn-edit" onclick="openEditQuote('${esc(q.id)}')">✎ Edit</button>
         <button class="btn btn-edit" onclick="printQuotation('${esc(q.id)}')">🖨 Covase quotation</button>
+        <button class="btn btn-edit" onclick="chOpenQuote('${esc(q.id)}')">🕒 Changes</button>
         ${q.status==='draft'?`<button class="btn btn-edit" onclick="markQuoteSent('${esc(q.id)}')">Mark sent to client</button>`:''}
         ${!won?`<button class="btn btn-recharge" onclick="acceptQuote('${esc(q.id)}')">✓ Client accepted — create vehicle</button>`:''}
         ${q.status!=='accepted'?`<button class="btn btn-danger" title="Delete this quote" onclick="deleteQuote('${esc(q.id)}')">✗ Delete</button>`:''}

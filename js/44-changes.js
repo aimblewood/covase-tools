@@ -1,6 +1,8 @@
 // ─── CHANGES: who changed what, and when (phase-change-log.sql, Foundations part 5, 18 Dec 2026) ───
 // One shared window, opened from the Changes button that sits beside Documents on a lease vehicle, an account,
-// a contact and an order: chOpen(kind, id, title). It only READS covase_audit (members can read it; nobody can
+// a contact and an order, and (phase-change-log-quotes-pos.sql, the same day) in the row of buttons under each
+// quote in an order's window and each purchase order on a vehicle record: chOpen(kind, id, title).
+// It only READS covase_audit (members can read it; nobody can
 // write, change or empty it from a login). The database writes one line per change:
 //   how 'direct'      the person changed this record themselves
 //       'follow_on'   the database changed it because the person changed something else (agreement, driver history)
@@ -13,7 +15,9 @@ const CH_KINDS={
   vehicle:{table:'covase_vehicles',noun:'vehicle'},
   account:{table:'covase_accounts',noun:'account'},
   contact:{table:'covase_contacts',noun:'contact'},
-  order:{table:'covase_orders',noun:'order'}
+  order:{table:'covase_orders',noun:'order'},
+  quote:{table:'covase_quotes',noun:'quote'},
+  po:{table:'covase_purchase_orders',noun:'purchase order',added:'Raised this purchase order.'}
 };
 // field → the name it has on its form. The order here is the order a change is read out in.
 const CH_ADDR={address_line1:'Address line 1',address_line2:'Address line 2',address_line3:'Address line 3',town:'Town',county:'County',postcode:'Postcode',country:'Country',address:'Old address'};
@@ -40,9 +44,19 @@ const CH_F={
     driving_licence_no:'Driving licence number',licence_expiry:'Licence expiry',licence_check_date:'Licence check date',is_driver:'Driver?',is_primary_contact:'Primary contact?',is_fleet_contact:'Fleet contact?',is_billing_contact:'Billing contact?',
     notes:'Notes',dynamics_id:'Dynamics ID'},
   order:{order_ref:'Order number',title:'Title',stage:'Stage',lost_reason:'Reason lost',account_id:'Client account',driver_contact_id:'Driver',contact_id:'Contact',source:'Source',territory:'Territory',owner:'Owner',
-    expected_delivery_date:'Expected delivery',decision_timeframe:'Decision timeframe',funder_account_id:'Funder',dealer_account_id:'Supplying dealer',chosen_quote_id:'Chosen quote',vehicle_id:'Vehicle',won_at:'Won',lost_at:'Lost',notes:'Notes'}
+    expected_delivery_date:'Expected delivery',decision_timeframe:'Decision timeframe',funder_account_id:'Funder',dealer_account_id:'Supplying dealer',chosen_quote_id:'Chosen quote',vehicle_id:'Vehicle',won_at:'Won',lost_at:'Lost',notes:'Notes'},
+  // a quote's boxes are named as on the quote form (without the £); a purchase order has no form, so its names follow the printed PO
+  quote:{quote_no:'Quote number',status:'Status',quote_date:'Quote date',order_id:'Order',
+    vehicle_type:'Vehicle type',manufacturer:'Manufacturer',model:'Model',derivative:'Derivative',engine_size:'Engine size',engine_cc:'Engine CC',fuel_type:'Fuel type',transmission:'Transmission',body_style:'Body style',num_doors:'Doors',
+    exterior_colour:'Exterior colour',interior_trim:'Interior trim',co2_emissions:'CO2 g/km',p11d_value:'P11D value',otr:'OTR',ev_range:'EV range (miles)',fuel_consumption:'Fuel consumption',
+    funder_account_id:'Funder',funders_quote_no:'Funder quote no',funding_method:'Funding method',contract_type:'Contract type',term_months:'Term (months)',annual_mileage:'Annual mileage',payment_profile:'Payment profile',
+    excess_mileage_ppm:'Excess mileage (£ a mile)',vat_type:'VAT',finance_rental:'Finance rental',service_rental:'Service rental',commissions:'Commission',setup_fee:'Set-up fee',management_fee:'Management fee (a month)',
+    other_revenue:'Other revenue',costs:'Costs',standard_items:'Standard items',optional_extras:'Optional extras',notes:'Notes',reader_notes:'Worksheet reader\'s notes',source_document_id:'Worksheet PDF'},
+  po:{po_number:'PO number',status:'Status',po_date:'PO date',vehicle_id:'Vehicle',order_id:'Order',dealer_account_id:'Dealer',funder_account_id:'Funder',dealer_quote_ref:'Dealer\'s quote reference',dealer_quote_date:'Dealer\'s quote date',
+    vehicle_description:'Vehicle details',extras:'Colour and extras',otr:'Total OTR',registration_address:'Registration address',invoice_address:'Invoice address',delivery_contact:'Delivery contact',delivery_phone:'Delivery phone',
+    delivery_address:'Delivery address',required_not_before:'Required no sooner than',sent_at:'Sent',confirmed_at:'Dealer confirmed',notes:'Notes'}
 };
-const CH_SKIP=['id','created_at','updated_at','updated_by','is_test','stage_changed_at','connected_info'];
+const CH_SKIP=['id','created_at','updated_at','updated_by','is_test','stage_changed_at','connected_info','worksheet_values'];
 const CH_MONEY=['finance_rental','service_rental','monthly_rental','otr','initial_payment','final_payment','driver_contribution','commissions','setup_fee','management_fee','other_revenue','costs','p11d_value'];
 const CH_NUM=['annual_mileage','contract_mileage','ev_range','engine_cc'];
 const CH_ACC=['account_id','funder_id','dealer_id','funder_account_id','dealer_account_id'];
@@ -74,15 +88,16 @@ function chActor(r){const a=String(r.actor||'').trim();return a==='Direct databa
 function chVal(kind,k,v){
   if(v===null||v===undefined||v==='')return null;
   if(typeof v==='boolean')return v?'Yes':'No';
-  if(k==='won_at'||k==='lost_at')return fmtUK(chLondon(v))+' '+chTime(v);
-  if(/_date$|_due$/.test(k)||['mot_expiry','build_date_confirmed','date_of_registration','licence_expiry'].includes(k))return fmtUK(String(v).slice(0,10));
+  if(['won_at','lost_at','sent_at','confirmed_at'].includes(k))return fmtUK(chLondon(v))+' '+chTime(v);
+  if(/_date$|_due$/.test(k)||['mot_expiry','build_date_confirmed','date_of_registration','licence_expiry','required_not_before'].includes(k))return fmtUK(String(v).slice(0,10));
   if(CH_MONEY.includes(k)&&!isNaN(Number(v))){const n=Number(v);return (n<0?'-':'')+'£'+Math.abs(n).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});}
   if(CH_NUM.includes(k)&&!isNaN(Number(v)))return Number(v).toLocaleString('en-GB');
   if(CH_ACC.includes(k)){const a=(allAccounts||[]).find(x=>x.id===v);return a?a.company_name:'an account no longer on the system';}
   if(CH_CON.includes(k)){const c=(allContacts||[]).find(x=>x.id===v);return c?(((c.first_name||'')+' '+(c.last_name||'')).trim()||contactDisplayName(c)):'a person no longer on the system';}
   if(k==='vehicle_id'){const x=(allVehicles||[]).find(y=>y.id===v);return x?(vehicleRegOf(x)||x.name||'a vehicle on order'):'a vehicle no longer on the system';}
   if(k==='order_id'){const o=(typeof allOrders!=='undefined'&&allOrders||[]).find(y=>y.id===v);return o?o.order_ref:'an order';}
-  if(k==='quote_id'||k==='chosen_quote_id')return 'a quote';
+  if(k==='quote_id'||k==='chosen_quote_id'){const q=(typeof allQuotes!=='undefined'&&allQuotes||[]).find(y=>y.id===v);return q&&q.quote_no?q.quote_no:'a quote';}
+  if(k==='source_document_id')return 'a file on the order';
   if(k==='lease_stage'){const s=(typeof LEASE_STAGES!=='undefined'?LEASE_STAGES:[]).find(x=>x[0]===v);return s?s[1]:chWords(v);}
   if(k==='stage'&&kind==='order'){const s=(typeof ORDER_STAGES!=='undefined'?ORDER_STAGES:[]).find(x=>x[0]===v);return s?s[1]:chWords(v);}
   if(k==='origin')return CH_ORIGIN[v]||chWords(v);
@@ -109,6 +124,10 @@ function chKeys(kind,r){
   if(ks.includes('reg')&&ks.includes('registration'))ks=ks.filter(k=>k!=='registration');
   // the agreement's end is kept in two boxes; when both moved together, read it out once
   if(ks.includes('renewal_date')&&ks.includes('lease_end_date')&&JSON.stringify(d.renewal_date)===JSON.stringify(d.lease_end_date))ks=ks.filter(k=>k!=='lease_end_date');
+  // a purchase order marked sent or confirmed is stamped with the time as well; the line's own time already says it
+  const st=(d.status||{}).new;
+  if(st==='sent')ks=ks.filter(k=>k!=='sent_at');
+  if(st==='confirmed')ks=ks.filter(k=>k!=='confirmed_at');
   // a tick box that went from never-set to No is not a change anyone made
   ks=ks.filter(k=>{const o=d[k]||{};if((o.old&&typeof o.old==='object')||(o.new&&typeof o.new==='object'))return true;if((o.old===false||o.old==null)&&(o.new===false||o.new==null))return false;return chVal(kind,k,o.old)!==chVal(kind,k,o.new);});
   const at=k=>{const i=order.indexOf(k);return i<0?999:i;};
@@ -125,7 +144,7 @@ function chEntryHtml(kind,r){
   const noun=CH_KINDS[kind].noun,ks=r.action==='update'?chKeys(kind,r):[];
   if(r.action==='update'&&!ks.length)return '';
   const tag=chHowTag(kind,r,ks);
-  const what=r.action==='insert'?`<div class="chg-f">Added this ${noun}.</div>`
+  const what=r.action==='insert'?`<div class="chg-f">${esc(CH_KINDS[kind].added||('Added this '+noun+'.'))}</div>`
     :r.action==='delete'?`<div class="chg-f">Removed this ${noun}.</div>`
     :ks.map(k=>`<div class="chg-f">${chFieldHtml(kind,k,r.diff[k].old,r.diff[k].new)}</div>`).join('');
   return `<div class="chg-row${r.how&&r.how!=='direct'?' chg-soft':''}"><div class="chg-time">${esc(chTime(r.changed_at))}</div>
@@ -164,6 +183,9 @@ async function chOpen(kind,id,title){
   chDraw();
 }
 function chClose(){document.getElementById('ch-modal').classList.remove('open');chCtx=null;chRows=null;}
+// a quote (in an order's window) and a purchase order (on a vehicle record): the window is titled with its number
+function chOpenQuote(id){const q=(typeof allQuotes!=='undefined'&&allQuotes||[]).find(x=>x.id===id);return chOpen('quote',id,q?q.quote_no:'');}
+function chOpenPo(id){const p=(typeof vrData!=='undefined'&&vrData&&vrData.pos||[]).find(x=>x.id===id);return chOpen('po',id,p?p.po_number:'');}
 
 // the vehicle record's Changes button is not offered for a short-hire car (nothing is logged for those)
 if(typeof renderVehicleRecord==='function'){
