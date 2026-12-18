@@ -1178,6 +1178,7 @@ A new account starts as a Client, Active, BACS, 28 days.
 - **Edit** opens the account form; make the change and click **Save account**.
 - **Other addresses** keeps extra addresses for the company. Choose the **Kind** (**Registration (prints on POs)**, **Invoice (prints on POs)**, **Delivery site** or Other), add a **Label** and **Reference** if wanted, type the address and click **Add address**. It needs at least the first line or the postcode. The cross beside an address removes it; purchase orders already raised keep their printed copy.
 - **Documents** opens the files kept against the account.
+- **Changes** shows who changed the account's details and when, with the old value and the new one.
 - **+ Invoice this account** starts a new draft invoice with this account already filled in.
 - The cross at the end removes the account. It asks first, and it cannot be undone.
 
@@ -1226,6 +1227,7 @@ Open the row and click the cross at the end. It asks first, and it cannot be und
 
 ### Good to know
 - **Documents** on an open contact holds files such as a driving licence.
+- **Changes** on an open contact shows who changed the person's details and when, with the old value and the new one.
 - **Cars they have had** on an open contact lists every car the person has had, leased and short hire together, with the dates.
 - There is no import button on this screen. Contacts come in from Dynamics as you work: on a booking, typing in the **Driver** box searches Dynamics, and picking a person who is not here yet adds them to Contacts as an employed driver for that client. The same happens when a Dynamics driver is picked on a movement or a driver onboarding case.
 - If **Dynamics contact ID** is filled in, an **Open in Dynamics** link appears beside it on the form.
@@ -1284,6 +1286,7 @@ Open the row and click the cross at the end. It asks first, and it cannot be und
 
 ### Good to know
 - **Documents** on an open vehicle holds its files.
+- **Changes** on an open lease vehicle shows who changed its details and when, with the old value and the new one. Short-hire cars do not have it.
 - The opened-out card has three blocks: **Vehicle**, **Contract** and **Deal economics**. **Total rental** is the finance rental plus the service rental. **Total profit** is commissions + set up fee + (management fee × term) + other revenue − costs.
 - The **Renewal** date on a row turns orange when it is within the next 90 days.
 - The tiles at the top show **Active fleet**, **Renewals ≤90 days**, **Contract hire** and **Electric / PHEV**. **Active fleet** counts lease vehicles and cars out on short hire together, and says how many of each underneath.
@@ -1373,6 +1376,7 @@ There is no stage bar and no **Edit all fields** on this record: to change anyth
 - A raised PO and a mileage reading cannot be edited or deleted here. For a wrong PO, cancel it and raise another.
 - A driver history entry can be corrected or removed, never deleted, and every change is kept with a name against it.
 - A car on short hire has no Driver history tab: its bookings are its history.
+- **Changes** at the foot of the record, beside **Documents**, shows who changed the vehicle's details and when, with the old value and the new one. A car on short hire has no **Changes** button.
 - A vehicle that has been extended or amended cannot be removed from the Vehicles list: its agreements are kept.
 - If a PO does not open to print, allow pop-ups.
 
@@ -1464,6 +1468,51 @@ Documents belong to the record they were added on. A file added on a vehicle doe
 - A file cannot be moved or copied to another record from this window.
 - An empty list says **No documents yet**.
 
+## changes | Changes: who changed what on a record
+needs: accounts, contacts, vehicles, fleet, orders
+views: accounts, contacts, vehicles, fleet, orders
+about: The Changes button on a lease vehicle, an account, a contact or a lease order: who changed which box, when, the old value and the new one, and why some changes are signed Orbis.
+
+A log is kept of every change made to a lease vehicle, an account (a client, supplier, funder or dealer), a contact and a lease order. The **Changes** button shows that log for one record, in plain words. It only shows: nothing can be edited or removed there.
+
+### Open it
+1. Find the record. **Changes** sits straight after **Documents**: on the opened-out row of an account, a contact or a lease vehicle, at the foot of the full vehicle record, at the foot of a saved order, and at the foot of the client overview.
+2. Click **Changes**. A window opens with the record's name in its title and **Who changed what, and when** under it.
+3. Click **Close** when done.
+
+### Read it
+- The first line answers the usual question: who changed the record last, on what date and at what time, and how many changes have been logged.
+- Under it the changes run newest first, grouped by day: **Today**, **Yesterday**, then dates.
+- Each entry starts with the time and the name of the person who made the change.
+- Under the name is one line for each box that changed: the box's name as it reads on the form, the old value, an arrow, then the new value in bold. An empty value reads **blank**.
+- Clients, funders, dealers and drivers are shown by name. Dates are day, month, year. Money is in pounds.
+- A record made since the log began has a first entry saying it was added.
+
+### Entries with a tag beside the name
+Some changes are not typed into the record itself. The system makes them because something else changed, and says so with a small tag beside the name:
+- **through the agreement**: an agreement was extended, amended or corrected on the **Agreement** tab, and the vehicle's lease figures followed. The name is the person who changed the agreement.
+- **through the driver history**: the driver was changed on the **Driver history** tab, and the vehicle's driver followed.
+- **kept in step with another change**: the same idea, for anything else.
+- **a change dated ahead came into effect**: an extension, an amend or a change of driver was entered with a date in the future, and that day has come. Nobody pressed anything on the day, so the entry is signed Orbis and not a person.
+
+### Other names an entry can carry
+- **Changed in the database**: the change was made directly in the database, not through a screen.
+- Automation: a background job made the change.
+- **Not recorded**: the log has no name for that change.
+
+### Why does it say nothing has changed?
+The log for vehicles, accounts, contacts and orders began on 18/12/2026. Changes made before then were not recorded, so a record nobody has changed since says that nothing has changed since the log began. The note at the foot of the window gives the same date.
+
+### Good to know
+- Short-hire cars have no **Changes** button. Their details come from the booking, so look at the booking.
+- A lease vehicle's agreements and drivers also keep their own fuller history, entry by entry, on the **Agreement** and **Driver history** tabs. **Changes** shows what happened to the vehicle's own boxes.
+- Only boxes whose value really changed are listed.
+- A change to an account's billing set-up reads as a list of the parts that changed, such as purchase orders or management fee, without the figures.
+- A tick on a stage checklist reads as the checklist being updated, without saying which line.
+- A very long log shows the latest 300 entries and says so at the foot.
+- Bookings, movements, fines, claims, invoices, quotes and purchase orders are not in this log.
+- Nobody can edit or empty the log from the screens.
+
 ## orders-and-quotes | Orders and quotes
 needs: orders
 views: orders
@@ -1508,6 +1557,7 @@ about: How to add a lease order, add or read in a funder quote, print the Covase
 - **Delete** removes a quote for good; the accepted quote cannot be deleted.
 - Fields you leave out start left out on the next worksheet read on that computer.
 - Choosing Lost in the order's **Stage** box does not ask for a reason — move the card on the board to record one.
+- **Changes** at the foot of a saved order shows who changed the order and when, with the old value and the new one. A new order has no **Changes** button until it has been saved.
 - What a funder's worksheet wording means is set under **Funder rules** (in Settings, or on the CRM dashboard).
 
 ## lease-fleet | Lease fleet
@@ -1609,6 +1659,7 @@ The top shows **On fleet**, **On order**, **Monthly rentals**, **Open orders**, 
 - The mileage panel stays empty until mileage readings have been added on vehicle records.
 - The overview lists the first 40 contacts and the latest 30 short hires, movements, fines and claims; the number in brackets is the total.
 - A contact or vehicle only shows in the overview when it is linked to that account.
+- **Changes** at the foot of the overview shows who changed the account's details and when.
 
 ## choice-lists | Choice lists
 needs: choice-lists
