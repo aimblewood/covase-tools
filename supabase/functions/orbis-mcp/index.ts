@@ -52,7 +52,10 @@ export const TABLES: Record<string, { needs: string[]; about: string }> = {
   covase_claims: { needs: ["claims"], about: "Accident claims (imported from FMG). claim_reference, company_name, driver_name, vehicle_reg, incident_date, incident_type, fault_type, repair_status, estimated_completion_date, total_net_costs." },
   covase_accounts: { needs: ["accounts"], about: "Client and supplier companies. company_name, type, status, contact_name, contact_email, contact_phone, account_manager, payment_terms, payment_method, notes." },
   covase_contacts: { needs: ["contacts"], about: "People, mostly drivers. first_name, last_name, preferred_name, account_id → covase_accounts.id, email, mobile, contact_type, employee_status, job_description, driver_grade." },
-  covase_vehicles: { needs: ["vehicles", "fleet"], about: "Lease fleet vehicles. registration, make, model, derivative, fuel, lease_stage, status, account and driver links, milestone dates." },
+  covase_vehicles: { needs: ["vehicles", "fleet"], about: "Every vehicle: leased cars and short-hire cars. origin (supplied = leased, the usual; adopted = a leased car taken on from another funder; hired = a short-hire car whose row only echoes its booking, so leave those out when asked about the lease fleet), registration (TBC… = not registered yet), manufacturer, model, derivative, fuel_type, status (active, ordered, returned…), lease_stage, account_id → covase_accounts.id, driver_id → covase_contacts.id (today's driver only: for a past date use orbis_who_had), delivery_date, renewal_date, de_hire_date." },
+  covase_driver_history: { needs: ["vehicles", "fleet", "fines", "claims"], about: "Who had which car, from and to: one row per stretch, leased cars' driver history and short-hire bookings together. kind (allocation = a leased car's driver-history entry, hire = a short-hire booking), reg, driver_name (empty with no_driver_reason = nobody had it, e.g. a pool car), contact_id, client_name, account_id, from_date, to_date (empty = still has it), job_ref and supplier (short hires), start_reason, end_reason, start_mileage, end_mileage. For 'who had X on a date' use orbis_who_had instead." },
+  covase_agreements: { needs: ["vehicles", "fleet"], about: "A lease car's agreement (its terms), one row per agreement. vehicle_id → covase_vehicles.id, account_id (client) and funder_id → covase_accounts.id, kind (new, adopted, extension, amend), follows_id (the agreement before it), funder_ref, funding_method, contract_type, term_months, annual_mileage, contract_mileage, payment_profile, finance_rental, service_rental, excess_mileage_ppm, management_fee, start_date, end_date (the due end = the renewal date), ended_on and end_reason (set when it was extended, amended or the car went back). Always filter removed_at is null. In force today = started, and ended_on empty or not yet reached." },
+  covase_audit: { needs: ["vehicles", "fleet", "accounts", "contacts", "orders"], about: "The change log: who changed what, and when. Kept since 18/12/2026 for lease vehicles, accounts, contacts and orders, and for driver-history entries and agreements since they began. table_name (covase_vehicles, covase_accounts, covase_contacts, covase_orders, covase_assignments = driver-history entries, covase_agreements), record_id, job_ref (what the record was called: registration, company, person or order number), action (insert, update, delete), changed_at, actor (the person; 'Orbis' = a change dated ahead taking effect), how (direct = that person changed this record; follow_on = Orbis changed it because of another change; on_the_day), diff ({column: {old, new}}). Select those columns, never snapshot; order changed_at.desc. Only lines about kinds of record this login can open are returned." },
   covase_supplier_replies: { needs: ["supplier-replies"], about: "Supplier emails read into the review queue. hire_id or movement_id, from_address, subject, outcome, status (needs_review, applied, dismissed, unmatched…), vehicle_reg, received_at, summary." },
   covase_onboarding_cases: { needs: ["onboarding"], about: "Driver onboarding cases. case_ref CVN-nnnn; client_name, first_name, last_name, start_date, vehicle_route, status ('done' when finished), source." },
   covase_onboarding_steps: { needs: ["onboarding"], about: "Steps of an onboarding case. case_id, key, label, kind, status, done_at." },
@@ -65,10 +68,19 @@ export const TABLES: Record<string, { needs: string[]; about: string }> = {
   covase_sales_invoice_lines: { needs: ["outgoing", "hires-recharge"], about: "Lines of client invoices. invoice_id, description, amount (net), line_type, hire_id, movement_id, period_from, period_to, days, day_rate. A job counts as billed when it has a line on an invoice that is not void and not a credit note." },
   covase_patch_notes: { needs: ["everyone"], about: "Updates: what has changed in Orbis, for staff. live_at, type, area, title, summary, points. Always filter deleted_at is null." },
 };
+// The change log holds lines about several kinds of record. A login reads only the lines about
+// records whose screen it has: the filter below is added to every read of covase_audit.
+export const AUDIT_OF: Record<string, string[]> = {
+  covase_vehicles: ["vehicles", "fleet"], covase_assignments: ["vehicles", "fleet"], covase_agreements: ["vehicles", "fleet"],
+  covase_accounts: ["accounts"], covase_contacts: ["contacts"], covase_orders: ["orders"],
+};
+export const auditTables = (p: Profile) => Object.keys(AUDIT_OF).filter((t) => AUDIT_OF[t].some((k) => canSee(p, k)));
 export const tablesFor = (p: Profile) => Object.keys(TABLES).filter((t) => TABLES[t].needs.some((k) => canSee(p, k)));
 
 const INSTRUCTIONS = `Orbis by Covase is the internal system of Covase Ltd, a UK fleet-management company: short-term hire cars for client companies' drivers, vehicle movements, accident claims, fines, driver onboarding, leasing and invoicing. This connector is READ-ONLY and reads as the signed-in member of staff.
 - Start with orbis_today for "what's happening / what needs doing", and orbis_find for a job number (CVB-0123 booking, CVM-0045 movement), a registration or a name. Use query_records / count_records for anything else; describe_table shows a table's real columns.
+- "Who had this car on a date", "who was driving", "what cars has this driver had": orbis_who_had. It reads the leased cars' driver history and the short-hire bookings together. If it says nobody is recorded, say exactly that: never fall back to today's driver.
+- A lease car's terms (funder, term, mileage, rentals, when it ends) are in covase_agreements. "Who changed this, and when" is in covase_audit, the change log.
 - Never guess figures, names or references: look them up. If two records match, say so and ask which.
 - Registrations are stored upper-case with no spaces. Dates are ISO in the data; write them DD/MM/YYYY for people. Money is in pounds.
 - "On hire" = hire_status active. Always quote the job reference when you mention a booking or movement.
@@ -94,6 +106,13 @@ export function toolList(p: Profile) {
   const tables = tablesFor(p);
   const tableProp = { type: "string", enum: tables };
   const notes = tables.map((t) => `- ${t}: ${TABLES[t].about}`).join("\n");
+  const whoHadTool = !tables.includes("covase_driver_history") ? [] : [{
+    name: "orbis_who_had",
+    title: "Who had a car",
+    description: "Who had a vehicle on a given day, or which cars a driver has had. Reads the leased cars' driver history and the short-hire bookings together. Give a registration (and a date; today if left out) for who had it that day plus the car's whole history. Or give a driver's name for the cars they have had. When nothing is recorded it says so.",
+    inputSchema: { type: "object", properties: { registration: { type: "string", description: "The vehicle's registration." }, date: { type: "string", description: "The day, as YYYY-MM-DD. Default today (UK)." }, driver: { type: "string", description: "A driver's name, instead of a registration." } }, additionalProperties: false },
+    annotations: { title: "Who had a car", ...RO },
+  }];
   return [
     {
       name: "orbis_today",
@@ -109,6 +128,7 @@ export function toolList(p: Profile) {
       inputSchema: { type: "object", properties: { query: { type: "string", description: "A job number, registration, driver or client name." } }, required: ["query"], additionalProperties: false },
       annotations: { title: "Find a job in Orbis", ...RO },
     },
+    ...whoHadTool,
     {
       name: "query_records",
       title: "Read Orbis records",
@@ -241,25 +261,64 @@ export async function find(c: Ctx, inp: any) {
   return JSON.stringify(out);
 }
 
+// Who had a car on a day (default today), or the cars a driver has had. One read of the who-had-it list.
+export async function whoHad(c: Ctx, inp: any, now = Date.now()) {
+  if (!openOk(c, "covase_driver_history")) return "Error: this login doesn't include that part of Orbis. An admin can switch it on in Users.";
+  const cols = "kind,reg,driver_name,no_driver_reason,client_name,from_date,to_date,job_ref,supplier,start_reason,end_reason";
+  const reg = String(inp?.registration || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+  const dateIn = String(inp?.date || "").trim();
+  // A real calendar day only (31 February would otherwise roll over into March).
+  const realDay = (d: string) => { const t = Date.parse(d + "T12:00:00Z"); return !isNaN(t) && new Date(t).toISOString().slice(0, 10) === d; };
+  if (dateIn && (!/^\d{4}-\d{2}-\d{2}$/.test(dateIn) || !realDay(dateIn))) return "Error: give the date as YYYY-MM-DD.";
+  const day = dateIn || londonDay(now);
+  const who = (r: any) => r.driver_name || "nobody (" + String(r.no_driver_reason || "no reason given").toLowerCase() + ")";
+  const what = (r: any) => (r.client_name ? ", " + r.client_name : "") + (r.kind === "hire" ? ", short hire" + (r.job_ref ? " " + r.job_ref : "") + (r.supplier ? " from " + r.supplier : "") : ", leased car") + ", from " + r.from_date + " to " + (r.to_date || "now");
+  if (reg) {
+    const rows: any[] = await (await rest(c, `covase_driver_history?select=${cols}&reg=eq.${reg}&order=from_date.desc&limit=100`)).json();
+    const on = rows.filter((r) => r.from_date && r.from_date <= day && (!r.to_date || r.to_date >= day));
+    const answer = !rows.length ? `Nothing is recorded in Orbis for ${reg}. A short-hire car is recorded from its booking, a leased car once its driver history has been started. Do not assume a driver.`
+      : !on.length ? `Nobody is recorded with ${reg} on ${day}. Do not assume a driver.`
+      : on.length === 1 ? `On ${day}, ${reg} was with ${who(on[0])}${what(on[0])}.`
+      : `${on.length} entries cover ${day} for ${reg} (${on.map(who).join(" and ")}). Say so and do not pick one.`;
+    return JSON.stringify({ registration: reg, date: day, answer, on_that_day: on, history: rows });
+  }
+  // Letters, digits, spaces, hyphens and apostrophes only, as in orbis_find.
+  const name = String(inp?.driver || "").slice(0, 80).replace(/[^\p{L}\p{N} '\-]/gu, " ").replace(/\s+/g, " ").trim();
+  if (name.length < 2) return "Error: give a registration, or a driver's name of at least two characters.";
+  const rows: any[] = await (await rest(c, `covase_driver_history?select=${cols}&driver_name=ilike.${encodeURIComponent("*" + name + "*")}&order=from_date.desc&limit=100`)).json();
+  // One person = one name at one client. The same name at two clients is treated as two people: ask, never merge.
+  const people = new Map<string, string>();
+  for (const r of rows) people.set((String(r.driver_name) + "|" + String(r.client_name || "")).toLowerCase(), r.driver_name + (r.client_name ? " (" + r.client_name + ")" : ""));
+  const answer = !rows.length ? `No car is recorded in Orbis for a driver called ${name}.`
+    : people.size > 1 ? `${people.size} drivers match ${name}: ${[...people.values()].join(", ")}. Say so and ask which one is meant.`
+    : `${rows[0].driver_name} has had ${rows.length} car${rows.length === 1 ? "" : "s or spells with a car"}${rows.some((r) => !r.to_date) ? ", one of them still with them" : ""}.`;
+  return JSON.stringify({ driver: name, answer, cars: rows });
+}
+
+// Extra filters a table always carries, whatever Claude asked for (PostgREST ANDs them with the rest).
+const forced = (c: Ctx, table: string) => table === "covase_audit" ? `&table_name=in.(${auditTables(c.profile).join(",")})` : "";
+
 export async function runTool(name: string, inp: any, c: Ctx): Promise<string> {
   if (name === "orbis_today") return await today(c, inp);
   if (name === "orbis_find") return await find(c, inp);
+  if (name === "orbis_who_had") return await whoHad(c, inp);
   const table = String(inp?.table || "");
   if (!TABLES[table]) return "Error: that table isn't available.";
   if (!openOk(c, table)) return "Error: this login doesn't include that part of Orbis. An admin can switch it on in Users.";
+  const must = forced(c, table);
   if (name === "describe_table") {
-    const rows = await (await rest(c, `${table}?select=*&limit=1`)).json();
+    const rows = await (await rest(c, `${table}?select=*&limit=1${must}`)).json();
     return rows.length ? JSON.stringify({ columns: Object.keys(rows[0]), example: rows[0] }).slice(0, 12000) : "Table is empty (or you can't see any rows).";
   }
   if (name === "count_records") {
-    const r = await rest(c, `${table}?${buildQuery(inp, true)}`, { Prefer: "count=exact" });
+    const r = await rest(c, `${table}?${buildQuery(inp, true)}${must}`, { Prefer: "count=exact" });
     await r.text();
     return "count: " + ((r.headers.get("content-range") || "").split("/")[1] || "unknown");
   }
   if (name === "query_records") {
     // No embedded resources: they could reach tables outside the list above.
     if (/[()]/.test(String(inp.select || ""))) return "Error: select plain columns only (no embedded tables); query the other table separately.";
-    const rows = await (await rest(c, `${table}?${buildQuery(inp)}`)).json();
+    const rows = await (await rest(c, `${table}?${buildQuery(inp)}${must}`)).json();
     const lim = Math.max(1, Math.min(200, Number(inp.limit) || 50));
     let out = JSON.stringify(rows);
     if (out.length > 60000) out = out.slice(0, 60000) + "…(cut: select fewer columns or filter more)";
@@ -281,7 +340,7 @@ export async function rpc(msg: any, c: Ctx): Promise<any> {
       return ok({
         protocolVersion: VERSIONS.includes(want) ? want : VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "orbis-by-covase", title: "Orbis by Covase", version: "1.0.0" },
+        serverInfo: { name: "orbis-by-covase", title: "Orbis by Covase", version: "1.1.0" },
         instructions: INSTRUCTIONS,
       });
     }
