@@ -14,6 +14,9 @@
 // service key after the key/profile checks (members see all staff data anyway); the
 // table list below and the no-embedding rule keep it to the same tables. Every tool
 // is a GET — nothing here can change data. Needs Edge Function secret ANTHROPIC_API_KEY.
+// Test data (the made-up fleet): on the web the database hides it unless the login has
+// switched it on. The service key is not subject to those rules, so on the Siri path
+// hideTest() below filters it out of the tables that carry the mark or hang off a vehicle.
 import Anthropic from "npm:@anthropic-ai/sdk";
 import { guideIndex, hiddenTitles, howToText, pickTopics, topicsForView, type GuideTopic, type Profile } from "./help.ts";
 
@@ -73,7 +76,10 @@ const TABLES: Record<string, string> = {
   covase_claims: "Accident claims (FMG is the system of record; imported). claim_reference, company_name, driver_name, vehicle_reg, vehicle_make, vehicle_model, incident_date, reported_date, incident_type, incident_category, fault_type, repair_status, repairs_supplier, booking_in_date, estimated_completion_date, actual_completion_date, vehicle_off_road_days, total_net_costs, client_net_total, ulr_status.",
   covase_accounts: "Client and supplier companies (CRM). company_name, type, status, contact_name, contact_email, contact_phone, account_manager, address (free text), payment_terms, booking_email, dynamics_id, notes.",
   covase_contacts: "People — mostly drivers (CRM). first_name, last_name, preferred_name, account_id → covase_accounts.id, employee_number, email, mobile, address (free text), contact_type, employee_status, job_description, driver_grade, notes.",
-  covase_vehicles: "Lease/fleet vehicles. registration (NULL or TBC… = not registered yet), make, model, derivative, fuel, lease_stage, account/driver links, milestone dates, finance figures.",
+  covase_vehicles: "Every vehicle: leased cars and short-hire cars. origin (supplied = leased, the usual; adopted = a leased car taken on from another funder; hired = a short-hire car whose row only echoes its booking — leave those out when asked about the lease fleet), registration (NULL or TBC… = not registered yet), manufacturer, model, derivative, fuel_type, status (active, ordered, returned…), lease_stage, account_id → covase_accounts.id, driver_id → covase_contacts.id (TODAY's driver only — for a past date read covase_driver_history), delivery_date, renewal_date, de_hire_date, finance figures.",
+  covase_driver_history: "Who had which car, from and to: one row per stretch, leased cars' driver history and short-hire bookings together. kind (allocation = a leased car's driver-history entry, hire = a short-hire booking), reg, driver_name (NULL with no_driver_reason = nobody had it, e.g. a pool car), contact_id, client_name, account_id, from_date, to_date (NULL = still has it), job_ref and supplier (short hires), start_reason, end_reason, start_mileage, end_mileage.",
+  covase_agreements: "A lease car's agreement (its terms), one row per agreement. vehicle_id → covase_vehicles.id, account_id (client) and funder_id → covase_accounts.id, kind (new, adopted, extension, amend), follows_id (the agreement before it), funder_ref, funding_method, contract_type, term_months, annual_mileage, contract_mileage, payment_profile, finance_rental, service_rental, excess_mileage_ppm, management_fee, start_date, end_date (the due end = the renewal date), ended_on and end_reason (set when it was extended, amended or the car went back). Always filter removed_at is null. In force today = started, and ended_on NULL or not yet reached.",
+  covase_audit: "The change log: who changed what, and when. Kept since 18/12/2026 for lease vehicles, accounts, contacts and orders, and for driver-history entries and agreements since they began. table_name (covase_vehicles, covase_accounts, covase_contacts, covase_orders, covase_assignments = driver-history entries, covase_agreements), record_id, job_ref (what the record was called: registration, company, person or order number), action (insert, update, delete), changed_at, actor (the person; 'Orbis' = a change dated ahead taking effect), how (direct = that person changed this record; follow_on = Covase Tools changed it because of another change; on_the_day), diff ({column: {old, new}}). Select those columns, never snapshot; order changed_at.desc.",
   covase_supplier_replies: "Emails from suppliers read by the reply agents (Action Inbox). hire_id or movement_id, from_address, subject, outcome (confirmed/declined/needs_info/offhire_confirmed/acknowledgement…), status (needs_review/applied/dismissed/unmatched/resourced…), vehicle_reg, reservation_number, price, received_at, summary.",
   covase_onboarding_cases: "Driver onboarding cases. case_ref CVN-nnnn; client_name, account_id, first_name, last_name, preferred_name, email, mobile, case_type, basis, start_date, vehicle_route (short hire / existing fleet vehicle / new lease / undecided), vehicle_type, status ('done' when finished), source ('client_portal' if the client requested it), hire_id, notes.",
   covase_onboarding_steps: "Steps of an onboarding case. case_id → covase_onboarding_cases.id, key, label, kind (auto/browser/manual/driver), status (todo/ready/in_progress/done/skipped…), sort order, done_at, done_by.",
@@ -99,7 +105,9 @@ How to work
 - Text matching: use op "ilike" with *wildcards* (e.g. "*stihl*") for names and companies. Registrations are stored upper-case without spaces (e.g. "AB12CDE") — strip spaces and upper-case before filtering.
 - Dates are ISO (YYYY-MM-DD) in the data; write them for people as DD/MM/YYYY. Money in £ with two decimals. UK English.
 - "On hire" / "out on hire" = hire_status active (or booked with start_date today or earlier). Days on hire = elapsed days so far. Profit on a hire = upsell_per_day × days on hire (cost_per_day is what the supplier charges; rft_per_day is road-fund/extra per day).
-- Dynamics 365 is the older system of record for drivers, vehicles and clients. Use dynamics_vehicle_lookup when asked who drives a vehicle, its lease/funder details, or when a reg isn't in Covase Tools.
+- Who has, had or was driving a car ("who had AB12 CDE on 3 November?", "what cars has Tom had?"): read covase_driver_history. For a day D filter reg eq the registration and from_date lte D, with or "to_date.is.null,to_date.gte.D"; no date given means today. For a driver, filter driver_name ilike. Say whether it was a leased car or a short hire (with its CVB reference). If the car has rows but none covers the day, say nobody is recorded for that day; if two rows cover it, say so and don't pick. Never give today's driver for a past date.
+- Dynamics 365 is the older system of record for drivers, vehicles and clients, and most leased cars are not in the driver history yet. When covase_driver_history has no rows at all for a car, say Covase Tools has nothing recorded for it, then use dynamics_vehicle_lookup and give Dynamics' current driver, saying plainly that it is today's driver from Dynamics and not a dated record. Also use dynamics_vehicle_lookup for lease/funder details of a car with no agreement in Covase Tools, or when a reg isn't in Covase Tools.
+- A lease car's terms (funder, term, mileage, rentals, when it ends, extensions and amends) are in covase_agreements: find the vehicle's id in covase_vehicles first. "Who changed this, and when?" is in covase_audit (the change log): find the record's id, then filter table_name and record_id, newest first, and give the person, the date and old → new in plain words.
 - Job references: hires CVB-nnnn, movements CVM-nnnn, onboarding cases CVN-nnnn, lease orders CVO-nnnn. Always include the reference when you mention a record — staff can tap it to open the record.
 
 Helping people use Covase Tools
@@ -207,7 +215,24 @@ function buildQuery(inp: any, forCount = false): string {
   return p.toString();
 }
 
-async function runTool(name: string, inp: any, h: Record<string, string>): Promise<string> {
+// Siri reads with the service key, which the database's "hide test data" rules do not apply to.
+// So for a spoken answer the made-up test fleet is filtered out here: by its mark where the table
+// carries one, by its vehicles where the rows hang off a vehicle. Not covered: quotes, purchase
+// orders and mileage readings of test cars.
+const TEST_MARK = ["covase_accounts", "covase_contacts", "covase_vehicles", "covase_orders", "covase_audit"];
+const TEST_BY_VEHICLE = ["covase_driver_history", "covase_agreements"];
+async function hideTest(table: string, h: Record<string, string>): Promise<string> {
+  if (TEST_MARK.includes(table)) return "&is_test=is.false";
+  if (!TEST_BY_VEHICLE.includes(table)) return "";
+  const r = await fetch(`${SB_URL}/rest/v1/covase_vehicles?is_test=is.true&select=id&limit=2000`, { headers: h });
+  if (!r.ok) throw new Error("couldn't check for test data, so nothing was read");
+  const ids: string[] = (await r.json()).map((v: any) => String(v.id));
+  // Fail closed: an id that can't go in the filter as it stands, or more than fit in one address.
+  if (ids.length > 400 || ids.some((id) => !/^[A-Za-z0-9_-]+$/.test(id))) throw new Error("couldn't filter out test data, so nothing was read");
+  return ids.length ? `&and=(or(vehicle_id.is.null,vehicle_id.not.in.(${ids.join(",")})))` : "";
+}
+
+async function runTool(name: string, inp: any, h: Record<string, string>, svc = false): Promise<string> {
   if (name === "dynamics_vehicle_lookup") {
     const r = await fetch(VEHICLE_HOOK + "?q=" + encodeURIComponent(String(inp.query || "")));
     const t = await r.text();
@@ -215,14 +240,15 @@ async function runTool(name: string, inp: any, h: Record<string, string>): Promi
   }
   const table = String(inp.table || "");
   if (!TABLES[table]) return "Error: that table isn't available.";
+  const must = svc ? await hideTest(table, h) : "";
   if (name === "describe_table") {
-    const r = await fetch(`${SB_URL}/rest/v1/${table}?select=*&limit=1`, { headers: h });
+    const r = await fetch(`${SB_URL}/rest/v1/${table}?select=*&limit=1${must}`, { headers: h });
     if (!r.ok) return "Error: " + (await r.text()).slice(0, 300);
     const rows = await r.json();
     return rows.length ? JSON.stringify({ columns: Object.keys(rows[0]), example: rows[0] }).slice(0, 12000) : "Table is empty (or you can't see any rows).";
   }
   if (name === "count_records") {
-    const r = await fetch(`${SB_URL}/rest/v1/${table}?${buildQuery(inp, true)}`, { headers: { ...h, Prefer: "count=exact" } });
+    const r = await fetch(`${SB_URL}/rest/v1/${table}?${buildQuery(inp, true)}${must}`, { headers: { ...h, Prefer: "count=exact" } });
     if (!r.ok) return "Error: " + (await r.text()).slice(0, 300);
     const cr = r.headers.get("content-range") || "";
     return "count: " + (cr.split("/")[1] || "unknown");
@@ -231,7 +257,7 @@ async function runTool(name: string, inp: any, h: Record<string, string>): Promi
     // No embedded resources: they could reach tables outside the list above.
     if (/[()]/.test(String(inp.select || ""))) return "Error: select plain columns only (no embedded tables); query the other table separately.";
     const q = buildQuery(inp);
-    const r = await fetch(`${SB_URL}/rest/v1/${table}?${q}`, { headers: h });
+    const r = await fetch(`${SB_URL}/rest/v1/${table}?${q}${must}`, { headers: h });
     if (!r.ok) return "Error: " + (await r.text()).slice(0, 300);
     const rows = await r.json();
     const lim = Math.max(1, Math.min(200, Number(inp.limit) || 50));
@@ -376,7 +402,7 @@ Deno.serve(async (req) => {
       const results = await Promise.all(calls.map(async (c: any) => {
         used.push(c.name);
         let out: string;
-        try { out = c.name === "how_to" ? await howTo(c.input?.topics) : await runTool(c.name, c.input || {}, dataH); } catch (e) { out = "Error: " + String((e as Error)?.message || e).slice(0, 200); }
+        try { out = c.name === "how_to" ? await howTo(c.input?.topics) : await runTool(c.name, c.input || {}, dataH, voice); } catch (e) { out = "Error: " + String((e as Error)?.message || e).slice(0, 200); }
         return { type: "tool_result", tool_use_id: c.id, content: out, ...(out.startsWith("Error") ? { is_error: true } : {}) };
       }));
       messages.push({ role: "user", content: results });

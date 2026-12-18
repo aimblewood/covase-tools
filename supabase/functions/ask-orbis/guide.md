@@ -83,6 +83,11 @@ Ask is the assistant built into Covase Tools. It can look things up in the syste
 2. Onboarding (CVN-) and order (CVO-) references open the **Driver onboarding** or **Orders** screen; find the reference there yourself.
 3. When an answer names a screen to go to, the name is a link too: tap it to open that screen. It is plain text if your login does not have that screen.
 
+### Who had a car, agreements and changes
+- Ask who had a car on a given day, for example "who had AB12 CDE on 3 November?", or which cars a driver has had. A leased car is answered from its **Driver history**, a short-hire car from its bookings. If nothing is recorded for that day, Ask says so and does not guess.
+- Ask what a lease car's agreement says: who funds it, the term, the mileage, the rentals and when it ends.
+- Ask who changed a lease vehicle, an account, a contact or an order, and when. Changes are kept from 18/12/2026.
+
 ### Rate an answer
 Under each answer press thumbs-up (**Helpful**) or thumbs-down (**Wrong or unhelpful**); press it again to take it back. After a thumbs-down, say what was wrong in your next message so it can be improved.
 
@@ -2056,6 +2061,7 @@ Removal takes every test record out for everyone, including anything a colleague
 - Test registrations have a Q among their last three letters and test email addresses end in .example, so a test record can be told apart even without its tag.
 - Before any test fleet has been added, people who are not admins do not see the **Test data** card at all.
 - After someone adds, removes, shows or hides test data, other people's open screens catch up when they refresh.
+- Ask in its panel, and Claude when it is connected, follow your login: they read test data only while you have it showing. Ask by voice through Siri always leaves the test clients, people, vehicles, orders, agreements and driver histories out.
 
 ## customise-look | Customise look
 needs: customise
@@ -2144,12 +2150,20 @@ If the page warns that the request does not come from Claude, press **Don't allo
 ### What Claude can read
 - Today's picture: cars on hire, deliveries, collections and movements coming up, bookings not yet confirmed, replies waiting, new fines and invoices waiting.
 - Bookings, movements, fines, claims, accounts, contacts, vehicles and invoices, but only the ones whose screens are ticked for your login in Users.
+- Who had a car on a given day, and which cars a driver has had: leased cars from their driver history, short hires from their bookings. This needs Vehicles, Lease fleet, Fines or Claims ticked. If nothing is recorded for the day, Claude is told so and should say so.
+- A lease car's agreement (funder, term, mileage, rentals, when it ends), with Vehicles or Lease fleet ticked.
+- Who changed a record and when, for the kinds of record your login can open: lease vehicles with Vehicles or Lease fleet, and accounts, contacts and orders each with their own screen.
 - It never sees other people's logins, WhatsApp chats or where a connected car is.
 
 ### Good things to ask
 - What is happening in Orbis today?
 - Find CVB-0140, or find a registration or a driver's name.
 - Which invoices are overdue?
+- Who had AB12 CDE on 3 November?
+- When does AB12 CDE's lease end?
+
+### When Orbis gains something new for Claude
+Start a new chat in Claude to pick it up. If Claude still does not offer it, disconnect the connector and connect it again.
 
 ### Disconnect it
 In Claude's connector settings, disconnect or remove the connector. Nothing in Orbis needs changing. Simon can also remove a connection for you.
