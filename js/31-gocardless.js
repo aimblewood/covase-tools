@@ -12,14 +12,19 @@
 //  • What happened is kept on the invoice in external_refs.gocardless
 //    {payment_id, status, charge_date, amount (pence), history[…]} and checked again
 //    (gcSync) when billing figures load, at most every GC_SYNC_MS per computer and only
-//    while a collection is still open: collected → invoice paid, failed → owed again.
+//    while a collection is still open: paid into the bank → invoice paid, failed → owed again.
+//  • Paid means the money has reached the bank (Simon, 21 Dec 2026), not that GoCardless has
+//    collected it: `confirmed` = collected, payout due; `paid_out` + the payout's arrival
+//    date reached = paid. The payout is kept in external_refs.gocardless.payout
+//    {id, reference, arrival_date, amount, status}. A scheduled job makes the same check
+//    with nobody signed in and leaves `jobs:'todo'` for gcCatchUp() to finish here.
 //  • Nothing here ever runs without a person pressing the button — there is no
 //    collect-on-issue without the confirm.
 const GC_LIVE=['pending_customer_approval','pending_submission','submitted','confirmed','paid_out'];
 const GC_OPEN=['pending_customer_approval','pending_submission','submitted','confirmed'];
 const GC_WAITING=['pending_customer_approval','pending_submission','submitted'];
 const GC_COLLECTED=['confirmed','paid_out'];
-const GC_WORDS={pending_customer_approval:'waiting for the customer to approve',pending_submission:'set up',submitted:'with the bank',confirmed:'collected',paid_out:'collected',cancelled:'cancelled',failed:'failed',charged_back:'charged back',customer_approval_denied:'refused by the customer'};
+const GC_WORDS={pending_customer_approval:'waiting for the customer to approve',pending_submission:'set up',submitted:'with the bank',confirmed:'collected, payout due',paid_out:'paid out',cancelled:'cancelled',failed:'failed',charged_back:'charged back',customer_approval_denied:'refused by the customer'};
 const GC_MANDATE_WORDS={pending_customer_approval:'Waiting for the customer',pending_submission:'Being set up',submitted:'Being set up',active:'Active',failed:'Failed',cancelled:'Cancelled',expired:'Expired',consumed:'Used (one-off)',blocked:'Blocked',suspended_by_payer:'Suspended by the customer'};
 const GC_SYNC_MS=15*60*1000;
 let gcState={connected:null,mode:'',creditor:'',problem:'',at:0};
@@ -33,6 +38,10 @@ function gcWants(i){const r=gcRef(i);return gcIsDD(i)&&(i.status==='issued'||i.s
 function gcFailed(i){const r=gcRef(i);return gcWants(i)&&!!r&&!!r.payment_id&&r.status!=='cancelled';}
 // GoCardless is "in use" once a client has been linked or an invoice has been through it — until then nothing nags.
 function gcInUse(){return (typeof allAccounts!=='undefined'?allAccounts||[]:[]).some(a=>a.billing&&a.billing.gocardless)||allSalesInvoices.some(i=>gcRef(i));}
+// Still worth asking GoCardless about: the collection can change, or it has been paid out but the invoice is still owed.
+function gcOpen(i){const r=gcRef(i);if(!r||!r.payment_id)return false;if(GC_OPEN.includes(r.status))return ['issued','sent','paid'].includes(i.status);return r.status==='paid_out'&&(i.status==='issued'||i.status==='sent');}
+// Where the money is once GoCardless has it: '' = not paid out yet, else words about the payout.
+function gcPayoutWords(r){const p=r&&r.payout;if(!r||r.status!=='paid_out')return '';if(!p)return 'GoCardless has paid it out';return (p.status==='bounced'?'the payout to the bank bounced':'payout'+(p.arrival_date?(p.arrival_date<=billToday()?' reached the bank on ':' due in the bank on ')+fmtUK(p.arrival_date):' on its way to the bank'))+(p.reference?' ('+p.reference+')':'');}
 function gcPence(p){return fmtMoney((Number(p)||0)/100);}
 function gcNorm(s){return String(s||'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9 ]+/g,' ').split(/\s+/).filter(w=>w&&!['the','ltd','limited','plc','llp','uk','co','company','and','group'].includes(w));}
 function gcNameMatch(a,b){const x=gcNorm(a),y=gcNorm(b);if(!x.length||!y.length)return false;const sub=(p,q)=>p.every(w=>q.includes(w));return sub(x,y)||sub(y,x);}
@@ -59,7 +68,12 @@ function gcBadge(i){
   if(i.payment_method!=='direct_debit')return '';
   const r=gcRef(i),plain=' <span class="badge badge-sm">DD</span>';
   if(!gcIsDD(i))return plain;
-  if(r&&r.payment_id&&GC_COLLECTED.includes(r.status))return ' <span class="badge badge-sm gc-b ok" title="Collected by GoCardless'+(r.charge_date?' on '+fmtUK(r.charge_date):'')+'">DD collected</span>';
+  if(r&&r.payment_id&&GC_COLLECTED.includes(r.status)){
+    const on=r.charge_date?' on '+fmtUK(r.charge_date):'',po=r.payout;
+    if(i.status==='paid')return ' <span class="badge badge-sm gc-b ok" title="'+esc('Collected by GoCardless'+on+(gcPayoutWords(r)?' — '+gcPayoutWords(r):''))+'">DD paid</span>';
+    if(r.status==='paid_out')return ' <span class="badge badge-sm gc-b go" title="'+esc('Collected by GoCardless'+on+' — '+gcPayoutWords(r))+'">DD payout'+(po&&po.arrival_date?' '+fmtUK(po.arrival_date):'')+'</span>';
+    return ' <span class="badge badge-sm gc-b go" title="Collected by GoCardless'+on+'. Not yet paid into the bank, so the invoice is still awaiting payment.">DD collected</span>';
+  }
   if(r&&r.payment_id&&GC_LIVE.includes(r.status))return ' <span class="badge badge-sm gc-b go" title="GoCardless collection '+esc(GC_WORDS[r.status]||r.status)+'">DD '+(r.charge_date?fmtUK(r.charge_date):'set up')+'</span>';
   if(gcFailed(i))return ' <span class="badge badge-sm gc-b bad" title="'+esc(r.reason||'The GoCardless collection '+(GC_WORDS[r.status]||r.status))+'">DD '+esc(GC_WORDS[r.status]||'failed')+'</span>';
   if(gcWants(i)&&gcInUse())return ' <span class="badge badge-sm gc-b todo" title="Not yet added to GoCardless — nothing will be collected">DD not set up</span>';
@@ -83,7 +97,13 @@ function gcStripHtml(i){
   const who=r.customer_name?' from '+esc(r.customer_name):'';
   if(r.status==='pending_submission'||r.status==='pending_customer_approval')return wrap('go',`<strong>Direct Debit</strong> — GoCardless will collect <strong>${amt}</strong>${who} on <strong>${on}</strong>${r.status==='pending_customer_approval'?' once the customer approves it':''}.${odd}`,btn('Check now','gcCheckNow()')+btn('Cancel collection','gcCancelAsk()'));
   if(r.status==='submitted')return wrap('go',`<strong>Direct Debit</strong> — ${amt}${who} has gone to the bank and will be collected on <strong>${on}</strong>. It is too late to cancel.${odd}`,btn('Check now','gcCheckNow()'));
-  if(GC_COLLECTED.includes(r.status))return wrap(i.status==='paid'?'ok':'todo',`<strong>Direct Debit</strong> — ${amt}${who} collected by GoCardless on ${on}.${i.status==='paid'?'':' The invoice is not marked as paid.'}${odd}`,i.status==='paid'?'':btn('Check now','gcCheckNow()'));
+  if(GC_COLLECTED.includes(r.status)){
+    const got=`<strong>Direct Debit</strong> — ${amt}${who} collected by GoCardless on ${on}`,pw=gcPayoutWords(r);
+    if(i.status==='paid')return wrap('ok',`${got}${pw?'; '+esc(pw):''}.${odd}`,'');
+    if(odd)return wrap('todo',`${got}. The invoice is not marked as paid.${odd}`,btn('Check now','gcCheckNow()'));
+    if(r.status==='paid_out')return wrap(r.payout&&r.payout.status==='bounced'?'bad':'go',`${got}; ${esc(pw)}. ${r.payout&&r.payout.status==='bounced'?'Check it in GoCardless.':'The invoice is marked as paid once the money is in the bank.'}`,btn('Check now','gcCheckNow()'));
+    return wrap('go',`${got}. GoCardless has not paid it into the bank yet, so the invoice is still awaiting payment.`,btn('Check now','gcCheckNow()'));
+  }
   if(i.status==='paid')return '';
   if(r.status==='cancelled')return wrap('todo',`<strong>Direct Debit</strong> — the collection set up for ${on} was cancelled, so nothing will be collected.`,btn('Add to GoCardless','gcAsk()','on'));
   return wrap('bad',`<strong>Direct Debit</strong> — the collection of ${amt} on ${on} ${esc(GC_WORDS[r.status]||r.status)}${r.reason?': '+esc(r.reason):''}.`,btn('Try again','gcAsk()','on'));
@@ -167,7 +187,7 @@ async function gcJobEffects(invId,what){
 }
 async function gcSync(force,ids){
   if(_gcSyncBusy||typeof billLoaded==='undefined'||!billLoaded)return;
-  if(!ids&&!allSalesInvoices.some(i=>{const r=gcRef(i);return r&&r.payment_id&&GC_OPEN.includes(r.status)&&['issued','sent','paid'].includes(i.status);}))return;
+  if(!ids&&!allSalesInvoices.some(gcOpen))return;
   let last=0;try{last=Number(localStorage.getItem('covase_gc_sync')||0);}catch(e){}
   if(!force&&Date.now()-last<GC_SYNC_MS)return;
   _gcSyncBusy=true;try{localStorage.setItem('covase_gc_sync',String(Date.now()));}catch(e){}
@@ -176,17 +196,37 @@ async function gcSync(force,ids){
     if(!ch.length){if(force)toast('GoCardless: nothing has changed');return;}
     await gcBaseLoad();
     for(const c of ch){
-      if(c.paid===true){await gcJobEffects(c.invoice_id,'paid');toast(`Invoice ${c.number} — ${gcPence(c.amount)} collected by Direct Debit, marked as paid`,'success');}
+      if(c.paid===true){await gcJobEffects(c.invoice_id,'paid');toast(`Invoice ${c.number} — ${gcPence(c.amount)} by Direct Debit has reached the bank, marked as paid`,'success');}
       else if(c.paid===false){await gcJobEffects(c.invoice_id,'issued');toast(`Invoice ${c.number} — the Direct Debit ${GC_WORDS[c.to]||c.to}${c.reason?': '+c.reason:''}. It is owed again.`,'error');}
       else if(c.mismatch)toast(`Invoice ${c.number} — GoCardless collected ${gcPence(c.amount)}, which is not the invoice total. Not marked as paid.`,'error');
       else if(!GC_LIVE.includes(c.to))toast(`Invoice ${c.number} — the Direct Debit collection ${GC_WORDS[c.to]||c.to}${c.reason?': '+c.reason:''}`,'error');
-      else if(force)toast(`Invoice ${c.number} — Direct Debit ${GC_WORDS[c.to]||c.to}`);
+      else if(force)toast(`Invoice ${c.number} — Direct Debit ${c.to==='paid_out'?gcPayoutWords({status:'paid_out',payout:c.payout}):GC_WORDS[c.to]||c.to}`);
     }
     await gcBaseLoad();
     if(billEdit&&billEdit.inv&&ch.some(c=>c.invoice_id===billEdit.inv.id))gcRefreshOpen();
     billAfterChange();if(typeof updateBadges==='function')updateBadges();
   }catch(e){if(force)toast(e.message,'error');}
   finally{_gcSyncBusy=false;}
+}
+
+// The scheduled check marks invoices paid (or owed again) with nobody signed in, and leaves `jobs:'todo'`
+// on each: the movements and bookings on those invoices are moved on here, by the first browser to load billing.
+let _gcCatchBusy=false;
+async function gcCatchUp(){
+  if(_gcCatchBusy||typeof billLoaded==='undefined'||!billLoaded)return;
+  const todo=allSalesInvoices.filter(i=>{const r=gcRef(i);return r&&r.jobs==='todo';});if(!todo.length)return;
+  _gcCatchBusy=true;
+  try{
+    for(const i of todo){
+      await gcJobEffects(i.id,i.status==='paid'?'paid':'issued');
+      const cur=await sbReq('covase_sales_invoices?id=eq.'+i.id+'&select=id,external_refs'),row=cur&&cur[0],r=row&&row.external_refs&&row.external_refs.gocardless;
+      if(!r||r.jobs!=='todo')continue;
+      const ref=Object.assign({},r);delete ref.jobs;
+      await sbReq('covase_sales_invoices?id=eq.'+i.id,{method:'PATCH',body:{external_refs:Object.assign({},row.external_refs,{gocardless:ref})},prefer:'return=minimal'});
+      const mine=gcRef(i);if(mine)delete mine.jobs;
+    }
+  }catch(e){console.warn('gocardless catch-up',e);}
+  finally{_gcCatchBusy=false;}
 }
 
 // ── Linking a client to its mandate (Billing set-up → Direct Debit) ──
@@ -237,7 +277,7 @@ async function gcSetupRender(check){
   box.innerHTML=`<div class="form-section-label">Direct Debit (GoCardless)</div>
     <div class="gc-setup-line">${line} <button type="button" class="gc-btn" onclick="gcSetupRender('force')">Check connection</button></div>
     ${s.connected===false?GC_HOWTO:''}
-    <div class="bill-hint" style="margin:6px 0 8px">Link each Direct Debit client to its mandate once. After that an issued Direct Debit invoice can be added to GoCardless in one press, and it marks itself as paid when the money is collected. A client shows here when its account says it pays by Direct Debit.</div>
+    <div class="bill-hint" style="margin:6px 0 8px">Link each Direct Debit client to its mandate once. After that an issued Direct Debit invoice can be added to GoCardless in one press, and it marks itself as paid when GoCardless has paid the money into the bank. A client shows here when its account says it pays by Direct Debit.</div>
     ${dd.length?`<table class="bill-table gc-clients"><thead><tr><th>Client</th><th>Pays by this GoCardless mandate</th><th></th></tr></thead><tbody>${dd.map(a=>{const l=a.billing&&a.billing.gocardless;return `<tr><td><strong>${esc(a.company_name)}</strong><div class="sub">${esc(a.payment_terms||'')}</div></td><td>${l?esc(l.customer_name||'(no name)')+'<div class="sub">'+esc(l.reference||l.mandate_id)+(l.mode==='sandbox'?' · TEST':'')+'</div>':'<span class="gc-none">Not linked — nothing can be collected yet</span>'}</td><td style="text-align:right"><button type="button" class="gc-btn${l?'':' on'}" onclick="gcLinkOpen('${esc(a.id)}')"${s.connected?'':' disabled'}>${l?'Change':'Link a mandate'}</button></td></tr>`;}).join('')}</tbody></table>`:'<div class="bill-hint">No client is set to pay by Direct Debit yet — set “Payment method” on the client’s account.</div>'}`;
 }
 
@@ -254,7 +294,7 @@ function gcNeeds(n){
 
 // ── Hooks into the billing screens (25-billing.js) ──
 const gcBaseLoad=loadBillingData;
-loadBillingData=async function(){const r=await gcBaseLoad.apply(this,arguments);setTimeout(()=>gcSync(false),200);return r;};
+loadBillingData=async function(){const r=await gcBaseLoad.apply(this,arguments);setTimeout(()=>{gcCatchUp();gcSync(false);},200);return r;};
 {const base=billShow;billShow=function(){const r=base.apply(this,arguments);try{gcDecorate();}catch(e){}return r;};}
 {const base=billFoot;billFoot=function(){const r=base.apply(this,arguments);try{gcFootButton();}catch(e){}return r;};}
 {const base=billIssue;billIssue=async function(){const was=billEdit&&billEdit.inv&&billEdit.inv.status;const r=await base.apply(this,arguments);try{const i=billEdit&&billEdit.inv;if(was==='draft'&&i&&i.status==='issued'&&gcWants(i))gcAsk(true);}catch(e){}return r;};}

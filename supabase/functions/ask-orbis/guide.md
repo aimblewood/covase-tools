@@ -856,8 +856,8 @@ Invoices paid by Direct Debit are collected through GoCardless. Everything is do
 3. Once it has gone to the bank it is too late to cancel.
 
 ### Read the strip and the badges
-- The strip under the invoice's header says where the collection stands, from not yet added through to collected, cancelled or failed. **Check now** asks GoCardless for the latest.
-- In the invoice list, **DD** means a Direct Debit invoice. DD with a date means a collection is set up for that day. **DD collected** means the money was taken. **DD not set up** means it is issued but nothing will be collected yet.
+- The strip under the invoice's header says where the collection stands, from not yet added, through collected and paid into the bank, to cancelled or failed. **Check now** asks GoCardless for the latest.
+- In the invoice list, **DD** means a Direct Debit invoice. DD with a date means a collection is set up for that day. **DD collected** means GoCardless has taken the money from the client but has not yet paid it into the bank, so the invoice is still awaiting payment. **DD payout** with a date means GoCardless is paying it into the bank on that day. **DD paid** means the money has reached the bank. **DD not set up** means it is issued but nothing will be collected yet.
 - The chip **Direct Debit to set up** lists issued invoices with no collection running.
 
 ### Deal with a failed collection
@@ -866,15 +866,16 @@ Invoices paid by Direct Debit are collected through GoCardless. Everything is do
 ### Good to know
 - Nothing is collected without someone pressing **Add to GoCardless**.
 - The amount is always the invoice total and the mandate is always the one linked to the invoice's client.
-- Open collections are checked only while someone has Covase Tools open, at most every 15 minutes per computer.
-- When the money is collected and the amount equals the invoice total, the invoice is marked **Paid** on its own, dated the collection day. Its movements move to Paid and its bookings follow.
+- Open collections are checked on their own several times a day, and also while someone has the invoice screens open, at most every 15 minutes per computer.
+- An invoice counts as paid when the money reaches the bank, not when GoCardless collects it. GoCardless pays out a few days after collecting. When its payout has arrived and the amount equals the invoice total, the invoice is marked **Paid** on its own, dated the day the payout arrived, with the payout's reference in its note. Its movements move to Paid and its bookings follow.
+- The payout's reference is the one printed beside the GoCardless payment on the bank statement.
 - If the amount collected differs from the total, the invoice is flagged and not marked paid.
 - If a collection fails or is charged back after the system marked the invoice paid, the invoice goes back to owed. One marked paid by hand is left alone.
 - **Reopen** and **Void** are refused while a collection is set up or with the bank, so the two cannot fall out of step. Cancel the collection first. If the bank already has it, wait for it to finish, then use a credit note.
 - Only an issued invoice set to **Direct Debit** under **How it is paid** can be added.
 - Failed collections and invoices not yet added also show on the Command centre under **Needs someone**.
 - Not possible from here: setting up a new mandate or customer, or adding several invoices in one press.
-- Once a collection has been paid out it is not checked again, so a later charge-back would not show.
+- Once an invoice has been marked paid it is not checked again, so a later charge-back would not show.
 
 ## supplier-invoices | Supplier invoices
 needs: received
