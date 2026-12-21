@@ -880,7 +880,7 @@ Invoices paid by Direct Debit are collected through GoCardless. Everything is do
 ## supplier-invoices | Supplier invoices
 needs: received
 views: received
-about: How to add, check, approve, query and delete a supplier's invoice, see from a bank statement which are paid, and bill or rebill it to a client.
+about: How to add, check, approve, query and delete a supplier's invoice, prepare the payments to suppliers, see from a bank statement which are paid, and bill or rebill it to a client.
 
 The log of invoices Covase receives from suppliers. Open **Supplier invoices** in the sidebar.
 
@@ -954,6 +954,18 @@ The coloured **Next step** note at the top of the window says what this invoice 
 - A bank transfer to a name Orbis does not know is never suggested, even when the amount equals an invoice, so a payment to a person cannot appear by accident.
 - To undo one, open the supplier invoice and press **Not paid after all**.
 - Paying a supplier is still done at the bank. This only records what the bank shows.
+
+### Prepare the payments to suppliers
+- **Payments to make** at the top of the screen lists what is owed to suppliers who are paid by bank transfer, one payment per supplier. Orbis only prepares the list: the money moves when you make the payments at the bank.
+1. Press **Payments to make**. Each supplier has a box with the invoices still to pay: approved, not yet marked as paid, and in pounds. An invoice that is still to check is shown without a tick box; approve it in the list first.
+2. For a supplier whose bank details have been checked, the box shows who to pay, the sort code, the account number, the amount and a reference, each with a **Copy** button for pasting into the bank. The reference is the supplier's invoice number, or the first one and how many more when several invoices are paid together.
+3. Untick any invoice you are not paying this time. The amount and reference follow the ticks.
+4. A supplier with no bank details, or with details that have not been checked with them, cannot be ticked. An admin adds or checks the details with **Add bank details** or the link in the box (see Accounts).
+5. If a supplier is not paid by transfer, choose **Paid by card instead** or **Paid by Direct Debit instead** in their box. They leave the list, and the choice is kept as the payment method on their account.
+6. **Download the list** saves the ticked payments as a spreadsheet file to work from.
+7. Make the payments at the bank, then press the button at the bottom, which says how many payments it will mark as sent to the bank. Those invoices move to the lower part of the window and are not offered again. **Put back** returns one to the list.
+8. An invoice sent to the bank is not yet paid. It shows as paid once a bank statement with the payment on it is dropped on **Bank statement**, which recognises the payment by its reference.
+- Left out of the list, and counted in the small print at the bottom: invoices from suppliers paid by card or Direct Debit, invoices not in pounds, and invoices with no supplier account linked.
 
 ### Rebill it to a client
 1. Open the invoice and press **Rebill to a client…** (offered when the invoice is not matched to a job; otherwise use **Rebill lines to a client by hand**).
@@ -1177,7 +1189,7 @@ Select **Dashboard** for the charts. It follows the search box and status dropdo
 ## accounts | Accounts
 needs: accounts
 views: accounts
-about: How to add, change, find or remove a client, supplier, funder or dealer account, and what each button on an account card does.
+about: How to add, change, find or remove a client, supplier, funder or dealer account, keep a supplier's bank details, and what each button on an account card does.
 
 Accounts holds every company Covase deals with: clients, funders, suppliers and dealers. Open **Accounts** in the sidebar.
 
@@ -1202,6 +1214,15 @@ A new account starts as a Client, Active, BACS, 28 days.
 3. Under **Purchase orders**, press **+ Add a PO**, choose the charge type it is for, type the PO number and, if useful, a note such as the year it covers. One PO per charge type. **Any other charge** is used when a charge type has no PO of its own.
 4. Press **Save fees and POs**. New invoices for that client bring in the fee and the PO for their charge type.
 5. When the client issues a new PO, change the number here.
+
+### Keep a supplier's bank details
+1. Open the account's form (**Edit**). Every account that is not a client has a line headed **Bank details for paying them**, showing the name on the bank account, the sort code, the account number and whether they have been checked with the supplier. A new account has to be saved first.
+2. Only an admin can add or change them: press **Add bank details** or **Edit bank details**. Everyone else can read them.
+3. Type the name on their bank account, the sort code and the account number. If one of the supplier's invoices prints bank details, the window shows them with **Use these** to fill the boxes.
+4. Fill in the reference box only if the supplier wants one fixed reference on every payment. Left empty, each payment quotes their invoice number.
+5. Tick the box saying you have checked the details with the supplier, by phone on a number Covase already had, then press **Save bank details**. Payments can only be prepared for a supplier once this is ticked.
+6. If the name, sort code or account number is changed later, the tick comes off and has to be ticked again after checking the new details. Every change is logged with who made it.
+- The payment method on a supplier's account says how Covase pays them: BACS for a bank transfer, Direct Debit, or Card. Only suppliers paid by bank transfer appear in Payments to make.
 
 ### Set how a client is written in file names
 1. Open the client's account form (**Edit**). A new account has to be saved first.
