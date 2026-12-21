@@ -696,7 +696,7 @@ Every charged check is the same price, set in Billing set-up.
 ## invoices | Invoices
 needs: outgoing, new-invoice
 views: outgoing
-about: How to find, raise, edit, issue, send, mark paid, reopen, void, credit, copy or delete a client invoice, and get its PDF or summary sheet.
+about: How to find, raise, edit, issue, send, mark paid (by hand or from a bank statement), reopen, void, credit or copy a client invoice, and get its PDF or summary sheet.
 
 **Invoices** in the sidebar lists every invoice and credit note Covase raises. Invoices for hires, movements and licence checks normally start in Ready to bill; anything else is raised here by hand.
 
@@ -704,6 +704,18 @@ about: How to find, raise, edit, issue, send, mark paid, reopen, void, credit, c
 1. The chips filter the list: **Open** (not paid or void; the starting view), **Drafts**, **Awaiting payment**, **Overdue**, **Paid**, **Void**, **Everything**. The tiles above total drafts, awaiting payment, overdue and **Raised this month**.
 2. Search matches number, name, customer, description, PO number or charge type. The charge type shows in small print under the description.
 3. Click a row to open it. **Export list** downloads every numbered invoice as a CSV file.
+
+### See which invoices the bank has been paid for
+- **Bank statement** at the top of the screen compares money that has come into the bank with the invoices still awaiting payment. Nothing is marked as paid until you press the button.
+1. In Lloyds Online for Business, export the account's transactions for the dates you want as a CSV file.
+2. Press **Bank statement** and drop the file on the box, or click the box to choose it. The file is read on your computer only and is not kept. Only money coming in is shown; payments out are ignored.
+3. Each payment in is listed with the invoice or invoices it pays. A payment is ticked only when exactly one answer fits: the bank's wording names the invoice and the amount agrees, or the payer is a client Orbis recognises and the amount fits exactly one invoice or one set of their invoices. One payment can cover several invoices.
+4. An amber row is a suggestion to check and is not ticked: the amount is not the invoice's total, or more than one set of invoices fits. Use the box under the row to choose the invoice yourself, or leave it.
+5. A row that says no invoice matches is money for something that is not on an invoice in Orbis, such as an invoice raised by hand before Orbis did the billing. A GoCardless payout is left alone, because Direct Debit invoices are marked as paid by GoCardless itself.
+6. Untick anything you do not agree with, then press the button at the bottom, which says how many invoices it will mark as paid. Each one is marked as paid on the date the money arrived, with the bank's wording as its note. Jobs on the invoice follow, as when you mark an invoice as paid by hand.
+7. Dropping the same file again is safe: payments already used say **Already marked**. **Another file** starts again with a different download.
+- Orbis remembers which client a payer's name belongs to once you have confirmed a payment from them, so a bank name that looks nothing like the client is recognised next time.
+- To undo one, open the invoice and press **Not paid after all**.
 
 ### Several invoices in one PDF
 - **Batch PDF** at the top of the screen puts a run of invoice numbers into a single PDF, for printing or sending on in one go. The button only shows for people who have it switched on; an admin ticks **Batch PDF** for a person in Users.
