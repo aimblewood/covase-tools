@@ -2112,6 +2112,11 @@ html.cxm-fullon,html.cxm-fullon body{overflow:hidden}
 .bk-table tr.bk-check td:first-child,.bk-table tr.bk-pick td:first-child{box-shadow:inset 3px 0 0 #e8a33d}
 .bk-pick{margin-top:6px;max-width:100%;width:260px;font-size:12px;padding:4px 6px;border:1px solid var(--n200);border-radius:6px;background:var(--card);color:var(--n600)}
 .bk-b{background:var(--n100);color:var(--n600)}
+.bk-head{margin:18px 0 6px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--n500)}
+.bk-head:first-child{margin-top:0}
+.si-paid{color:#0a7a72}
+.si-paid-bar{background:var(--covase-l);color:#0a5f59}
+.si-paid-bar a{color:inherit;text-decoration:underline;margin-left:6px}
 .bk-b.ok{background:var(--covase-l);color:#0a7a72}
 @media(max-width:700px){
   .bk-table,.bk-table tbody{display:block}.bk-table thead{display:none}
