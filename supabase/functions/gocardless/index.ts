@@ -8,7 +8,17 @@
 //   POST {action:'preview', invoice_id}            → what a collection for this invoice would be; changes nothing
 //   POST {action:'collect', invoice_id, charge_date?} → create the payment in GoCardless and note it on the invoice
 //   POST {action:'cancel', invoice_id}             → cancel a collection that has not gone to the bank yet
-//   POST {action:'sync', invoice_ids?}             → re-read open collections; collected → invoice paid, failed → unpaid again
+//   POST {action:'sync', invoice_ids?}             → re-read open collections; paid into the bank → invoice paid, failed → unpaid again
+//
+// When an invoice counts as paid (Simon, 21 Dec 2026: "the money hitting our account … is the bit we are
+// really interested in"): NOT when GoCardless has collected it from the customer (`confirmed`), but when
+// GoCardless has paid it out (`paid_out`) and that payout's arrival date has come. The payout (id,
+// reference as it prints on the bank statement, arrival date, amount) is kept on the invoice.
+//
+// The same sync also runs with nobody signed in, from a scheduled database job: header `x-cron-key`
+// whose SHA-256 is in covase_job_keys (name 'gocardless-sync'; a table only the service key can read).
+// That path can do nothing but `sync`, reads and writes with the service key, and marks each invoice it
+// changes `jobs:'todo'` so the next browser to open the billing screens moves the jobs on the invoice.
 //
 // Rules this function keeps, whatever the browser sends:
 //   • Members only (covase_is_member with the caller's token). Every read and write of
@@ -45,11 +55,14 @@ const COLLECTED = ["confirmed", "paid_out"];
 const OPEN = ["pending_customer_approval", "pending_submission", "submitted", "confirmed"];
 // Mandates a payment can be created against.
 const MANDATE_OK = ["pending_submission", "submitted", "active"];
+// Worth asking about again while the invoice is still owed: paid out, but not yet in the bank when last asked.
+const PAID_OUT = "paid_out";
 const PAID_NOTE = "GoCardless Direct Debit ";
+const CRON_JOB = "gocardless-sync";
 const ID = /^[A-Za-z0-9_-]{3,60}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-export type Env = { SB_URL: string; ANON: string; GC_TOKEN?: string; GC_ENV?: string };
+export type Env = { SB_URL: string; ANON: string; GC_TOKEN?: string; GC_ENV?: string; SERVICE?: string };
 type F = (input: string, init?: RequestInit) => Promise<Response>;
 // deno-lint-ignore no-explicit-any
 type J = any;
@@ -60,6 +73,10 @@ class Stop extends Error {
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
+async function sha256(s: string): Promise<string> {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
 const uk = (d: string) => (DATE.test(String(d || "").slice(0, 10)) ? String(d).slice(8, 10) + "/" + String(d).slice(5, 7) + "/" + String(d).slice(0, 4) : String(d || ""));
 const pence = (n: unknown) => Math.round((Number(n) || 0) * 100);
 const money = (p: number) => "£" + (p / 100).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -81,13 +98,28 @@ export async function handle(req: Request, env: Env, f: F): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return fail("POST only", 405);
   try {
-    const auth = req.headers.get("Authorization") || "";
-    if (!auth) return fail("Sign in first.", 401);
-    const rm = await f(`${env.SB_URL}/rest/v1/rpc/covase_is_member`, { method: "POST", headers: { apikey: env.ANON, Authorization: auth, "Content-Type": "application/json" }, body: "{}" });
-    if (!rm.ok || (await rm.json()) !== true) return fail("Only signed-in Covase Tools staff can use this.", 403);
+    let auth = req.headers.get("Authorization") || "";
+    let key = env.ANON;
+    const cronKey = (req.headers.get("x-cron-key") || "").trim();
+    const cron = !!cronKey;
+    if (cron) {
+      // The scheduled check: no person, so no token of theirs. The key must match the one the database job holds.
+      const service = (env.SERVICE || "").trim();
+      if (!service || cronKey.length < 32) return fail("Not allowed.", 403);
+      const rk = await f(`${env.SB_URL}/rest/v1/covase_job_keys?name=eq.${CRON_JOB}&select=key_hash`, { headers: { apikey: service, Authorization: `Bearer ${service}` } });
+      const rows: J = rk.ok ? await rk.json().catch(() => null) : null;
+      const want = String((rows && rows[0] && rows[0].key_hash) || "");
+      if (!want || want !== (await sha256(cronKey))) return fail("Not allowed.", 403);
+      auth = `Bearer ${service}`; key = service;
+    } else {
+      if (!auth) return fail("Sign in first.", 401);
+      const rm = await f(`${env.SB_URL}/rest/v1/rpc/covase_is_member`, { method: "POST", headers: { apikey: env.ANON, Authorization: auth, "Content-Type": "application/json" }, body: "{}" });
+      if (!rm.ok || (await rm.json()) !== true) return fail("Only signed-in Covase Tools staff can use this.", 403);
+    }
 
     const body: J = await req.json().catch(() => ({}));
     const action = String(body.action || "");
+    if (cron && action !== "sync") return fail("Not allowed.", 403);
     const token = (env.GC_TOKEN || "").trim();
     const sandbox = env.GC_ENV ? /^sandbox$/i.test(env.GC_ENV.trim()) : token.startsWith("sandbox_");
     const base = sandbox ? "https://api-sandbox.gocardless.com" : "https://api.gocardless.com";
@@ -133,7 +165,7 @@ export async function handle(req: Request, env: Env, f: F): Promise<Response> {
 
     // ── Covase data, as the caller ──
     const db = async (path: string, init: { method?: string; body?: J } = {}) => {
-      const r = await f(`${env.SB_URL}/rest/v1/${path}`, { method: init.method || "GET", headers: { apikey: env.ANON, Authorization: auth, "Content-Type": "application/json", Prefer: "return=representation" }, body: init.body !== undefined ? JSON.stringify(init.body) : undefined });
+      const r = await f(`${env.SB_URL}/rest/v1/${path}`, { method: init.method || "GET", headers: { apikey: key, Authorization: auth, "Content-Type": "application/json", Prefer: "return=representation" }, body: init.body !== undefined ? JSON.stringify(init.body) : undefined });
       if (!r.ok) throw new Stop("Could not " + (init.method ? "save to" : "read") + " Covase Tools (" + r.status + ").", 502);
       return r.status === 204 ? null : await r.json();
     };
@@ -278,10 +310,16 @@ export async function handle(req: Request, env: Env, f: F): Promise<Response> {
     }
 
     if (action === "sync") {
-      let q = `covase_sales_invoices?select=*&status=in.(issued,sent,paid)&external_refs->gocardless->>status=in.(${OPEN.join(",")})&limit=60`;
-      const ids = Array.isArray(body.invoice_ids) ? body.invoice_ids.map(String).filter((x: string) => ID.test(x)).slice(0, 60) : [];
-      if (ids.length) q = `covase_sales_invoices?select=*&id=in.(${ids.join(",")})&limit=60`;
-      const rows: J[] = (await db(q)) || [];
+      const sel = "covase_sales_invoices?select=*&limit=60&order=invoice_number";
+      const ids = !cron && Array.isArray(body.invoice_ids) ? body.invoice_ids.map(String).filter((x: string) => ID.test(x)).slice(0, 60) : [];
+      let rows: J[] = [];
+      if (ids.length) rows = (await db(`${sel}&id=in.(${ids.join(",")})`)) || [];
+      else {
+        // Collections that can still change, and ones GoCardless has paid out that were not in the bank when last asked.
+        const a: J[] = (await db(`${sel}&status=in.(issued,sent,paid)&external_refs->gocardless->>status=in.(${OPEN.join(",")})`)) || [];
+        const b: J[] = (await db(`${sel}&status=in.(issued,sent)&external_refs->gocardless->>status=eq.${PAID_OUT}`)) || [];
+        rows = a.concat(b.filter((x) => !a.some((y) => y.id === x.id)));
+      }
       const changes: J[] = [];
       let checked = 0;
       for (const inv of rows) {
@@ -295,9 +333,24 @@ export async function handle(req: Request, env: Env, f: F): Promise<Response> {
         const next: J = { ...ref, status: pay.status, charge_date: pay.charge_date || ref.charge_date, amount: Number(pay.amount), checked_at: new Date().toISOString() };
         const more: J = {};
         let paid: boolean | null = null;
-        if (COLLECTED.includes(pay.status) && (inv.status === "issued" || inv.status === "sent")) {
-          if (Number(pay.amount) === pence(inv.total)) { more.status = "paid"; more.paid_at = pay.charge_date || today(); more.paid_note = PAID_NOTE + pay.id; paid = true; }
-          else next.mismatch = true; // collected a different amount from the invoice total — a person decides
+        const owed = inv.status === "issued" || inv.status === "sent";
+        // The payout this collection went into — only GoCardless can say, and only once it has paid out.
+        if (pay.status === PAID_OUT && (owed || !ref.payout)) {
+          const pid = String((pay.links && pay.links.payout) || "");
+          if (ID.test(pid)) {
+            const rp = await gc("GET", `/payouts/${pid}`);
+            const po = rp.ok && rp.j && rp.j.payouts;
+            if (po) next.payout = { id: String(po.id || pid), reference: String(po.reference || ""), arrival_date: DATE.test(String(po.arrival_date || "")) ? po.arrival_date : null, amount: Number(po.amount) || 0, status: String(po.status || "") };
+          }
+        }
+        if (COLLECTED.includes(pay.status) && owed) {
+          if (Number(pay.amount) !== pence(inv.total)) next.mismatch = true; // collected a different amount from the invoice total — a person decides
+          else if (pay.status === PAID_OUT) {
+            // Paid only when the money has reached the bank: the payout exists, has not bounced, and its arrival date has come.
+            const po = next.payout;
+            const landed = !!po && po.status !== "bounced" && (po.arrival_date ? po.arrival_date <= today() : po.status === "paid");
+            if (landed) { more.status = "paid"; more.paid_at = po.arrival_date || today(); more.paid_note = PAID_NOTE + pay.id + (po.reference ? " · payout " + po.reference : ""); paid = true; }
+          }
         } else if (!LIVE.includes(pay.status)) {
           if (pay.status !== ref.status) {
             try {
@@ -308,10 +361,13 @@ export async function handle(req: Request, env: Env, f: F): Promise<Response> {
           }
           if (inv.status === "paid" && String(inv.paid_note || "").startsWith(PAID_NOTE)) { more.status = inv.sent_at ? "sent" : "issued"; more.paid_at = null; more.paid_note = null; paid = false; }
         }
-        if (pay.status === ref.status && next.charge_date === ref.charge_date && paid === null && (!next.mismatch || ref.mismatch)) continue;
+        const samePayout = JSON.stringify(next.payout || null) === JSON.stringify(ref.payout || null);
+        if (pay.status === ref.status && next.charge_date === ref.charge_date && paid === null && samePayout && (!next.mismatch || ref.mismatch)) continue;
+        // Nobody's browser is there to move the jobs on the invoice: leave a note for the next one that opens billing.
+        if (cron && paid !== null) next.jobs = "todo";
         try {
           await saveRef(inv, next, more);
-          changes.push({ invoice_id: inv.id, number: numberOf(inv), bill_to_name: inv.bill_to_name || "", from: ref.status, to: pay.status, charge_date: next.charge_date, amount: next.amount, paid, reason: next.reason || "", mismatch: !!next.mismatch });
+          changes.push({ invoice_id: inv.id, number: numberOf(inv), bill_to_name: inv.bill_to_name || "", from: ref.status, to: pay.status, charge_date: next.charge_date, amount: next.amount, paid, payout: next.payout || null, reason: next.reason || "", mismatch: !!next.mismatch });
         } catch (_) { /* try again next time */ }
       }
       return json({ ok: true, checked, changes });
@@ -327,5 +383,5 @@ export async function handle(req: Request, env: Env, f: F): Promise<Response> {
 // deno-lint-ignore no-explicit-any
 const D = (globalThis as any).Deno;
 if (D && typeof D.serve === "function") {
-  D.serve((req: Request) => handle(req, { SB_URL: D.env.get("SUPABASE_URL")!, ANON: D.env.get("SUPABASE_ANON_KEY")!, GC_TOKEN: D.env.get("GOCARDLESS_ACCESS_TOKEN") || "", GC_ENV: D.env.get("GOCARDLESS_ENV") || "" }, fetch));
+  D.serve((req: Request) => handle(req, { SB_URL: D.env.get("SUPABASE_URL")!, ANON: D.env.get("SUPABASE_ANON_KEY")!, GC_TOKEN: D.env.get("GOCARDLESS_ACCESS_TOKEN") || "", GC_ENV: D.env.get("GOCARDLESS_ENV") || "", SERVICE: D.env.get("SUPABASE_SERVICE_ROLE_KEY") || "" }, fetch));
 }
