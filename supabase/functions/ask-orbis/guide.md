@@ -708,7 +708,7 @@ about: How to find, raise, edit, issue, send, mark paid (by hand or from a bank 
 ### See which invoices the bank has been paid for
 - **Bank statement** at the top of the screen compares money that has come into the bank with the invoices still awaiting payment. Nothing is marked as paid until you press the button.
 1. In Lloyds Online for Business, export the account's transactions for the dates you want as a CSV file.
-2. Press **Bank statement** and drop the file on the box, or click the box to choose it. The file is read on your computer only and is not kept. Only money coming in is shown; payments out are ignored.
+2. Press **Bank statement** and drop the file on the box, or click the box to choose it. The file is read on your computer only and is not kept. Money coming in is listed first. Payments out are only listed, underneath, when they pay a supplier's invoice, and only for people who can open Supplier invoices; that part is explained under Supplier invoices.
 3. Each payment in is listed with the invoice or invoices it pays. A payment is ticked only when exactly one answer fits: the bank's wording names the invoice and the amount agrees, or the payer is a client Orbis recognises and the amount fits exactly one invoice or one set of their invoices. One payment can cover several invoices.
 4. An amber row is a suggestion to check and is not ticked: the amount is not the invoice's total, or more than one set of invoices fits. Use the box under the row to choose the invoice yourself, or leave it.
 5. A row that says no invoice matches is money for something that is not on an invoice in Orbis, such as an invoice raised by hand before Orbis did the billing. A GoCardless payout is left alone, because Direct Debit invoices are marked as paid by GoCardless itself.
@@ -880,7 +880,7 @@ Invoices paid by Direct Debit are collected through GoCardless. Everything is do
 ## supplier-invoices | Supplier invoices
 needs: received
 views: received
-about: How to add, check, approve, query and delete a supplier's invoice, what its next step is, and how to bill it or rebill its lines to a client.
+about: How to add, check, approve, query and delete a supplier's invoice, see from a bank statement which are paid, and bill or rebill it to a client.
 
 The log of invoices Covase receives from suppliers. Open **Supplier invoices** in the sidebar.
 
@@ -939,6 +939,21 @@ The coloured **Next step** note at the top of the window says what this invoice 
 3. **Mark as a query** marks it **Query**. It stays under **To check**.
 4. **Read the PDF again** re-reads the stored PDF and replaces what is typed in the window.
 5. **Delete** removes it from the log after a confirmation. The PDF is kept. It is not offered once the invoice has been rebilled.
+
+### See which supplier invoices have been paid
+- **Bank statement** at the top of the screen compares money that has left the bank with the supplier invoices not yet marked as paid. Nothing is marked until you press the button.
+1. In Lloyds Online for Business, export the account's transactions for the dates you want as a CSV file.
+2. Press **Bank statement** and drop the file on the box, or click the box to choose it. The file is read on your computer only and is not kept.
+3. Under the heading for money out, a payment is listed only when it pays a supplier's invoice on Orbis, or goes to a supplier who has one. Wages and every other payment out are never shown or kept.
+4. A payment is ticked only when exactly one answer fits: the bank's wording names the supplier's invoice number and the amount agrees, or the name is a supplier Orbis recognises and the amount fits exactly one invoice or one set of their invoices.
+5. An amber row is a suggestion to check and is not ticked. That covers a card payment or Direct Debit under a name Orbis does not know where only one invoice is for exactly that amount, a card payment in another currency, and a payment that names an invoice but for a different amount. Tick it if it is right, or use the box under the row to choose the invoice yourself.
+6. A row saying no supplier invoice matches is a payment to a supplier whose invoice is not on Orbis, or one large payment covering invoices Orbis does not have.
+7. Press the button at the bottom, which says how many invoices it will mark as paid. In the list the invoice then shows the date it was paid under its total, and opening it shows what left the bank and when.
+8. Dropping the same file again is safe: payments already used say **Already marked**.
+- Orbis remembers which supplier a name on the statement belongs to once you have confirmed a payment to them, so a card name that looks nothing like the supplier is ticked next time.
+- A bank transfer to a name Orbis does not know is never suggested, even when the amount equals an invoice, so a payment to a person cannot appear by accident.
+- To undo one, open the supplier invoice and press **Not paid after all**.
+- Paying a supplier is still done at the bank. This only records what the bank shows.
 
 ### Rebill it to a client
 1. Open the invoice and press **Rebill to a client…** (offered when the invoice is not matched to a job; otherwise use **Rebill lines to a client by hand**).

@@ -29,6 +29,7 @@ lsInjectView('view-received',`
     <h1>Supplier invoices</h1>
     <input class="search-box" type="text" id="si-search" placeholder="Search supplier, number, description…" oninput="renderSupplierInvoices()">
     <button class="topbar-btn" onclick="loadSupplierInvoices()">Refresh</button>
+    <button class="topbar-btn" id="si-bank-btn" style="display:none" onclick="bkOpen()">Bank statement</button>
     <button class="topbar-btn" onclick="siNewBlank()">Add without a PDF</button>
     <label class="topbar-btn primary" style="cursor:pointer">+ Add supplier invoice (PDF)<input type="file" accept="application/pdf,.pdf" multiple style="display:none" onchange="siUpload(this.files);this.value=''"></label>
   </div>
@@ -65,6 +66,7 @@ function siSetFilter(f){siFilter=f;renderSupplierInvoices();}
 function renderSupplierInvoices(){
   const el=document.getElementById('si-list');if(!el)return;
   if(typeof smDirty==='function')smDirty();
+  if(typeof bkBtn==='function')bkBtn(); // Bank statement (45-bank-statement.js)
   const month=billToday().slice(0,7),set=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
   // Where each invoice stands: 'todo' to check, 'bill' the client still to be billed, 'done' on a client invoice or draft, 'own' our own cost.
   const nx=new Map();allInvoices.forEach(r=>nx.set(r,siNextOf(r)));
@@ -84,8 +86,20 @@ function renderSupplierInvoices(){
   if(!rows.length){el.innerHTML=`<div class="empty-state">${allInvoices.length?'Nothing here.':'No supplier invoices logged yet. Add a PDF to start.'}</div>`;return;}
   el.innerHTML=`<table class="bill-table"><thead><tr><th>Received</th><th>Supplier</th><th>Their number</th><th>Invoice date</th><th>What for</th><th class="num">Net</th><th class="num">VAT</th><th class="num">Total</th><th>Next step</th></tr></thead><tbody>${rows.map(r=>{
     const n=nx.get(r);
-    return `<tr onclick="siOpen('${esc(r.id)}')"><td>${fmtUK(String(r.received_at||r.created_at||'').slice(0,10))}</td><td><strong>${esc(r.vendor||'—')}</strong></td><td>${esc(r.invoice_number||'—')}</td><td>${r.invoice_date?fmtUK(r.invoice_date):'—'}</td><td class="sub">${esc(String(r.description||'').slice(0,90))}${typeof smListCell==='function'?smListCell(r):''}</td><td class="num">${fmtMoney(r.subtotal)}</td><td class="num">${fmtMoney(r.vat_amount)}</td><td class="num"><strong>${fmtMoney(r.total)}</strong></td>
+    return `<tr onclick="siOpen('${esc(r.id)}')"><td>${fmtUK(String(r.received_at||r.created_at||'').slice(0,10))}</td><td><strong>${esc(r.vendor||'—')}</strong></td><td>${esc(r.invoice_number||'—')}</td><td>${r.invoice_date?fmtUK(r.invoice_date):'—'}</td><td class="sub">${esc(String(r.description||'').slice(0,90))}${typeof smListCell==='function'?smListCell(r):''}</td><td class="num">${fmtMoney(r.subtotal)}</td><td class="num">${fmtMoney(r.vat_amount)}</td><td class="num"><strong>${fmtMoney(r.total)}</strong>${siPaid(r)?`<div class="sub si-paid">Paid ${fmtUK(siPaid(r).date)}</div>`:''}</td>
       <td><span class="badge si-nx si-nx-${n.cls}">${n.label}</span>${(n.invs||[]).map(i=>` <span class="badge badge-sm">${esc(billNo(i))}</span>`).join('')}${n.sub?`<div class="sub">${n.sub}</div>`:''}${r.parse_error?'<div class="sub warn">could not be read</div>':''}</td></tr>`;}).join('')}</tbody></table>`;
+}
+// Paid = the bank statement showed the money leaving (45-bank-statement.js); kept in read_data.paid.
+function siPaid(r){const p=r&&r.read_data&&r.read_data.paid;return p&&p.date?p:null;}
+function siPaidHtml(r){const p=siPaid(r);if(!p)return '';
+  return `<div class="bill-banner si-paid-bar">Paid on ${fmtUK(p.date)}: ${fmtMoney((Number(p.amount)||0)/100)} left the bank${p.description?' ('+esc(p.description)+')':''}.${p.by?' Marked by '+esc(p.by)+'.':''} <a href="#" onclick="siUnpaid();return false">Not paid after all</a></div>`;}
+async function siUnpaid(){
+  const id=siEdit&&siEdit.row&&siEdit.row.id;if(!id)return;
+  try{const cur=(await sbReq('covase_invoices?id=eq.'+id+'&select=read_data'))[0],rd=Object.assign({},(cur&&cur.read_data)||{});delete rd.paid;
+    await sbReq('covase_invoices?id=eq.'+id,{method:'PATCH',body:{read_data:rd,updated_at:new Date().toISOString()},prefer:'return=minimal'});
+    siEdit.row.read_data=rd;const n=allInvoices.findIndex(x=>x.id===id);if(n>=0)allInvoices[n]=Object.assign({},allInvoices[n],{read_data:rd});
+    renderSupplierInvoices();siShow();toast('No longer marked as paid','success');}
+  catch(e){toast('Could not change it — '+billErr(e),'error');}
 }
 // The Next step column: what the invoice is waiting for, in a couple of words.
 const SI_FILTERS=['todo','bill','done','own','all','gaps'];
@@ -206,17 +220,18 @@ async function siUpload(files){
 }
 async function siRead(row,path){
   const from=row.read_data&&row.read_data.from_file||null; // one of several invoices cut from one file: kept through a re-read
+  const wasPaid=row.read_data&&row.read_data.paid||null; // so is what the bank statement said paid it
   try{
     await lsEnsureCrm(); // the supplier is matched to an account below, so the accounts must be in
     const r=await fetch(getConfig().url+'/functions/v1/read-invoice',{method:'POST',headers:{apikey:getConfig().key,Authorization:'Bearer '+((typeof covaseAuthToken==='function'&&covaseAuthToken())||getConfig().key),'Content-Type':'application/json'},body:JSON.stringify({path})});
     const j=await r.json().catch(()=>({}));
     if(!r.ok||!j.ok)throw new Error(j.error||('reader error '+r.status));
     const d=j.data||{},acc=siMatchSupplier(d.vendor,d.vendor_vat_number);
-    const body={vendor:d.vendor||null,vat_number:d.vendor_vat_number||null,invoice_number:d.invoice_number||null,invoice_date:siIso(d.invoice_date),due_date:siIso(d.due_date),payment_terms:d.payment_terms||null,customer_po:d.customer_po||null,subtotal:d.subtotal,vat_amount:d.vat_amount,total:d.total,currency:d.currency||'GBP',description:d.summary||row.description,line_items:Array.isArray(d.lines)?d.lines:[],read_data:from?Object.assign({},d,{from_file:from}):d,parse_error:false,supplier_account_id:acc?acc.id:null,category:d.document_type||null};
+    const body={vendor:d.vendor||null,vat_number:d.vendor_vat_number||null,invoice_number:d.invoice_number||null,invoice_date:siIso(d.invoice_date),due_date:siIso(d.due_date),payment_terms:d.payment_terms||null,customer_po:d.customer_po||null,subtotal:d.subtotal,vat_amount:d.vat_amount,total:d.total,currency:d.currency||'GBP',description:d.summary||row.description,line_items:Array.isArray(d.lines)?d.lines:[],read_data:Object.assign({},d,from?{from_file:from}:{},wasPaid?{paid:wasPaid}:{}),parse_error:false,supplier_account_id:acc?acc.id:null,category:d.document_type||null};
     await sbReq('covase_invoices?id=eq.'+row.id,{method:'PATCH',body,prefer:'return=minimal'});
     return true;
   }catch(e){
-    await sbReq('covase_invoices?id=eq.'+row.id,{method:'PATCH',body:{parse_error:true,read_data:Object.assign({notes:['Could not be read automatically: '+billErr(e)]},from?{from_file:from}:{})},prefer:'return=minimal'}).catch(()=>{});
+    await sbReq('covase_invoices?id=eq.'+row.id,{method:'PATCH',body:{parse_error:true,read_data:Object.assign({notes:['Could not be read automatically: '+billErr(e)]},from?{from_file:from}:{},wasPaid?{paid:wasPaid}:{})},prefer:'return=minimal'}).catch(()=>{});
     toast('Added, but it could not be read — '+billErr(e)+'. Type the details in.','error');return false;
   }
 }
@@ -369,6 +384,7 @@ function siShow(){
   document.getElementById('si-form').innerHTML=`
     ${dup?`<div class="bill-banner void">This looks like a second copy of ${esc(r.vendor||'the same supplier')} invoice ${esc(r.invoice_number)} already logged ${fmtUK(String(dup.created_at).slice(0,10))}.</div>`:''}
     ${siFromHtml(r)}
+    ${siPaidHtml(r)}
     <div id="si-next"></div>
     ${notes.length?`<div class="bill-banner"><strong>From the reader — please check:</strong><ul>${notes.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`:''}
     ${on.length?`<div class="bill-banner">Rebilled on ${on.map(i=>`<a href="#" onclick="event.preventDefault();siGoInvoice('${i.id}')">${esc(billNo(i))}${i.status==='draft'?' (draft)':''}</a> to ${esc(i.bill_to_name||'')}`).join(', ')}.</div>`:''}
