@@ -2307,3 +2307,76 @@ html.cxm-fullon,html.cxm-fullon body{overflow:hidden}
 @media (max-width:700px){
   .ag-btns{width:100%}.ag-btns .btn{flex:1}
 }
+
+/* ── Vehicle record, the new look: a prototype behind a switch (js/47-record-preview.js). Everything is under .vr2 ── */
+.vr2-switch{margin-left:auto;margin-right:12px;display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;color:var(--n500);cursor:pointer;white-space:nowrap;user-select:none}
+.vr2-switch input{position:absolute;opacity:0;width:0;height:0}
+.vr2-sw{width:30px;height:17px;border-radius:999px;background:var(--n300);position:relative;transition:background .15s;flex:none}
+.vr2-sw::after{content:'';position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:transform .15s}
+.vr2-switch input:checked+.vr2-sw{background:var(--covase)}
+.vr2-switch input:checked+.vr2-sw::after{transform:translateX(13px)}
+.vr2-switch input:focus-visible+.vr2-sw{outline:2px solid var(--indigo);outline-offset:2px}
+#vehicle-record-modal.vr2 .modal-header{padding-bottom:12px;border-bottom:none}
+#vehicle-record-modal.vr2 .modal-title{font-size:22px;letter-spacing:-.01em}
+#vehicle-record-modal.vr2 #vr-sub{font-size:13px!important;margin-top:3px!important}
+#vehicle-record-modal.vr2 .modal-body{gap:0;padding-top:0!important}
+#vehicle-record-modal.vr2 #vr-body{padding-top:20px}
+#vehicle-record-modal.vr2 #vr-stagebar{display:block}
+.vr2-stage{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:2px 0 6px}
+.vr2-dots{display:flex;align-items:center;flex:1 1 200px;max-width:380px;min-width:160px}
+.vr2-dots i{width:8px;height:8px;border-radius:50%;background:var(--covase);flex:none}
+.vr2-dots u{height:2px;background:var(--covase);flex:1;text-decoration:none}
+.vr2-dots i.now{width:14px;height:14px;box-shadow:0 0 0 4px var(--covase-l)}
+.vr2-dots i.no,.vr2-dots u.no{background:var(--n200)}
+.vr2-stage-l{font-size:13px;color:var(--n500)}
+.vr2-stage-l strong{color:var(--n800)}
+.vr2-stage-sel{margin-left:auto;border:none;background:none;color:var(--n500);font:600 12px var(--font-body);cursor:pointer;padding:4px 2px;max-width:130px}
+.vr2-stage-sel:hover,.vr2-stage-sel:focus{color:var(--indigo)}
+#vehicle-record-modal.vr2 #vr-tabs{display:flex;flex-wrap:nowrap!important;gap:22px;border:none;border-bottom:1px solid var(--n100);border-radius:0;margin:8px 0 0!important;overflow-x:auto;scrollbar-width:none}
+#vehicle-record-modal.vr2 #vr-tabs::-webkit-scrollbar{display:none}
+#vehicle-record-modal.vr2 .seg-btn{border:none;border-bottom:3px solid transparent;background:none;padding:10px 0 9px;font-size:13px;color:var(--n500);white-space:nowrap;flex:none}
+#vehicle-record-modal.vr2 .seg-btn:hover{color:var(--n800)}
+#vehicle-record-modal.vr2 .seg-btn.active{background:none;color:var(--indigo);border-bottom-color:var(--covase)}
+#vehicle-record-modal.vr2 .hc-now{background:none;border:none;padding:0;margin-bottom:18px}
+#vehicle-record-modal.vr2 .hc-now-text{font-size:16px;color:var(--n800)}
+#vehicle-record-modal.vr2 .hc-now-sub{font-size:13px;margin-top:4px}
+#vehicle-record-modal.vr2 .hc-now.ag-over{background:#fff6e2;border-radius:12px;padding:14px 16px}
+#vehicle-record-modal.vr2 .hc-now.ag-over .hc-now-sub{color:#6d4706}
+.vr2-figs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 18px}
+.vr2-fig{border:1px solid var(--n100);border-radius:12px;padding:13px 16px;min-width:0}
+.vr2-fig-l{font-size:12px;color:var(--n500)}
+.vr2-fig-n{font-family:var(--font-head);font-size:24px;font-weight:700;color:var(--indigo);font-variant-numeric:tabular-nums;line-height:1.25;display:flex;align-items:center;gap:6px}
+.vr2-fig-s{font-size:12px;color:var(--n500);margin-top:1px}
+.vr2-fig.warn .vr2-fig-n,.vr2-fig.warn .vr2-fig-s{color:#b4551c}
+.vr2-more{margin:0 0 6px}
+.vr2-more>summary{cursor:pointer;font-size:13px;font-weight:600;color:#0a7a72;padding:4px 0 10px;list-style-position:inside}
+.vr2-more>summary:hover{color:var(--indigo)}
+#vehicle-record-modal.vr2 .detail-section-head{text-transform:none;letter-spacing:0;font-family:var(--font-head);font-size:14px;color:var(--n800);margin:18px 0 12px;padding-top:18px}
+#vehicle-record-modal.vr2 #vr-body>.detail-section-head:first-child{margin-top:0;padding-top:0;border-top:none}
+#vehicle-record-modal.vr2 .detail-label{text-transform:none;letter-spacing:0;font-size:12px;color:var(--n500);font-weight:400}
+#vehicle-record-modal.vr2 .detail-val{font-size:14px}
+#vehicle-record-modal.vr2 .detail-grid{gap:14px 16px}
+#vehicle-record-modal.vr2 .btn{font-size:13px;padding:8px 14px}
+#vehicle-record-modal.vr2 .btn-recharge{background:var(--covase);color:var(--indigo);border:1px solid var(--covase);font-weight:700}
+#vehicle-record-modal.vr2 .btn-recharge:hover{filter:brightness(1.06);color:var(--indigo)}
+#vehicle-record-modal.vr2 .btn-edit{background:#fff;color:var(--n700);border:1px solid var(--n300)}
+#vehicle-record-modal.vr2 .btn-edit:hover{background:#fff;border-color:var(--indigo);color:var(--indigo)}
+#vehicle-record-modal.vr2 .btn-danger{background:none;border:1px solid transparent;color:var(--tl-red-t)}
+#vehicle-record-modal.vr2 .btn-danger:hover{background:var(--tl-red-l);color:var(--tl-red-t)}
+#vehicle-record-modal.vr2 .modal-footer .btn-primary-modal{background:#fff;border:1px solid var(--n300);color:var(--n700);font-weight:600;padding:8px 18px}
+#vehicle-record-modal.vr2 .modal-footer .btn-secondary-modal{background:none;color:var(--n600)}
+#vehicle-record-modal.vr2 .modal-footer .btn-secondary-modal:hover{background:var(--n100)}
+#vehicle-record-modal.vr2 .ls-table{font-size:13px}
+#vehicle-record-modal.vr2 .ls-table th{text-transform:none;letter-spacing:0;font-size:12px;font-weight:600;color:var(--n500);padding:8px 6px}
+#vehicle-record-modal.vr2 .ls-table td{padding:10px 6px}
+#vehicle-record-modal.vr2 .dh-tag{border:none;border-radius:999px;background:var(--n100);color:var(--n600);padding:2px 9px;font-size:11px}
+#vehicle-record-modal.vr2 .dh-tag.ag-tag-run{background:#e2f4df;color:#256b2f}
+#vehicle-record-modal.vr2 .dh-tag-ch{background:#e8e9f6;color:#3d3f78}
+@media(max-width:700px){
+  .vr2-figs{grid-template-columns:1fr;gap:8px}
+  .vr2-fig{display:grid;grid-template-columns:1fr auto;align-items:baseline;column-gap:10px;padding:11px 14px}
+  .vr2-fig-n{font-size:20px;justify-content:flex-end}
+  .vr2-fig-s{grid-column:1/-1}
+  .vr2-switch span:last-child{display:none}
+  body:has(#vehicle-record-modal.vr2.open) #ask-fab{display:none}
+}
