@@ -23,12 +23,15 @@ function dpCapable(){
     // A touch-screen laptop can report its main pointer as a finger even with a mouse attached (Simon, 22 Dec 2026:
     // "it hasnt changed"), so ask whether ANY mouse / trackpad is there, and rule phones and tablets out by name.
     const ua=navigator.userAgent||'';
-    if(!/Chrome\//.test(ua)||/Android|Mobile|iPhone|iPad/.test(ua))return false;
+    if(!/Chrome\/|Firefox\//.test(ua)||/Android|Mobile|iPhone|iPad/.test(ua))return false;
     if(window.matchMedia&&!window.matchMedia('(any-pointer:fine)').matches)return false;
     return true;
   }catch(e){return false;}
 }
-function dpRefresh(){const on=dpCapable();document.documentElement.classList.toggle('ok-dp',on);if(!on)close();}
+// Firefox (Simon's own browser, 22 Dec 2026) cannot hide its calendar button, so there the button stays Firefox's
+// and only what it opens is ours: class ok-dp-ff drops our drawn icon, and the click is kept from Firefox's pop-up.
+const FF=/Firefox\//.test(navigator.userAgent||'');
+function dpRefresh(){const on=dpCapable();const h=document.documentElement;h.classList.toggle('ok-dp',on);h.classList.toggle('ok-dp-ff',on&&FF);if(!on)close();}
 
 let pop=null,inp=null,view=null,focus=null;
 function usable(i){return i&&i.matches&&i.matches('input[type="date"]')&&!i.disabled&&!i.readOnly;}
@@ -128,6 +131,11 @@ document.addEventListener('mousedown',function(e){
   e.preventDefault();
   if(pop&&inp===i){close(true);return;}
   i.focus();open(i,false);
+},true);
+document.addEventListener('click',function(e){
+  if(!FF||!document.documentElement.classList.contains('ok-dp'))return;
+  const i=e.target;if(!usable(i)||!inZone(i,e))return;
+  e.preventDefault();e.stopPropagation();   // capture phase: Firefox's own button never hears the click
 },true);
 document.addEventListener('mousemove',function(e){
   if(!document.documentElement.classList.contains('ok-dp'))return;
