@@ -2390,3 +2390,29 @@ html.cxm-fullon,html.cxm-fullon body{overflow:hidden}
 .rv-intro .rv-from a{color:inherit;font-weight:600;}
 .rv-qnote{font-size:12px;color:#7c4a03;background:#fff7e6;border-left:3px solid #d98a00;border-radius:6px;padding:7px 10px;margin-top:8px;line-height:1.4;}
 .rv-qnote.done{color:var(--n600);background:var(--n50,#f6f7f9);border-left-color:var(--n300,#c9ced8);}
+
+/* ── Date picker (js/48-date-picker.js): the browser's calendar pop-up replaced by Orbis's own, desktop Chromium only ── */
+html.ok-dp input[type="date"]::-webkit-calendar-picker-indicator{display:none}
+html.ok-dp input[type="date"]{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b6d82' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='5' width='17' height='15.5' rx='2.5'/%3E%3Cpath d='M3.5 10h17M8 3v4M16 3v4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center;background-size:16px 16px}
+html.ok-dp input[type="date"]:disabled,html.ok-dp input[type="date"][readonly]{background-image:none}
+html.ok-dp input[type="date"].ok-dp-open{border-color:var(--covase)}
+.ok-cal{position:fixed;z-index:6000;width:296px;box-sizing:border-box;background:#fff;border:1px solid var(--n200);border-radius:14px;box-shadow:0 18px 44px rgba(36,34,84,.20),0 2px 8px rgba(36,34,84,.08);padding:12px;font-family:'DM Sans',sans-serif;color:var(--n800);text-align:left}
+.ok-cal-head{display:flex;align-items:center;gap:2px;margin-bottom:6px}
+.ok-cal-mid{flex:1;display:flex;justify-content:center;gap:2px}
+.ok-cal-nav{width:32px;height:32px;border:0;background:none;border-radius:8px;color:var(--n500);cursor:pointer;display:grid;place-items:center;padding:0;flex:none}
+.ok-cal-nav svg{width:16px;height:16px}
+.ok-cal .ok-cal-sel{font:600 14px/20px 'Outfit',sans-serif;color:var(--indigo);border:0;background:none;padding:6px 4px;border-radius:8px;cursor:pointer;width:auto;min-height:0;margin:0}
+.ok-cal-nav:hover,.ok-cal .ok-cal-sel:hover{background:var(--n100);color:var(--indigo)}
+.ok-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.ok-cal-wd{font:500 12px/16px 'DM Sans',sans-serif;color:var(--n500);text-align:center;padding:6px 0}
+.ok-cal-day{height:36px;min-height:0;border:0;background:none;border-radius:8px;font:400 14px/20px 'DM Sans',sans-serif;color:var(--n800);cursor:pointer;font-variant-numeric:tabular-nums;padding:0}
+.ok-cal-day:hover{background:var(--n100)}
+.ok-cal-day.is-out{color:var(--n500)}
+.ok-cal-day:disabled{color:var(--n300);cursor:default;background:none}
+.ok-cal-day[aria-current="date"]{box-shadow:inset 0 0 0 1.5px var(--indigo);font-weight:600}
+.ok-cal-day[aria-pressed="true"]{background:var(--covase);color:var(--indigo);font-weight:700;box-shadow:none}
+.ok-cal-foot{display:flex;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--n200)}
+.ok-cal-quiet{border:0;background:none;font:600 13px/18px 'DM Sans',sans-serif;color:var(--n500);padding:6px 10px;border-radius:8px;cursor:pointer;min-height:0}
+.ok-cal-quiet:hover{background:var(--n100);color:var(--indigo)}
+.ok-cal-quiet:disabled{color:var(--n300);cursor:default;background:none}
+.ok-cal-nav:focus-visible,.ok-cal .ok-cal-sel:focus-visible,.ok-cal-day:focus-visible,.ok-cal-quiet:focus-visible{outline:2px solid var(--covase);outline-offset:1px}
