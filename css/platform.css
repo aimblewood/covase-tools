@@ -2380,3 +2380,13 @@ html.cxm-fullon,html.cxm-fullon body{overflow:hidden}
   .vr2-switch span:last-child{display:none}
   body:has(#vehicle-record-modal.vr2.open) #ask-fab{display:none}
 }
+
+/* Vehicle swap window and the review queue's "different car" note */
+.rv-intro{margin-bottom:12px;line-height:1.45;}
+.rv-intro .rv-lead{font-size:14px;color:var(--n800,#1f2430);}
+.rv-intro .rv-ref{font-size:11px;font-weight:600;color:var(--n500);border:1px solid var(--n200);border-radius:8px;padding:1px 6px;white-space:nowrap;}
+.rv-intro .rv-sub{font-size:12px;color:var(--n500);margin-top:4px;}
+.rv-intro .rv-from{font-size:12px;color:var(--n700);background:var(--covase-l);border-left:3px solid var(--covase);border-radius:6px;padding:7px 10px;margin-top:10px;}
+.rv-intro .rv-from a{color:inherit;font-weight:600;}
+.rv-qnote{font-size:12px;color:#7c4a03;background:#fff7e6;border-left:3px solid #d98a00;border-radius:6px;padding:7px 10px;margin-top:8px;line-height:1.4;}
+.rv-qnote.done{color:var(--n600);background:var(--n50,#f6f7f9);border-left-color:var(--n300,#c9ced8);}

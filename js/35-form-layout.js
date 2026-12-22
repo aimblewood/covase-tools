@@ -366,7 +366,7 @@ async function flSave(){
 // their window opens. A form drawn by a function also calls flApply(key) at the end of that function.
 flRegister({key:'cl_policy',title:'Client policy (Choice lists)',body:'#clp-body',modal:'cl-policy-modal',required:['clp-name','clp-term','clp-miles']});
 flRegister({key:'hire',title:'Booking',body:'#hire-modal .modal-body',modal:'hire-modal',required:['hf-account','hf-driver','hf-start','hf-supplier','hf-hire-status']});
-flRegister({key:'hire_replace',title:'Replace vehicle',body:'#replace-modal .modal-body',modal:'replace-modal',required:['rv-changeover-date','rv-reg']});
+flRegister({key:'hire_replace',title:'Swap vehicle',body:'#replace-modal .modal-body',modal:'replace-modal',required:['rv-changeover-date','rv-reg']});
 flRegister({key:'movement',title:'Movement',body:'#movement-modal .modal-body',modal:'movement-modal',required:['mv-account','mv-status']});
 flRegister({key:'fine',title:'Fine',body:'#fine-modal .modal-body',modal:'fine-modal',required:['ff-status']});
 flRegister({key:'account',title:'Account',body:'#account-modal .modal-body',modal:'account-modal',required:['acf-company','acf-type']});

@@ -284,7 +284,7 @@ The email goes from rentals@covase.co.uk with the job number added to the subjec
 - Once a booking has a registration, the car also shows on the **Vehicles** list with a **Short hire** tag, kept up to date from the booking.
 - On a phone or tablet, swipe sideways between the columns.
 
-## bookings-changes | Bookings: off-hire, replacement cars, cancelling
+## bookings-changes | Bookings: off-hire, swapping cars, cancelling
 needs: hires-pipeline
 views: hires-pipeline, hires-active, hires-all
 about: Arranging a collection, swapping the car, cancelling, billing status and Not billed by us, emailing or chasing the supplier, and what card badges mean.
@@ -303,13 +303,23 @@ The email goes from rentals@covase.co.uk. The booking stays at its stage and its
 ### End a hire without emailing anyone
 1. Press **Off-hire** on an Active card (today becomes the end date if there is none), or open the booking, set **Hire status** to Off-hired, fill in the end date and press **Save hire**.
 
-### Replace the vehicle
-1. Open a booking that is Booked or Active and press **Replace vehicle**.
-2. Set the **Changeover date** and, if known, the **New end date (blank = ongoing)**.
-3. Type the new car's **Registration** (needed) and other details, and check **Cost/day (supplier)**, which starts at the old car's rate.
-4. Press **Replace vehicle**.
+### Swap the vehicle
+A swap is for when the driver changes car part-way through a hire, for example after a breakdown. It can start from the supplier's email or from the booking.
 
-The old booking becomes Off-hired on the changeover date. A new Active booking starts that day with the same client, driver, delivery address, booking reference, supplier, upsell and RFT. Extra charges and notes are not copied, and no email is sent. The old card shows **Replaced** with the new registration; the new one shows **Replaces** with the old.
+From the supplier's email:
+1. In the review queue, an email that names a different car from the one on a booking that is out says **Different car.** and has a **Swap vehicle…** button in place of **Apply to booking**. Press it.
+2. The window opens with the new car's registration and details already filled in from the email. Check them against the email, and check the **Changeover date** above all (it starts as the day the email arrived).
+3. Add a **Reason for the swap** if you want one kept, and press **Swap vehicle**.
+
+If the email was not a swap after all (the supplier was only correcting the registration), press **Same car, correct the registration** in that window. The booking's car details are overwritten and no new booking is made.
+
+By hand, when you learn about a swap some other way:
+1. Open a booking that is Booked or Active and press **Swap vehicle**.
+2. Set the **Changeover date** (it can be in the past if you heard late) and, if known, the **New end date (blank = ongoing)**.
+3. Type the new car's **Registration** (needed) and other details, and check **Cost/day (supplier)**, which starts at the old car's rate.
+4. Press **Swap vehicle**.
+
+Either way the old booking ends on the changeover date and keeps its own car and days, and a new booking starts that day for the new car with the same client, driver, delivery address, supplier reference, category, upsell and RFT. The changeover day is charged once, on the new car. Extra charges are not copied and no email is sent. The old card shows **Replaced** with the new registration; the new one shows **Replaces** with the old. The emails for both bookings show as one conversation. A changeover date in the future leaves the old car out until that day and makes the new booking Booked. A car that has already been swapped cannot be swapped a second time from the same booking: swap from the new one.
 
 ### Cancel a booking
 1. Press the cross on the card (**Cancel hire**) and confirm, or open the booking and set **Hire status** to Cancelled.
@@ -327,7 +337,7 @@ Cancelling sends nothing to the supplier; tell them from **Correspondence**.
 
 ### Good to know
 - The left edge of a card shows billing status: grey Pending, teal Invoiced in, purple Recharged, green Paid, dashed grey Not billed by us.
-- **Replace vehicle**, **Correspondence**, **Send to supplier** and **Offhire** only appear once a booking has been saved.
+- **Swap vehicle**, **Correspondence**, **Send to supplier** and **Offhire** only appear once a booking has been saved.
 - An off-hire request cannot be withdrawn before the collection time. After it, setting the booking back to Active and saving offers to cancel the off-hire and clear the end date.
 - Messages cannot be sent to a no-reply address. If there is no booking email on the supplier's account, add one in Accounts.
 - A booking cannot be deleted from the board; cancel it instead.
@@ -491,7 +501,8 @@ The system reads replies from suppliers in the rentals@ and logistics@ mailboxes
 - Attachments show as chips; pictures open over the page, other files in a new tab.
 
 ### Apply a reply
-- **Apply to booking**: sets the booking to Booked and copies in what the reply gave: supplier reference, reg, vehicle details, start and end dates. If the reply's dates differ from dates already on the booking, a box asks first: OK changes the booking's dates, Cancel keeps them and applies the rest.
+- **Swap vehicle…**: shown in place of Apply when the email names a different car from the one on a booking that is already out. It opens the swap window filled in from the email; see the bookings topic on swapping. If that car is already on the replacement booking the card says so and offers **Mark as dealt with**.
+- **Apply to booking**: sets the booking to Booked (a booking that is already Active stays Active) and copies in what the reply gave: supplier reference, reg, vehicle details, start and end dates. If the reply's dates differ from dates already on the booking, a box asks first: OK changes the booking's dates, Cancel keeps them and applies the rest.
 - **Apply — collection confirmed**: records the collection date if given. The booking moves to Off-hired by itself when that time arrives.
 - **Apply to movement**: moves a Quoted movement to Booked. A quoted price is not copied across. If the reply gives a collection date different from the job's date, a box asks first: OK changes the job's date to the collection date (a different delivery day is written in the job's notes), Cancel keeps the job's date. Either way the reply is applied.
 - **Keep Requested · re-source**: leaves a declined booking as Requested so another supplier can be found.
@@ -2163,7 +2174,7 @@ An admin can change where the boxes sit on most forms. The layout is shared: onc
 7. Type in a section's name to rename it, use its arrows to move the whole section, **Remove section** to merge its boxes into the section next to it, or **+ Add section** for a new one.
 8. Press **Save layout**. **Cancel** leaves the form as it was, and **Put back to standard** followed by **Save layout** returns to the original layout.
 
-The forms that can be rearranged are the booking form, the replace vehicle window, the movement form, the fine form, the account form, the contact form, the vehicle form (each tab has its own layout, so edit the tab you are on), the lease order form, the quote form and the client policy form in Choice lists. The windows for an invoice, a supplier invoice, an onboarding case and a user cannot be rearranged yet.
+The forms that can be rearranged are the booking form, the swap vehicle window, the movement form, the fine form, the account form, the contact form, the vehicle form (each tab has its own layout, so edit the tab you are on), the lease order form, the quote form and the client policy form in Choice lists. The windows for an invoice, a supplier invoice, an onboarding case and a user cannot be rearranged yet.
 
 Changing the layout only moves boxes. It never changes what is saved or worked out. A box that only appears in certain cases, such as one for suppliers only, shows faintly while you edit and still appears only when it applies. If a new box is added to a form later, it appears at the end of its usual section. A form nobody has rearranged looks exactly as it always did.
 
