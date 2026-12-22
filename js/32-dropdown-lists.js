@@ -25,8 +25,8 @@ const ddDays=s=>/\d/.test(s)?'':'Payment terms need a number of days, e.g. 21 da
 const ddTime=s=>/^([01]\d|2[0-3]):[0-5]\d$/.test(s)?'':'Type the time as HH:MM, e.g. 07:30.';
 
 const DD_LISTS=[
-  {key:'hire_category',group:'Bookings',label:'Vehicle category',where:'Booking form and Replace vehicle',ids:['hf-category','rv-category']},
-  {key:'hire_fuel',group:'Bookings',label:'Fuel',where:'Booking form and Replace vehicle',ids:['hf-fuel','rv-fuel']},
+  {key:'hire_category',group:'Bookings',label:'Vehicle category',where:'Booking form and Swap vehicle',ids:['hf-category','rv-category']},
+  {key:'hire_fuel',group:'Bookings',label:'Fuel',where:'Booking form and Swap vehicle',ids:['hf-fuel','rv-fuel']},
   {key:'hire_start_time',group:'Bookings',label:'Preferred delivery time',where:'Booking form',ids:['hf-start-time'],check:ddTime},
   {key:'hire_supplier',group:'Bookings',label:'Hire supplier',where:'Booking form',ids:['hf-supplier'],
     hint:'To email a booking request to a new supplier, it also needs a Supplier account in the CRM with a booking email, and a company name that contains this wording.'},

@@ -16,7 +16,7 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
 <link rel="icon" href="img/orbis-icon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="img/orbis-icon-180.png">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/platform.css?v=bac2fca34d">
+<link rel="stylesheet" href="css/platform.css?v=8e1e24fb22">
 </head>
 <body>
 
@@ -529,7 +529,7 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
     </div>
     <div class="modal-footer">
       <button class="btn-secondary-modal" onclick="closeHireModal()">Cancel</button>
-      <button class="btn-secondary-modal" id="hf-replace-vehicle-btn" onclick="openReplaceVehicle()" style="display:none">Replace vehicle</button>
+      <button class="btn-secondary-modal" id="hf-replace-vehicle-btn" onclick="openReplaceVehicle()" style="display:none">Swap vehicle</button>
       <button class="btn-secondary-modal" id="hf-thread-btn" onclick="openThread(editHireId)" style="display:none">✉ Correspondence</button>
       <button class="btn-secondary-modal" id="hf-send-supplier-btn" onclick="openSendSupplier()" style="display:none">✉ Send to supplier</button>
       <button class="btn-secondary-modal" id="hf-offhire-btn" onclick="openOffhire()" style="display:none">📦 Offhire</button>
@@ -601,18 +601,17 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
 <div class="modal-overlay" id="replace-modal">
   <div class="modal" style="max-width:560px">
     <div class="modal-header">
-      <div class="modal-title">Replace vehicle</div>
+      <div class="modal-title">Swap vehicle</div>
       <button class="modal-close" onclick="closeReplaceModal()">✕</button>
     </div>
     <div class="modal-body">
-      <div data-fl-fixed style="font-size:12px;color:var(--n500);margin-bottom:10px;line-height:1.4">
-        Booking-level details (customer, driver, delivery address, booking ref) carry over to the new allocation. The current vehicle will be marked off-hired on the changeover date.
-      </div>
+      <div data-fl-fixed id="rv-intro" class="rv-intro"></div>
       <div class="form-section-label">Changeover</div>
       <div class="form-row">
         <div class="form-field"><label>Changeover date *</label><input type="date" id="rv-changeover-date"></div>
         <div class="form-field"><label>New end date (blank = ongoing)</label><input type="date" id="rv-end-date"></div>
       </div>
+      <div class="form-field"><label>Reason for the swap</label><input id="rv-reason" list="rv-reason-list" maxlength="120" placeholder="e.g. Mechanical fault"><datalist id="rv-reason-list"><option>Mechanical fault</option><option>Accident damage</option><option>Service or MOT due</option><option>Supplier needs the car back</option><option>Change of vehicle type</option></datalist></div>
       <div class="form-section-label">Replacement vehicle</div>
       <div class="form-row">
         <div class="form-field"><label>Registration *</label><input id="rv-reg" placeholder="AB12CDE" style="text-transform:uppercase"></div>
@@ -641,7 +640,8 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
     </div>
     <div class="modal-footer">
       <button class="btn-secondary-modal" onclick="closeReplaceModal()">Cancel</button>
-      <button class="btn-primary-modal" onclick="saveReplacement()">Replace vehicle</button>
+      <button class="btn-secondary-modal" id="rv-correct-btn" onclick="rvCorrectInstead()" style="display:none">Same car, correct the registration</button>
+      <button class="btn-primary-modal" id="rv-save-btn" onclick="saveReplacement()">Swap vehicle</button>
     </div>
   </div>
 </div>
@@ -1797,7 +1797,7 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
 <script src="js/orbis-sky.js?v=b6920b563a"></script>
 <script src="js/00-auth.js?v=569a749bd1"></script>
 <script src="js/01-core.js?v=ef14e26a0c"></script>
-<script src="js/03-hires.js?v=9968ab8daa"></script>
+<script src="js/03-hires.js?v=491e024232"></script>
 <script src="js/04-movements.js?v=201f3f8166"></script>
 <script src="js/05-crm.js?v=65453e3ac0"></script>
 <script src="js/06-claims.js?v=273c9355a7"></script>
@@ -1826,10 +1826,10 @@ setTimeout(function(){document.documentElement.classList.remove('covase-locked')
 <script src="js/29-licence-billing.js?v=1027dd2de4"></script>
 <script src="js/30-supplier-matching.js?v=041a5e8a58"></script>
 <script src="js/31-gocardless.js?v=feeb8cdc5b"></script>
-<script src="js/32-dropdown-lists.js?v=1a0a67b527"></script>
+<script src="js/32-dropdown-lists.js?v=ec8503843f"></script>
 <script src="js/33-file-names.js?v=515ebed2f2"></script>
 <script src="js/34-patch-notes.js?v=8ba9e771a8"></script>
-<script src="js/35-form-layout.js?v=98b41b4e91"></script>
+<script src="js/35-form-layout.js?v=c39b300e1e"></script>
 <script src="js/36-screen-layout.js?v=301ea2e7a8"></script>
 <script src="js/37-connected-cars.js?v=b49c14abcb"></script>
 <script src="js/38-vehicle-map.js?v=228c3d4555"></script>

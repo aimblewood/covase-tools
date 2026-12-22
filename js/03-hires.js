@@ -1019,7 +1019,12 @@ function renderSupplierReplies(){
       a+='<button class="btn btn-secondary" style="font-size:12px;padding:5px 10px" onclick="toggleRelink(\''+r.id+'\')">Re-link</button>';
       a+='<button class="btn btn-secondary" style="font-size:12px;padding:5px 10px" onclick="dismissReply(\''+r.id+'\')">Dismiss</button>';
     }else{
-      if(['confirmed','needs_info','alternative','offhire_confirmed'].includes(oc))a+='<button class="btn btn-secondary" style="font-size:12px;padding:5px 10px;background:var(--covase);color:#fff;border-color:var(--covase)" onclick="applyReply(\''+r.id+'\')">'+(oc==='offhire_confirmed'?'Apply — collection confirmed':'Apply to booking')+'</button>';
+      const sw=rvSwapCase(r);
+      if(sw&&sw.kind==='swap'){
+        a+='<button class="btn btn-secondary" style="font-size:12px;padding:5px 10px;background:var(--covase);color:#fff;border-color:var(--covase)" onclick="openSwapFromReply(\''+r.id+'\')">Swap vehicle…</button>';
+      }else if(sw&&sw.kind==='done'){
+        a+='<button class="btn btn-secondary" style="font-size:12px;padding:5px 10px;background:var(--covase);color:#fff;border-color:var(--covase)" onclick="rvReplyDone(\''+r.id+'\')">Mark as dealt with</button>';
+      }else if(['confirmed','needs_info','alternative','offhire_confirmed'].includes(oc))a+='<button class="btn btn-secondary" style="font-size:12px;padding:5px 10px;background:var(--covase);color:#fff;border-color:var(--covase)" onclick="applyReply(\''+r.id+'\')">'+(oc==='offhire_confirmed'?'Apply — collection confirmed':'Apply to booking')+'</button>';
       if(oc==='declined')a+='<button class="btn btn-secondary" style="font-size:12px;padding:5px 10px" onclick="resourceReply(\''+r.id+'\')">Keep Requested · re-source</button>';
       a+='<button class="btn btn-secondary" style="font-size:12px;padding:5px 10px" onclick="openReplyFromQueue(\''+r.id+'\')">Reply</button>';
       a+='<button class="btn btn-secondary" style="font-size:12px;padding:5px 10px" onclick="openThread(\''+esc(r.hire_id)+'\')">View thread</button>';
@@ -1027,6 +1032,10 @@ function renderSupplierReplies(){
       a+='<button class="btn btn-secondary" style="font-size:12px;padding:5px 10px" onclick="toggleRelink(\''+r.id+'\')">Re-link</button>';
       a+='<button class="btn btn-secondary" style="font-size:12px;padding:5px 10px" onclick="dismissReply(\''+r.id+'\')">Dismiss</button>';
     }
+    const swc=(!unmatched&&!isMv)?rvSwapCase(r):null;
+    const swNote=!swc?'':(swc.kind==='swap'
+      ?'<div class="rv-qnote"><strong>Different car.</strong> The booking has '+esc(swc.oldReg)+(swc.hire.make_model?' ('+esc(swc.hire.make_model)+')':'')+'; this email gives '+esc(swc.newReg)+(r.vehicle_makemodel?' ('+esc(r.vehicle_makemodel)+')':'')+'. Swapping keeps the old car\'s days on its own booking and starts the new car on a new one.</div>'
+      :'<div class="rv-qnote done">'+esc(swc.newReg)+' is already on '+esc(swc.next.job_ref||'a new booking')+' as the replacement for '+esc(swc.oldReg)+'.</div>');
     const q=r.questions?('<div style="margin-top:6px;color:var(--tl-red-t);font-size:12px"><strong>Question:</strong> '+esc(r.questions)+'</div>'):'';
     const headerLeft=unmatched?('<div style="font-weight:600;color:var(--tl-red-t)">⚠ Unmatched · '+esc(r.from_email||'supplier')+'</div>'):('<div style="font-weight:600">'+esc(isMv?mvJobLabel(r.movement_id):hireLabel(r.hire_id))+'</div>');
     return '<div style="border:1px solid '+(unmatched?'var(--tl-red-t)':'var(--n200)')+';border-radius:10px;padding:14px;margin-bottom:10px;background:#fff">'
@@ -1035,6 +1044,7 @@ function renderSupplierReplies(){
       +(unmatched&&r.subject?'<div style="font-size:11px;color:var(--n500);margin-top:2px">Subject: '+esc(r.subject)+'</div>':'')
       +'<div style="font-size:12px;color:var(--n600);margin-top:4px">'+esc(r.summary||'')+'</div>'
       +(d.length?'<div style="font-size:12px;color:var(--n700);margin-top:6px">'+d.join(' · ')+'</div>':'')
+      +swNote
       +q
       +attChips(r)
       +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;align-items:center">'+a+'</div>'
@@ -1043,9 +1053,12 @@ function renderSupplierReplies(){
   }).join('');
 }
 function openHireById(hireId){if((allHires||[]).some(x=>x.id===hireId))openEditHire(hireId);else toast('Open Short Hires first, then retry','error');}
-async function applyReply(id){
+async function applyReply(id,sameCar){
   const r=allSupplierReplies.find(x=>x.id===id);if(!r)return;
   if(!r.hire_id){toast('No hire linked to this reply','error');return;}
+  // A different registration on a car that is already out is a swap, not a correction:
+  // never overwrite the car on the booking without it being chosen on purpose.
+  if(!sameCar&&r.outcome!=='offhire_confirmed'){const sw=rvSwapCase(r);if(sw&&sw.kind==='swap'){openSwapFromReply(id);return;}}
   const now=new Date().toISOString();
   if(r.outcome==='offhire_confirmed'){
     // Collection confirmed: record any supplier-stated date/time; the booking
@@ -1060,9 +1073,12 @@ async function applyReply(id){
     }catch(e){toast('Apply failed: '+e.message,'error');}
     return;
   }
-  const patch={hire_status:'booked',updated_at:now};
+  const hNow=(allHires||[]).find(x=>x.id===r.hire_id);
+  // A reply about a car that is already out must not put the booking back to Booked.
+  const patch={updated_at:now};
+  if(!hNow||!['active','offhired'].includes(hNow.hire_status))patch.hire_status='booked';
   if(r.reservation_number)patch.reference=r.reservation_number;
-  if(r.vehicle_reg)patch.vehicle_reg=r.vehicle_reg;
+  if(r.vehicle_reg)patch.vehicle_reg=rvReg(r.vehicle_reg);
   if(r.vehicle_makemodel)patch.make_model=r.vehicle_makemodel;
   if(r.p11d_value!=null)patch.p11d_value=r.p11d_value;
   if(r.fuel_type)patch.fuel_type=r.fuel_type;
@@ -1083,7 +1099,7 @@ async function applyReply(id){
   try{
     await sbReq('covase_hires?id=eq.'+encodeURIComponent(r.hire_id),{method:'PATCH',body:patch,prefer:'return=minimal'});
     await sbReq('covase_supplier_replies?id=eq.'+encodeURIComponent(id),{method:'PATCH',body:{status:'applied'},prefer:'return=minimal'});
-    toast('Booking updated from reply — set to Booked','success');
+    toast(patch.hire_status?'Booking updated from reply — set to Booked':'Booking updated from reply','success');
     hiresLoaded=false;loadHires();loadSupplierReplies();
   }catch(e){toast('Apply failed: '+e.message,'error');}
 }
@@ -1149,7 +1165,9 @@ async function openThread(id,kind){
   document.getElementById('thread-modal').classList.add('open');
   try{
     const col=kind==='mv'?'movement_id':'hire_id';
-    const rows=await sbReq('covase_supplier_replies?'+col+'=eq.'+encodeURIComponent(id)+'&order=received_at.asc&limit=200');
+    // A swapped car's booking shares one conversation with the booking it replaced.
+    const ids=kind==='hire'?rvChainIds(id):[id];
+    const rows=await sbReq('covase_supplier_replies?'+col+(ids.length>1?'=in.('+ids.map(x=>'"'+String(x).replace(/"/g,'')+'"').join(',')+')':'=eq.'+encodeURIComponent(id))+'&order=received_at.asc&limit=200');
     const msgs=Array.isArray(rows)?rows:[];
     window._threadMsgs=msgs;window._threadKind=kind;
     window._threadHireId=kind==='hire'?id:null;window._threadMvId=kind==='mv'?id:null;
@@ -1336,96 +1354,193 @@ async function doManualReply(){
   finally{btn.disabled=false;btn.textContent='Send reply';}
 }
 
-// ─── Vehicle replacement ───
-// State of the replace-vehicle flow. Mirrors editHireId but is scoped to the
-// replacement modal so closing the hire-modal in the middle doesn't lose track.
+// ─── Vehicle swap (replacement) ───
+// A swap ends the old car's booking on the changeover date and starts a new booking for
+// the new car, linked by replaces_hire_id. One row per car is what billing, the Vehicles
+// list and "who had it" all read, so a swap never overwrites the car on a booking.
+// It starts from the booking window (by hand) or from a supplier's reply in the review queue.
 let replacingHireId=null;
+let rvFromReply=null; // id of the supplier reply the window was filled from, or null
+function rvReg(v){return String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');}
+function rvRegOk(v){const r=rvReg(v);return r.length>=4&&!/^TB[CA]/.test(r);}
+function rvToday(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+// Every booking in the same chain of swaps as this one (itself included).
+function rvChainIds(id){
+  const all=allHires||[],ids=[id];let cur=all.find(x=>x.id===id),n=0;
+  while(cur&&cur.replaces_hire_id&&!ids.includes(cur.replaces_hire_id)&&n++<20){ids.push(cur.replaces_hire_id);cur=all.find(x=>x.id===cur.replaces_hire_id);}
+  let grew=true;n=0;
+  while(grew&&n++<20){grew=false;all.forEach(x=>{if(x.replaces_hire_id&&ids.includes(x.replaces_hire_id)&&!ids.includes(x.id)){ids.push(x.id);grew=true;}});}
+  return ids;
+}
+// What a supplier's reply means for the car on its booking:
+//  {kind:'swap'} = the car is out and the reply names a different registration
+//  {kind:'done'} = that registration is already on the booking that replaced this one
+//  null          = nothing special (same car, no car yet, or the hire has not started)
+function rvSwapCase(r){
+  if(!r||!r.hire_id||r.direction==='outbound'||['declined','offhire_confirmed'].includes(r.outcome))return null;
+  const h=(allHires||[]).find(x=>x.id===r.hire_id);if(!h)return null;
+  const newReg=rvReg(r.vehicle_reg),oldReg=rvReg(h.vehicle_reg);
+  if(!rvRegOk(newReg)||!rvRegOk(oldReg)||newReg===oldReg)return null;
+  const next=(allHires||[]).find(x=>x.replaces_hire_id===h.id&&x.hire_status!=='cancelled');
+  if(next)return rvReg(next.vehicle_reg)===newReg?{kind:'done',hire:h,next,oldReg,newReg}:null;
+  if(h.hire_status!=='active')return null;
+  return {kind:'swap',hire:h,oldReg,newReg};
+}
+function rvFill(h,r){
+  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.value=v??''};
+  const today=rvToday();
+  let when=today;
+  if(r){const d=new Date(r.received_at||r.created_at||Date.now());if(!isNaN(d)){const s=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if(s<=today&&(!h.start_date||s>=String(h.start_date).slice(0,10)))when=s;}}
+  set('rv-changeover-date',when);
+  set('rv-end-date',h.end_date&&String(h.end_date).slice(0,10)>when?h.end_date:'');
+  set('rv-reason','');
+  set('rv-reg',r?rvReg(r.vehicle_reg):'');
+  set('rv-makemodel',r?(r.vehicle_makemodel||''):'');
+  set('rv-category',h.category||'');
+  set('rv-fuel',r&&r.fuel_type?r.fuel_type:'');
+  set('rv-reg-date',r?(r.date_of_registration||''):'');
+  set('rv-p11d',r&&r.p11d_value!=null?r.p11d_value:'');
+  set('rv-co2',r&&r.co2_emissions!=null?r.co2_emissions:'');
+  set('rv-engine-cc',r&&r.engine_cc!=null?r.engine_cc:'');
+  set('rv-ev-range',r&&r.ev_range!=null?r.ev_range:'');
+  set('rv-cost',h.cost_per_day||'');
+  const car=[h.vehicle_reg,h.make_model].filter(Boolean).join(' ');
+  let html='<div class="rv-lead"><strong>'+esc(h.driver||'This driver')+'</strong> swaps out of <strong>'+esc(car||'the current car')+'</strong>'+(h.job_ref?' <span class="rv-ref">'+esc(h.job_ref)+'</span>':'')+'.</div>'
+    +'<div class="rv-sub">The old car comes off hire on the changeover date and keeps its own days. The new car starts that day on a new booking with the same client, driver, address, supplier reference and rates.</div>';
+  if(r){
+    const w=(r.received_at||r.created_at)?new Date(r.received_at||r.created_at).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+    html+='<div class="rv-from">Filled in from '+esc(r.from_email||'the supplier')+'\'s email'+(w?' of '+esc(w):'')+'. Check it against the email, the changeover date above all. <a href="#" onclick="event.preventDefault();openThread(\''+esc(h.id)+'\')">View the emails</a></div>';
+  }
+  const intro=document.getElementById('rv-intro');if(intro)intro.innerHTML=html;
+  const cb=document.getElementById('rv-correct-btn');if(cb)cb.style.display=r?'':'none';
+}
 function openReplaceVehicle(){
   if(!editHireId){toast('Open an existing hire first','error');return;}
   const h=allHires.find(x=>x.id===editHireId);if(!h){toast('Hire not found','error');return;}
-  if(!['booked','active'].includes(h.hire_status)){
-    toast(`Cannot replace vehicle on a ${h.hire_status} hire`,'error');
-    return;
-  }
-  replacingHireId=editHireId;
-  const today=new Date().toISOString().split('T')[0];
-  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.value=v??''};
-  set('rv-changeover-date',today);
-  set('rv-end-date',h.end_date||'');
-  set('rv-reg','');set('rv-makemodel','');set('rv-category','');set('rv-fuel','');set('rv-reg-date','');
-  set('rv-p11d','');set('rv-co2','');set('rv-engine-cc','');set('rv-ev-range','');
-  set('rv-cost',h.cost_per_day||'');
+  if(!['booked','active'].includes(h.hire_status)){toast('Only a booked or active hire can have its vehicle swapped','error');return;}
+  replacingHireId=editHireId;rvFromReply=null;
+  rvFill(h,null);
   document.getElementById('hire-modal').classList.remove('open');
+  document.getElementById('replace-modal').classList.add('open');
+}
+function openSwapFromReply(replyId){
+  const r=(allSupplierReplies||[]).find(x=>x.id===replyId);if(!r||!r.hire_id){toast('No booking linked to this email','error');return;}
+  const h=(allHires||[]).find(x=>x.id===r.hire_id);if(!h){toast('Open Bookings first, then retry','error');return;}
+  if(!['booked','active'].includes(h.hire_status)){toast('Only a booked or active hire can have its vehicle swapped','error');return;}
+  replacingHireId=h.id;rvFromReply=replyId;
+  rvFill(h,r);
   document.getElementById('replace-modal').classList.add('open');
 }
 function closeReplaceModal(){
   document.getElementById('replace-modal').classList.remove('open');
-  replacingHireId=null;
+  replacingHireId=null;rvFromReply=null;
 }
+// "Same car, correct the registration": the supplier's email was not a swap after all.
+function rvCorrectInstead(){
+  const id=rvFromReply;if(!id)return;
+  closeReplaceModal();
+  applyReply(id,true);
+}
+// The replacement is already on its own booking: nothing to apply, just clear the email.
+async function rvReplyDone(id){
+  try{await sbReq('covase_supplier_replies?id=eq.'+encodeURIComponent(id),{method:'PATCH',body:{status:'applied'},prefer:'return=minimal'});loadSupplierReplies();}
+  catch(e){toast('Failed: '+e.message,'error');}
+}
+let rvSaving=false;
 async function saveReplacement(){
-  if(!replacingHireId){toast('No hire selected to replace','error');return;}
-  const old=allHires.find(x=>x.id===replacingHireId);
-  if(!old){toast('Original hire not found','error');return;}
-  const changeoverDate=document.getElementById('rv-changeover-date').value;
+  if(rvSaving)return;
+  if(!replacingHireId){toast('No hire selected to swap','error');return;}
+  const val=id=>{const e=document.getElementById(id);return e?e.value:'';};
+  const changeoverDate=val('rv-changeover-date');
   if(!changeoverDate){toast('Changeover date required','error');return;}
-  const newReg=(document.getElementById('rv-reg').value||'').replace(/\s+/g,'').toUpperCase();
-  if(!newReg){toast('Replacement vehicle registration required','error');return;}
-  const newEndDate=document.getElementById('rv-end-date').value||null;
-  const newCost=parseFloat(document.getElementById('rv-cost').value);
-  const nowIso=new Date().toISOString();
-  // PATCH old row → offhired on the changeover date.
-  const oldPatch={hire_status:'offhired',end_date:changeoverDate,updated_at:nowIso};
-  // INSERT new row. Booking-level fields are copied from old; vehicle, dates and rate are new.
-  const newId='hire-'+Date.now();
-  const newRow={
-    id:newId,
-    // Booking-level (copied — stable across the chain)
-    customer:old.customer,client_account_id:old.client_account_id,
-    driver:old.driver,driver_contact_id:old.driver_contact_id,driver_mobile:old.driver_mobile,
-    reference:old.reference,
-    delivery_address_line1:old.delivery_address_line1,delivery_address_line2:old.delivery_address_line2,
-    delivery_town:old.delivery_town,delivery_county:old.delivery_county,delivery_postcode:old.delivery_postcode,
-    supplier:old.supplier,
-    preferred_start_time:old.preferred_start_time,
-    upsell_per_day:old.upsell_per_day,rft_per_day:old.rft_per_day,
-    vat_status:old.vat_status||'full',
-    // Vehicle-level (new — captured by the form)
-    vehicle_reg:newReg,
-    make_model:document.getElementById('rv-makemodel').value.trim()||null,
-    category:document.getElementById('rv-category').value||null,
-    fuel_type:document.getElementById('rv-fuel').value||null,
-    date_of_registration:document.getElementById('rv-reg-date').value||null,
-    p11d_value:parseFloat(document.getElementById('rv-p11d').value)||null,
-    co2_emissions:parseInt(document.getElementById('rv-co2').value,10)||null,
-    engine_cc:parseInt(document.getElementById('rv-engine-cc').value,10)||null,
-    ev_range:parseInt(document.getElementById('rv-ev-range').value,10)||null,
-    // Allocation-level (new)
-    start_date:changeoverDate,
-    end_date:newEndDate,
-    cost_per_day:isNaN(newCost)?(old.cost_per_day||null):newCost,
-    hire_status:'active',
-    billing_status:hireDirect(old)?'direct':'pending',
-    supplementaries:[],
-    incoming_invoice_id:null,outgoing_invoice_id:null,
-    supplier_ref:null,
-    notes:null,
-    replaces_hire_id:old.id,
-    updated_at:nowIso
-  };
+  const newReg=rvReg(val('rv-reg'));
+  if(!newReg){toast('The new car\'s registration is required','error');return;}
+  const newEndDate=val('rv-end-date')||null;
+  if(newEndDate&&newEndDate<changeoverDate){toast('The new end date is before the changeover date','error');return;}
+  const newCost=parseFloat(val('rv-cost'));
+  const reason=val('rv-reason').trim();
+  const replyId=rvFromReply;
+  rvSaving=true;
+  const btn=document.getElementById('rv-save-btn');if(btn)btn.disabled=true;
   try{
-    await sbReq(`covase_hires?id=eq.${encodeURIComponent(old.id)}`,{method:'PATCH',body:oldPatch,prefer:'return=minimal'});
+    // Work from the booking as it is now, not as this browser last saw it.
+    const fresh=await sbReq('covase_hires?id=eq.'+encodeURIComponent(replacingHireId)+'&select=*');
+    const old=Array.isArray(fresh)&&fresh[0];
+    if(!old){toast('Original hire not found','error');return;}
+    if(!['booked','active'].includes(old.hire_status)){toast('This hire is now '+old.hire_status+', so its vehicle cannot be swapped','error');return;}
+    if(rvReg(old.vehicle_reg)===newReg){toast(newReg+' is the car already on this booking','error');return;}
+    if(old.start_date&&changeoverDate<String(old.start_date).slice(0,10)){toast('The changeover date is before this hire started ('+fmtUK(old.start_date)+')','error');return;}
+    const already=await sbReq('covase_hires?replaces_hire_id=eq.'+encodeURIComponent(old.id)+'&hire_status=neq.cancelled&select=id,job_ref,vehicle_reg');
+    if(Array.isArray(already)&&already.length){toast('This car has already been swapped: '+(already[0].vehicle_reg||'the new car')+' is on '+(already[0].job_ref||'a new booking'),'error');return;}
+    const nowIso=new Date().toISOString();
+    const ahead=changeoverDate>rvToday(); // a swap arranged for a later day
+    const oldCar=rvReg(old.vehicle_reg)||'the old car';
+    const oldNote='Swapped for '+newReg+' on '+fmtUK(changeoverDate)+(reason?': '+reason:'');
+    const oldPatch={end_date:changeoverDate,updated_at:nowIso,offhire_notes:[old.offhire_notes,oldNote].filter(Boolean).join('\n')};
+    // Dated ahead, the old car stays out until the day (the board moves it on by itself).
+    if(!ahead)oldPatch.hire_status='offhired';
+    const num=(id,int)=>{const n=int?parseInt(val(id),10):parseFloat(val(id));return isNaN(n)?null:n;};
+    const newRow={
+      id:'hire-'+Date.now(),
+      // Booking-level (copied: the same hire carries on)
+      customer:old.customer,client_account_id:old.client_account_id,contact_id:old.contact_id,
+      driver:old.driver,driver_contact_id:old.driver_contact_id,driver_mobile:old.driver_mobile,
+      reference:old.reference,tariff:old.tariff,
+      delivery_address_line1:old.delivery_address_line1,delivery_address_line2:old.delivery_address_line2,
+      delivery_town:old.delivery_town,delivery_county:old.delivery_county,delivery_postcode:old.delivery_postcode,
+      supplier:old.supplier,
+      preferred_start_time:old.preferred_start_time,
+      upsell_per_day:old.upsell_per_day,rft_per_day:old.rft_per_day,
+      vat_status:old.vat_status||'full',
+      // Vehicle-level (new)
+      vehicle_reg:newReg,
+      make_model:val('rv-makemodel').trim()||null,
+      category:val('rv-category')||null,
+      fuel_type:val('rv-fuel')||null,
+      date_of_registration:val('rv-reg-date')||null,
+      p11d_value:num('rv-p11d'),
+      co2_emissions:num('rv-co2',true),
+      engine_cc:num('rv-engine-cc',true),
+      ev_range:num('rv-ev-range',true),
+      // Allocation-level (new)
+      start_date:changeoverDate,
+      end_date:newEndDate,
+      cost_per_day:isNaN(newCost)?(old.cost_per_day||null):newCost,
+      hire_status:ahead?'booked':'active',
+      billing_status:hireDirect(old)?'direct':'pending',
+      supplementaries:[],
+      incoming_invoice_id:null,outgoing_invoice_id:null,
+      supplier_ref:null,
+      notes:'Replaces '+oldCar+(old.job_ref?' ('+old.job_ref+')':'')+' from '+fmtUK(changeoverDate)+(reason?': '+reason:''),
+      replaces_hire_id:old.id,
+      updated_at:nowIso
+    };
+    // New booking first: if it fails nothing has changed, and the old car is still out.
     const res=await sbReq('covase_hires',{method:'POST',body:newRow});
+    const created=Array.isArray(res)&&res[0]?res[0]:newRow;
+    try{
+      await sbReq(`covase_hires?id=eq.${encodeURIComponent(old.id)}`,{method:'PATCH',body:oldPatch,prefer:'return=minimal'});
+    }catch(e){
+      // Put things back rather than leave two cars out on one hire.
+      try{await sbReq(`covase_hires?id=eq.${encodeURIComponent(created.id)}`,{method:'DELETE',prefer:'return=minimal'});}catch(e2){}
+      throw e;
+    }
+    if(replyId){try{await sbReq('covase_supplier_replies?id=eq.'+encodeURIComponent(replyId),{method:'PATCH',body:{status:'applied'},prefer:'return=minimal'});}catch(e){toast('Swapped, but the email could not be cleared from the queue: '+e.message,'error');}}
     const idx=allHires.findIndex(x=>x.id===old.id);
     if(idx>=0)Object.assign(allHires[idx],oldPatch);
-    const created=Array.isArray(res)?res[0]:(res||newRow);
     allHires.unshift(created);
-    toast('Vehicle replaced','success');
+    toast(ahead
+      ?'Swap booked for '+fmtUK(changeoverDate)+': '+newReg+' is '+(created.job_ref||'a new booking')
+      :'Vehicle swapped: '+newReg+' is on hire as '+(created.job_ref||'a new booking')+', '+oldCar+' came off hire '+fmtUK(changeoverDate),'success');
     closeReplaceModal();
     closeHireModal();
     hiresLoaded=false;
     loadHires();
-  }catch(e){toast('Replace failed: '+e.message,'error');}
+    if(replyId&&typeof loadSupplierReplies==='function')loadSupplierReplies();
+  }catch(e){toast('Swap failed: '+e.message,'error');}
+  finally{rvSaving=false;if(btn)btn.disabled=false;}
 }
+
 
 async function deleteHire(id){if(!confirm('Remove this hire? Cannot be undone.'))return;try{await sbReq(`covase_hires?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',prefer:'return=minimal'});allHires=allHires.filter(x=>x.id!==id);updateHireStats();renderHireView('hires-active','active-list',h=>['pending','requested','booked','active'].includes(h.hire_status));renderHireView('hires-all','all-list',null);updateBadges();toast('Hire removed','success');}catch(e){toast('Delete failed: '+e.message,'error');}}
 
