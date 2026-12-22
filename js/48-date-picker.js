@@ -20,8 +20,12 @@ function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className
 
 function dpCapable(){
   try{
-    if(window.matchMedia&&window.matchMedia('(hover:none) and (pointer:coarse)').matches)return false;
-    return /Chrome\//.test(navigator.userAgent||'');
+    // A touch-screen laptop can report its main pointer as a finger even with a mouse attached (Simon, 22 Dec 2026:
+    // "it hasnt changed"), so ask whether ANY mouse / trackpad is there, and rule phones and tablets out by name.
+    const ua=navigator.userAgent||'';
+    if(!/Chrome\//.test(ua)||/Android|Mobile|iPhone|iPad/.test(ua))return false;
+    if(window.matchMedia&&!window.matchMedia('(any-pointer:fine)').matches)return false;
+    return true;
   }catch(e){return false;}
 }
 function dpRefresh(){const on=dpCapable();document.documentElement.classList.toggle('ok-dp',on);if(!on)close();}
